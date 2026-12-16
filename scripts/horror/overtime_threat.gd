@@ -64,8 +64,8 @@ func begin() -> void:
 	if director:
 		director.begin_threat(&"overtime")
 	HorrorSounds.play(&"overtime_bell", clock.global_position + Vector3.UP * 0.4, 2.0)
-	if not Prop.event("overtime_first"):
-		Prop.event_random("overtime_call")
+	# GameState has Prop call time; the first time, Prop adds a warning.
+	Prop.event("overtime_first")
 	_emergency.visible = true
 	started.emit()
 

@@ -15,6 +15,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	Prop.muted = true
+	GameState.autosave_enabled = false
 	GameState.shift_failed.connect(func(_d, r): failed_reasons.append(r))
 	for t in [&"test_setup", &"test_ambient_scares_by_day", &"test_every_scare_runs",
 			&"test_radio_rule_resolved", &"test_radio_rule_fails", &"test_radio_rule_waits_for_day_2",

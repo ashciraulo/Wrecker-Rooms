@@ -105,13 +105,7 @@
 		"Thank you. Let's keep it that way."
 	],
 	"overtime_first": [
-		"And that's the bell! Clock out at the time clock, by the Chute.",
 		"Don't stay late. I mean that kindly. The workshop isn't ours after hours."
-	],
-	"overtime_call": [
-		"That's the bell. Clock out, please.",
-		"Shift's over. Off you go. Don't dawdle.",
-		"Time! The clock's by the Chute."
 	],
 	"wrong_channel": [
 		"...no, that one's still working. Leave it in bay two. Oh. Sorry, wrong channel.",

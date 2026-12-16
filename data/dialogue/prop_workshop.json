@@ -91,5 +91,25 @@
 	],
 	"used_overdrive": [
 		"Overdrive. Look at them go. Little legs. Little wheels."
+	],
+	"radio_rule_intro": [
+		"One house rule, since you're staying with us. Keep the radio on.",
+		"It's for morale. Mine. If it ever goes quiet, switch it back on. Quickly, please."
+	],
+	"radio_first_outage": [
+		"Oh dear. The radio. Could you get that? I don't like it quiet in here. Neither will you."
+	],
+	"radio_back": [
+		"Much better.",
+		"There we go. Nobody heard a thing.",
+		"Thank you. Let's keep it that way."
+	],
+	"overtime_first": [
+		"Don't stay late. I mean that kindly. The workshop isn't ours after hours."
+	],
+	"wrong_channel": [
+		"...no, that one's still working. Leave it in bay two. Oh. Sorry, wrong channel.",
+		"Has anyone seen Dale? Dale's card is still in the rack. ...Ignore me.",
+		"Night crew, you're on in five. ...That wasn't for you."
 	]
 }

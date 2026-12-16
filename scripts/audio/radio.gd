@@ -16,6 +16,8 @@ var _order: Array[StringName] = []
 var _skip_dip := 0.0
 var _rng := RandomNumberGenerator.new()
 var current_track: StringName
+## False while the radio is dead (the Workshop's rule: keep it on).
+var is_on := true
 
 
 func _ready() -> void:
@@ -35,6 +37,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if not is_on:
+		return
 	if music.playing and _rng.randf() < delta / SKIP_EVERY:
 		skip()
 	_skip_dip = move_toward(_skip_dip, 0.0, delta * 2.0)
@@ -48,7 +52,28 @@ func skip() -> void:
 	Sfx.play_3d(&"radio_skip", global_position, VOLUME_DB - 2.0, 1.0, 0.1, &"Music")
 
 
+## Cuts out: a last burst of static, then nothing.
+func power_off() -> void:
+	if not is_on:
+		return
+	is_on = false
+	Sfx.play_3d(&"radio_skip", global_position, VOLUME_DB + 2.0, 0.7, 0.0, &"Music")
+	music.stop()
+	static_noise.stop()
+
+
+## Back on, mid-song, as if it never stopped.
+func power_on() -> void:
+	if is_on:
+		return
+	is_on = true
+	Sfx.play_3d(&"radio_skip", global_position, VOLUME_DB, 1.2, 0.0, &"Music")
+	_next_track(true)
+
+
 func _next_track(start_midway := false) -> void:
+	if not is_on:
+		return
 	if _order.is_empty():
 		_order = TRACKS.duplicate()
 		_order.shuffle()
@@ -63,6 +88,8 @@ func _next_track(start_midway := false) -> void:
 
 
 func _between_tracks() -> void:
+	if not is_on:
+		return
 	if static_noise.stream:
 		static_noise.play(_rng.randf_range(0.0, 3.0))
 	get_tree().create_timer(_rng.randf_range(1.2, 2.8)).timeout.connect(_next_track)

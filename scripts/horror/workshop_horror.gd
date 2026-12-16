@@ -144,7 +144,7 @@ func _register_events() -> void:
 
 func _player_in_workshop() -> bool:
 	var p := _player()
-	return p != null and not BackLot.is_back_lot_point(p.global_position)
+	return p != null and Workshop.area_id_at(p.global_position) == &"workshop"
 
 
 func _player() -> Node3D:

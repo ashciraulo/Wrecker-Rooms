@@ -13,6 +13,8 @@ signal all_out
 signal restored
 
 const DARK_AMBIENT := 0.04
+## sequence() only puts out lights this close to its `near` point (one area's worth).
+const NEAR_RADIUS := 120.0
 
 var lights: Array[Light3D] = []
 var env: Environment
@@ -52,7 +54,8 @@ func add_emissive(mat: ShaderMaterial) -> void:
 ## so the dark closes in on the player.
 func sequence(duration: float, near: Vector3) -> void:
 	_kill_tween()
-	var order := lights.duplicate()
+	# Only the lights of the area around `near`: the others are hundreds of metres away.
+	var order := lights.filter(func(l): return is_instance_valid(l) and l.global_position.distance_to(near) < NEAR_RADIUS)
 	order.sort_custom(func(a, b): return a.global_position.distance_to(near) > b.global_position.distance_to(near))
 	_tween = create_tween()
 	var step := duration / maxf(order.size(), 1)

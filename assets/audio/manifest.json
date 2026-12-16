@@ -102,10 +102,10 @@
 		"res://assets/audio/voice/pa_chime.wav"
 	],
 	"pa_off": [
-		"res://assets/audio/voice/pa_click_2.wav"
+		"res://assets/audio/voice/pa_off.wav"
 	],
 	"pa_on": [
-		"res://assets/audio/voice/pa_click_1.wav"
+		"res://assets/audio/voice/pa_on.wav"
 	],
 	"part_detach": [
 		"res://assets/audio/sfx/part_detach_1.wav",
@@ -166,7 +166,7 @@
 		"res://assets/audio/sfx/purchase.wav"
 	],
 	"quota_jingle": [
-		"res://assets/audio/voice/quota_jingle.wav"
+		"res://assets/audio/sfx/quota_jingle.wav"
 	],
 	"radio_skip": [
 		"res://assets/audio/amb/radio_skip_1.wav",

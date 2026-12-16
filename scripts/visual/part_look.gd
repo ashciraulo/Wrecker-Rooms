@@ -134,17 +134,17 @@ static func dress_shell(shell: Node3D, def: CarDef, body_color: Color) -> void:
 		Art.box(shell, Vector3(1.99, 0.82, z), Vector3(0.04, 0.14, 0.2), Art.surface("headlight"))
 		Art.box(shell, Vector3(1.99, 0.71, z), Vector3(0.035, 0.05, 0.2), Greybox.mat(Color(0.85, 0.5, 0.1), 0.1, false))
 	# Rear panel with tail lights (no collision, so the boot and exhaust stay reachable).
-	Art.box(shell, Vector3(-1.98, 0.75, 0), Vector3(0.04, 0.36, 1.56), Art.paint(body_color.darkened(0.08)))
+	Art.box(shell, Vector3(-1.98, 0.66, 0), Vector3(0.04, 0.56, 1.56), Art.paint(body_color.darkened(0.08)))
 	for z in [-0.62, 0.62]:
 		Art.box(shell, Vector3(-2.005, 0.82, z), Vector3(0.02, 0.14, 0.26), Art.surface("taillight"))
 	# Steering wheel and column on the driver's side.
 	var col := Art.cylinder(shell, Vector3(0.75, 0.95, -0.4), 0.02, 0.3, Art.surface("plastic_dark"), 6, Vector3(0, 0, deg_to_rad(60)))
 	col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	Art.cylinder(shell, Vector3(0.63, 1.02, -0.4), 0.17, 0.03, Art.surface("plastic_dark"), 10, Vector3(0, 0, deg_to_rad(60)))
-	# Wheel-arch shadows so the shell doesn't look hollow above the tyres.
-	for x in [1.3, -1.3]:
-		for z in [-0.8, 0.8]:
-			Art.box(shell, Vector3(x, 0.72, z * 0.98), Vector3(0.8, 0.1, 0.1), Art.surface("rubber"))
+	# Arches stop short of the doors (front door ends at 0.89, rear door starts at -0.99).
+	for side in [-1.0, 1.0]:
+		_wheel_arch(shell, 1.3, 0.32, side, 0.85, 0.4, body_color, 0.9, INF)
+		_wheel_arch(shell, -1.3, 0.32, side, 0.85, 0.4, body_color, -INF, -1.0)
 
 
 ## Dresses a body made by tools/make_cars.gd from its dimensions: raked screens, lights, a
@@ -179,7 +179,7 @@ static func _dress_body(shell: Node3D, b: Dictionary, body_color: Color) -> void
 		rs.rotation.z = -atan2(rrun, rise)
 		rs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# Rear panel under the boot lid, with the tail lights (no collision).
-		Art.box(shell, Vector3(-L / 2 + 0.12, (fy + by) / 2 + 0.05, 0), Vector3(0.04, by - fy - 0.1, W - 0.2), paint)
+		Art.box(shell, Vector3(-L / 2 + 0.12, (fy + by) / 2, 0), Vector3(0.04, by - fy, W - 0.2), paint)
 	for z in [-(W / 2 - 0.2), W / 2 - 0.2]:
 		Art.box(shell, Vector3(L / 2 - 0.1, by - 0.12, z), Vector3(0.04, 0.14, 0.24), Art.surface("headlight"))
 		Art.box(shell, Vector3(-L / 2 + 0.09, by - 0.15 - (0.1 if ute else 0.0), z), Vector3(0.03, 0.14, 0.2), Art.surface("taillight"))
@@ -190,9 +190,36 @@ static func _dress_body(shell: Node3D, b: Dictionary, body_color: Color) -> void
 	var col := Art.cylinder(shell, Vector3(sx + 0.1, by, -0.4), 0.02, 0.3, Art.surface("plastic_dark"), 6, Vector3(0, 0, deg_to_rad(60)))
 	col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	Art.cylinder(shell, Vector3(sx, by + 0.07, -0.4), 0.17, 0.03, Art.surface("plastic_dark"), 10, Vector3(0, 0, deg_to_rad(60)))
-	# Arch shadows over each wheel.
+	# Lower front and rear quarters: body panel from the floor up to the wings, around the
+	# wheels, so the sides are closed (the wings in the shell data stop above the tyres).
 	var wb: float = b.wheelbase
 	var wr: float = b.wheel_r
-	for x in [wb, -wb]:
-		for z in [-(W / 2 - 0.05), W / 2 - 0.05]:
-			Art.box(shell, Vector3(x, 2.0 * wr + 0.04, z), Vector3(2.0 * wr + 0.15, 0.05, 0.08), Art.surface("rubber"))
+	var wing_bottom := 2.0 * wr + 0.02
+	var gap := wr + 0.1
+	var spans := [[cf, wb - gap], [wb + gap, L / 2 - 0.12], [-L / 2 + 0.12, -wb - gap], [-wb + gap, cr - 0.03]]
+	for side in [-1.0, 1.0]:
+		var z: float = side * (W / 2 - 0.04)
+		for sp in spans:
+			var x0: float = sp[0]
+			var x1: float = sp[1]
+			if x1 - x0 > 0.02:
+				Art.box(shell, Vector3((x0 + x1) / 2, (fy - 0.05 + wing_bottom) / 2, z), Vector3(x1 - x0, wing_bottom - fy + 0.05, 0.06), paint)
+		_wheel_arch(shell, wb, wr, side, W / 2 - 0.01, fy - 0.05, body_color, cf + 0.01, INF)
+		_wheel_arch(shell, -wb, wr, side, W / 2 - 0.01, fy - 0.05, body_color, -INF, cr - 0.01)
+
+
+## A wheel arch: a flared lip standing out from the body over the tyre, legs down each side
+## to the sill, and a dark well behind the wheel so you can't see into the car. The arch is
+## clipped to [lo, hi] along X so it never sits over a door.
+static func _wheel_arch(shell: Node3D, x: float, r: float, side: float, body_z: float, bottom_y: float, body_color: Color, lo: float, hi: float) -> void:
+	var lip := Art.paint(body_color.darkened(0.25))
+	var top := 2.0 * r + 0.03
+	var half := r + 0.1
+	var x0 := maxf(x - half, lo)
+	var x1 := minf(x + half, hi)
+	var zc := side * (body_z + 0.05)
+	Art.box(shell, Vector3((x0 + x1) / 2, top + 0.03, zc), Vector3(x1 - x0, 0.06, 0.12), lip)
+	for lx in [x - half, x + half]:
+		if lx >= lo and lx <= hi:
+			Art.box(shell, Vector3(lx, (bottom_y + top + 0.06) / 2, zc), Vector3(0.05, top + 0.06 - bottom_y, 0.12), lip)
+	Art.box(shell, Vector3((x0 + x1) / 2, (bottom_y + top) / 2, side * (body_z - 0.12)), Vector3(x1 - x0, top - bottom_y, 0.02), Art.surface("rubber"))

@@ -146,12 +146,19 @@ func test_radio_rule_resolved() -> void:
 	check(rule.active, "radio rule triggered")
 	check(not h.radio.is_on, "radio is off")
 	check(h.director.is_quiet(), "director goes quiet during the threat")
+	check(h.director.failure_screen.caption_label.text.contains("radio"), "a caption says the radio went quiet")
+	check(rule._swell != null and rule._swell.playing, "the dread swell plays")
+	var quiet_db: float = rule._swell.volume_db
+	rule.time_left = rule.window * 0.3
+	await get_tree().process_frame
+	check(rule._swell.volume_db > quiet_db + 10.0, "the swell rises as time runs out")
 	check(rule.get_prompt(null).contains("back on"), "radio prompts to switch it back on")
 	check(rule.window == RadioRule.FIRST_WINDOW, "first outage gives the longer window")
 	# The player can target it.
 	check(h.radio.get_node("RadioSwitch").get_meta(&"interact_target") == rule, "radio has an interact target")
 	rule.interact(null)
 	check(not rule.active and h.radio.is_on, "switching it on resolves the rule")
+	check(rule._swell == null, "the swell stops")
 	check(not h.director.is_quiet(), "director resumes")
 	await _wait(0.2)
 	check(failed_reasons.is_empty(), "no failure")
@@ -267,6 +274,6 @@ func test_overtime_catches_player() -> void:
 
 
 func test_generated_sounds() -> void:
-	for id in [&"car_horn", &"stinger", &"overtime_bell"]:
+	for id in [&"car_horn", &"stinger", &"overtime_bell", &"dread_swell"]:
 		var s := HorrorSounds.stream(id)
 		check(s != null and s.get_length() > 0.5, "%s is generated" % id)

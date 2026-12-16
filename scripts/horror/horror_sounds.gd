@@ -44,6 +44,16 @@ static func play_2d(id: StringName, volume_db := 0.0) -> AudioStreamPlayer:
 	return p
 
 
+## A looping 2D player the caller adds to the tree and owns.
+static func play_loop_2d(id: StringName, volume_db := 0.0) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.stream = stream(id)
+	p.volume_db = volume_db
+	p.bus = &"SFX"
+	p.autoplay = true
+	return p
+
+
 static func stream(id: StringName) -> AudioStream:
 	if _cache.has(id):
 		return _cache[id]
@@ -52,8 +62,13 @@ static func stream(id: StringName) -> AudioStream:
 		&"car_horn": data = _horn()
 		&"stinger": data = _stinger()
 		&"overtime_bell": data = _bell()
+		&"dread_swell": data = _swell()
 		_: return null
 	var s := _to_wav(data)
+	if id == &"dread_swell":
+		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		s.loop_begin = 0
+		s.loop_end = data.size()
 	_cache[id] = s
 	return s
 
@@ -103,6 +118,25 @@ static func _bell() -> PackedFloat32Array:
 		var env := minf(t / 0.01, 1.0) * clampf((1.8 - t) / 0.3, 0.0, 1.0)
 		var s := sin(TAU * 1180.0 * t) + 0.6 * sin(TAU * 2360.0 * t + 0.5) + 0.3 * sin(TAU * 3170.0 * t)
 		out[i] = s * gate * env * 0.25
+	return out
+
+
+# A seamless 4 s loop for rising dread: a low cluster with slow beating and a breathy hiss.
+# Every frequency is a whole number of cycles in 4 s, so it loops without a click.
+static func _swell() -> PackedFloat32Array:
+	var n := RATE * 4
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var lp := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var s := sin(TAU * 55.0 * t) + 0.8 * sin(TAU * 58.25 * t) + 0.6 * sin(TAU * 82.5 * t)
+		s += 0.35 * sin(TAU * 110.5 * t) + 0.25 * sin(TAU * 164.75 * t)
+		var throb := 0.75 + 0.25 * sin(TAU * 0.5 * t)
+		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.06)
+		out[i] = (s * 0.18 * throb + lp * 0.25)
 	return out
 
 

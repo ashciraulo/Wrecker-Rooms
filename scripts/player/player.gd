@@ -34,6 +34,9 @@ var _step_accum := 0.0
 var _shake := 0.0
 var _work_anim := 0.0
 var last_work_time := 0.0
+## Interactables with get_hold_time() > 0 need the interact button held (e.g. scrapping a shell).
+var _hold_target: Object
+var _hold_t := 0.0
 
 
 func _ready() -> void:
@@ -115,7 +118,8 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_update_camera_feel(delta)
 	_update_target()
-	_update_work(delta)
+	if not _update_hold(delta):
+		_update_work(delta)
 
 
 func carry_speed_factor() -> float:
@@ -315,7 +319,33 @@ func _interact() -> void:
 	if _target is Part and not _target.attached:
 		pick_up(_target)
 	elif _target != null and not (_target is Bolt) and not (_target is Part) and _target.has_method(&"interact"):
-		_target.interact(self)
+		if _target.has_method(&"get_hold_time") and _target.get_hold_time() > 0.0:
+			_hold_target = _target
+			_hold_t = 0.0
+		else:
+			_target.interact(self)
+
+
+## Advances a hold-to-interact. Returns true while a hold is in progress.
+func _update_hold(delta: float) -> bool:
+	if _hold_target == null:
+		return false
+	if not is_instance_valid(_hold_target) or _target != _hold_target or not Input.is_action_pressed(&"interact") or not input_enabled:
+		_hold_target = null
+		work_progress.emit(0.0, false)
+		return false
+	var need: float = _hold_target.get_hold_time()
+	if need <= 0.0:
+		_hold_target = null
+		return false
+	_hold_t += delta
+	work_progress.emit(minf(_hold_t / need, 0.999), true)
+	if _hold_t >= need:
+		var t := _hold_target
+		_hold_target = null
+		work_progress.emit(0.0, false)
+		t.interact(self)
+	return true
 
 
 func pick_up(part: Part) -> bool:

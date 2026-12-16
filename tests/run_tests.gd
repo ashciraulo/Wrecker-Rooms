@@ -17,7 +17,7 @@ func _run() -> void:
 	gs = GameState
 	Prop.muted = true
 	for t in [&"test_car_data", &"test_tools", &"test_economy", &"test_quotas",
-			&"test_strip_and_deliver", &"test_dual_tool", &"test_blocked_parts", &"test_chute_catches_parts", &"test_carry_rules", &"test_save_roundtrip"]:
+			&"test_strip_and_deliver", &"test_dual_tool", &"test_blocked_parts", &"test_chute_catches_parts", &"test_carry_rules", &"test_hold_to_scrap", &"test_save_roundtrip"]:
 		current = t
 		gs.reset()
 		await call(t)
@@ -234,4 +234,35 @@ func test_carry_rules() -> void:
 	pl.deposit_all(ws.chute)
 	await get_tree().create_timer(0.6).timeout
 	check(gs.get_stat(&"delivered.wheels") == 1, "feeding the Chute from your hands delivers")
+	await _free(ws)
+
+
+func test_hold_to_scrap() -> void:
+	var ws = await _workshop()
+	var car: Car = ws.cars[0]
+	check(car.get_hold_time() == 0.0, "a full car can't be scrapped")
+	_strip(car)
+	check(car.get_hold_time() >= 1.0, "scrapping a stripped car needs a 1s hold")
+	var pl: Player = ws.player
+	pl._target = car
+	pl._interact()
+	check(not car.is_crushed, "a tap on E doesn't scrap the car")
+	Input.action_press(&"interact")
+	pl._hold_t = 0.0
+	for i in 30:
+		pl._target = car
+		pl._update_hold(1.0 / 60.0)
+	check(not car.is_crushed, "half a second isn't enough")
+	Input.action_release(&"interact")
+	pl._target = car
+	pl._update_hold(1.0 / 60.0)
+	check(pl._hold_target == null, "letting go cancels the hold")
+	pl._interact()
+	Input.action_press(&"interact")
+	for i in 70:
+		pl._target = car
+		pl._update_hold(1.0 / 60.0)
+	Input.action_release(&"interact")
+	check(car.is_crushed, "holding for a second scraps it")
+	await get_tree().create_timer(1.6).timeout
 	await _free(ws)

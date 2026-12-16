@@ -2,7 +2,7 @@
 
 First-person incremental horror. Strip cars for parts in a workshop that slowly stops being a workshop, while a friendly voice on the PA keeps moving the finish line.
 
-**Status:** Gate 1 prototype of area 1, the Workshop, with its first art pass. Sounds are free CC0 recordings on this branch (the sourced-audio build; main keeps the all-synthetic set), text-only Prop with a murmur on the PA. The question this build answers: is pulling bolts off cars satisfying for 15 minutes?
+**Status:** Gate 1 prototype of area 1, the Workshop, with its first art pass. Sounds are free CC0 recordings (render_audio.py can still rebuild the all-synthetic set), text-only Prop with a murmur on the PA. The question this build answers: is pulling bolts off cars satisfying for 15 minutes?
 
 ![The Workshop prototype](docs/workshop-prototype.png)
 

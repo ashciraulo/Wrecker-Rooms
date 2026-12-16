@@ -164,6 +164,23 @@ func owns_point(pos: Vector3) -> bool:
 	return absf(l.x) <= 10.0 and absf(l.z) <= 8.0
 
 
+## Returns pos moved out beside the car if it is inside a car's footprint, else pos.
+func clear_of_cars(pos: Vector3) -> Vector3:
+	for i in BAYS.size():
+		var car = cars[i]
+		if car == null or not is_instance_valid(car) or car.is_crushed:
+			continue
+		var b: Vector3 = BAYS[i]
+		if absf(pos.x - b.x) < 1.05 and absf(pos.z - b.z) < 2.2:
+			var local: Vector3 = car.to_local(pos)
+			var side := signf(local.z) if absf(local.z) > 0.01 else 1.0
+			local.z = side * (Part.POP_SIDE_DISTANCE + 0.1)
+			var out: Vector3 = car.to_global(local)
+			out.y = pos.y
+			return out
+	return pos
+
+
 ## True if a floor position is under one of the bay cars, where a Gofer can't reach.
 func is_inside_car_footprint(pos: Vector3) -> bool:
 	for i in BAYS.size():

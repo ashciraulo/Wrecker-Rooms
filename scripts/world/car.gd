@@ -10,6 +10,8 @@ var parts: Dictionary = {}  # id -> Part (only those still attached)
 var removed: Array[StringName] = []
 var shell: StaticBody3D
 var is_crushed := false
+## How many parts have popped off so far; spreads their landing spots apart.
+var pop_count := 0
 var body_color: Color
 
 

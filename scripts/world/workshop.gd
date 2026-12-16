@@ -4,7 +4,8 @@ extends Node3D
 ## and owns saving/restoring the world.
 
 const CAR_PATHS := {&"hatchback": "res://data/cars/hatchback.tres", &"saloon": "res://data/cars/saloon.tres",
-	&"ute": "res://data/cars/ute.tres"}
+	&"ute": "res://data/cars/ute.tres",
+	&"line_saloon": "res://data/cars/line_saloon.tres", &"line_ute": "res://data/cars/line_ute.tres"}
 const BAYS := [Vector3(-6, 0, -3), Vector3(0, 0, -3), Vector3(6, 0, -3)]
 const RESPAWN_DELAY := 4.0
 const CAR_COLORS := [Color(0.55, 0.22, 0.16), Color(0.25, 0.33, 0.45), Color(0.62, 0.5, 0.2),
@@ -265,7 +266,7 @@ func _add_areas() -> void:
 	# Area 4, the Undercroft:
 
 	# Area 5, the Assembly:
-
+	add_area(Assembly.new())
 	pass
 
 
@@ -275,7 +276,7 @@ func _add_area_horror() -> void:
 	# Area 4, the Undercroft:
 
 	# Area 5, the Assembly:
-
+	add_child(AssemblyHorror.new(self, get_area(&"assembly")))
 	pass
 
 

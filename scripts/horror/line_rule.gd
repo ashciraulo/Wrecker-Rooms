@@ -13,9 +13,9 @@ extends AreaRule
 
 signal backlog_changed(value: float)
 
-## Seconds for an empty meter to fill if nothing ships.
-const FILL_TIME := 55.0
-const FIRST_FILL_TIME := 80.0
+## Seconds for an empty meter to fill if nothing ships: about one car stripped by hand.
+const FILL_TIME := 120.0
+const FIRST_FILL_TIME := 150.0
 ## The klaxon starts here.
 const RED_MARK := 0.75
 ## Each car that leaves the line during a rush takes this much off the meter.

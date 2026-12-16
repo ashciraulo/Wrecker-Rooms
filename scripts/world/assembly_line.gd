@@ -1,42 +1,28 @@
 class_name AssemblyLine
 extends Node3D
-## The Assembly's production line: a belt running out of the fog, through four stations,
-## into the crusher. Cars arrive endlessly. When a car leaves the line (stripped and crushed
-## at its station, or sent on as it is with the SEND lever), everything behind it moves up a
-## station and a new car comes out of the fog at the back.
+## The Assembly's machinery: the belt running out of the fog, the four station plates, the
+## crusher at the head, the strip curtain at the entry, the SEND lever, the backlog gauge
+## and rush lamps over the middle, and the pendant lamps. The cars themselves belong to the
+## Assembly (a WreckArea); this node only draws and drives the machine around them.
 ##
-## Line space: the belt runs along +X. Station 0 is the back (nearest the fog entry), station
-## STATIONS.size() - 1 is the head, next to the SEND lever and the crusher.
-##
-## Automation: each level of "line_arm" puts a wrecker arm on a station (head first). An arm
-## unbolts whatever it can reach on its station's car, then sends the stripped shell on.
+## Line space = area space: the belt runs along +X, the head (and the crusher) at +X.
 
-signal car_shipped(car: Car)
-signal car_arrived(car: Car, station: int)
-signal special_stripped(kind: StringName)
-
-const STATIONS := [Vector3(-15, 0, 0), Vector3(-5, 0, 0), Vector3(5, 0, 0), Vector3(15, 0, 0)]
 const ENTRY_X := -34.0
 const CRUSHER_X := 26.0
 const BELT_HALF_W := 1.35
-const MOVE_TIME := 2.6
-const ARRIVE_TIME := 4.0
-const LINE_CARS := [&"line_saloon", &"line_ute"]
+## Station centres, head first (bay 0 is the head, next to the SEND lever).
+const STATIONS := [Vector3(15, 0, 0), Vector3(5, 0, 0), Vector3(-5, 0, 0), Vector3(-15, 0, 0)]
 const CAR_COLORS := [Color(0.5, 0.5, 0.48), Color(0.3, 0.32, 0.35), Color(0.45, 0.2, 0.17), Color(0.62, 0.6, 0.55),
 	Color(0.24, 0.3, 0.26), Color(0.4, 0.36, 0.3)]
 ## First names for the tags on the steering wheels. Prop says not to read them.
 const NAMES := ["DAVE", "MARIA", "T. NGUYEN", "SHAZ", "BRIAN", "KEV", "ANA", "R.", "PRIYA", "COL", "JO", "MICK",
 	"LEANNE", "SAM", "WAYNE", "DEB", "TOMAS", "BEV", "NEW STARTER"]
 
-## The area that owns the line: provides car_def(id) -> CarDef (optional; falls back to loading
-## res://data/cars/<id>.tres).
+## The Assembly; the SEND lever calls area.send().
 var area: Node3D
-var cars: Array = []
-## Cars still to come out of the fog: kinds of special car first ("speaker_box").
-var specials: Array[StringName] = []
 var rush := false
-var arms: Array[LineArm] = []
-var _moving := 0
+## True while cars are sliding along the belt (it scrolls faster).
+var moving := 0
 var _rng := RandomNumberGenerator.new()
 var _belt_mat: ShaderMaterial
 var _belt_scroll := 0.0
@@ -49,189 +35,25 @@ var _hum: AudioStreamPlayer3D
 
 func _ready() -> void:
 	_rng.randomize()
-	cars.resize(STATIONS.size())
 	_build_belt()
 	_build_crusher()
 	_build_entry()
 	_build_lever()
 	_build_gauge()
-	GameState.item_bought.connect(func(id): if id == &"line_arm": sync_arms())
+	_build_lamps()
 
 
 func _process(delta: float) -> void:
-	_belt_scroll += delta * (0.6 if _moving > 0 else 0.05)
+	_belt_scroll += delta * (0.6 if moving > 0 else 0.05)
 	if _belt_mat:
 		_belt_mat.set_shader_parameter("uv_offset", Vector2(-_belt_scroll, 0))
-
-
-# --- Cars --------------------------------------------------------------------------------
-
-func car_def(id: StringName) -> CarDef:
-	if id == &"speaker_box":
-		return Finale.speaker_box_def()
-	if area and area.has_method(&"car_def"):
-		var d: CarDef = area.car_def(id)
-		if d and d.id == id:
-			return d
-	return load("res://data/cars/%s.tres" % id)
-
-
-func station_pos(i: int) -> Vector3:
-	return STATIONS[i]
-
-
-func station_of(car: Car) -> int:
-	return cars.find(car)
-
-
-func head_car() -> Car:
-	for i in range(cars.size() - 1, -1, -1):
-		if _valid(cars[i]):
-			return cars[i]
-	return null
-
-
-func is_full() -> bool:
-	for c in cars:
-		if not _valid(c):
-			return false
-	return true
-
-
-func _valid(c) -> bool:
-	return c != null and is_instance_valid(c) and not c.is_crushed
-
-
-## Fills every empty station, at once (no animation) or rolling in from the fog.
-func fill(animate := true) -> void:
-	for i in cars.size():
-		if not _valid(cars[i]):
-			spawn_car(i, &"", [], null, animate)
-
-
-func spawn_car(station: int, kind: StringName = &"", removed: Array = [], color: Variant = null, animate := true) -> Car:
-	if kind == &"":
-		kind = specials.pop_front() if not specials.is_empty() else LINE_CARS[_rng.randi() % LINE_CARS.size()]
-	var car := Car.new()
-	car.name = "LineCar%d_%d" % [station, _rng.randi() % 100000]
-	add_child(car)
-	car.build(car_def(kind), removed, color if color is Color else CAR_COLORS[_rng.randi() % CAR_COLORS.size()])
-	car.rotation.y = 0.0  # nose towards the crusher
-	car.crushed.connect(_on_car_crushed)
-	car.stripped.connect(_on_car_stripped)
-	if kind != &"speaker_box":
-		_dress_personal(car)
-	cars[station] = car
-	if animate:
-		car.position = Vector3(ENTRY_X, 0, 0)
-		_slide(car, STATIONS[station], ARRIVE_TIME)
-		Sfx.play_3d(&"car_rise", to_global(STATIONS[0]), -8.0, 0.7, 0.05)
-	else:
-		car.position = STATIONS[station]
-	car_arrived.emit(car, station)
-	return car
-
-
-## Queues a special car (e.g. Prop's speaker box) to be the next one off the fog.
-func queue_special(kind: StringName) -> void:
-	if not kind in specials:
-		specials.append(kind)
-
-
-func _slide(car: Car, to: Vector3, time: float) -> void:
-	_moving += 1
-	var tw := car.create_tween()
-	tw.tween_property(car, "position", to, time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_callback(func(): _moving -= 1)
-	if is_inside_tree():
-		get_tree().create_timer(time + 0.2).timeout.connect(func(): _moving = maxi(_moving, 0))
-
-
-## A car left the line at its station: close the gap behind it and call up a new one.
-func _ship(car: Car) -> void:
-	var i := cars.find(car)
-	if i < 0:
-		return
-	cars[i] = null
-	GameState.bump_stat(&"line_shipped")
-	car_shipped.emit(car)
-	if car.def.id == &"speaker_box":
-		return
-	_close_gap()
-
-
-func _close_gap() -> void:
-	# Everything behind an empty station moves up one, head first.
-	for i in range(cars.size() - 1, 0, -1):
-		if not _valid(cars[i]):
-			for j in range(i - 1, -1, -1):
-				if _valid(cars[j]):
-					cars[i] = cars[j]
-					cars[j] = null
-					_slide(cars[i], STATIONS[i], MOVE_TIME)
-					break
-	if is_inside_tree():
-		get_tree().create_timer(0.6).timeout.connect(func():
-			for i in cars.size():
-				if not _valid(cars[i]):
-					spawn_car(i))
-	Sfx.play_3d(&"clunk", to_global(Vector3(0, 0.5, 0)), -6.0, 0.6, 0.05)
-
-
-func _on_car_crushed(car: Car) -> void:
-	GameState.bump_stat(&"line_crushed")
-	GameState.bump_stat(&"line_earned", car.def.shell_value)
-	_ship(car)
-
-
-func _on_car_stripped(car: Car) -> void:
-	if car.def.id == &"speaker_box":
-		special_stripped.emit(&"speaker_box")
-		# The empty cabinet rides off into the crusher on its own.
-		send(car, false)
-
-
-## Sends a car down the belt into the crusher as it is. Parts still on it are lost; the
-## shell still pays. This is what the SEND lever does to the head car.
-func send(car: Car = null, count_as_send := true) -> bool:
-	if car == null:
-		car = head_car()
-	if not _valid(car):
-		return false
-	var i := cars.find(car)
-	car.is_crushed = true  # no more interaction; it's going
-	if count_as_send:
-		GameState.bump_stat(&"line_sent")
-		Prop.event("first_send")
-	var dist := CRUSHER_X - car.position.x
-	var tw := car.create_tween()
-	tw.tween_property(car, "position:x", CRUSHER_X, maxf(dist / 6.0, 0.6)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_callback(func():
-		Sfx.play_3d(&"crush", to_global(Vector3(CRUSHER_X, 1, 0)), 2.0, 0.8, 0.05)
-		GameState.add_cash(car.def.shell_value)
-		GameState.bump_stat(&"line_earned", car.def.shell_value)
-		GameState.bump_stat(&"crushed"))
-	tw.tween_property(car, "scale", Vector3(1.0, 0.2, 1.0), 0.35)
-	tw.tween_property(car, "position:y", -2.0, 0.5)
-	tw.tween_callback(car.queue_free)
-	if i >= 0:
-		cars[i] = null
-		GameState.bump_stat(&"line_shipped")
-		car_shipped.emit(car)
-		_close_gap()
-	return true
-
-
-## Where a player the line takes ends up (LineRule's failure).
-func crusher_point() -> Vector3:
-	return to_global(Vector3(CRUSHER_X - 1.0, 0.4, 0))
 
 
 # --- Human details -------------------------------------------------------------------------
 # Every line car was somebody's: a name tag on the wheel, a lanyard on the mirror, a mug in
 # the door pocket. Decoration only; none of it comes off.
 
-func _dress_personal(car: Car) -> void:
+func dress_personal(car: Car) -> void:
 	var b: Dictionary = car.def.body
 	if b.is_empty():
 		return
@@ -261,22 +83,6 @@ func _dress_personal(car: Car) -> void:
 	car.set_meta(&"name_tag", name_text)
 
 
-# --- Wrecker arms ----------------------------------------------------------------------------
-
-## One arm per level of "line_arm", head station first.
-func sync_arms() -> void:
-	var want := mini(GameState.level(&"line_arm"), STATIONS.size())
-	while arms.size() < want:
-		var station := STATIONS.size() - 1 - arms.size()
-		var arm := LineArm.new()
-		arm.name = "LineArm%d" % station
-		arm.line = self
-		arm.station = station
-		add_child(arm)
-		arm.position = STATIONS[station] + Vector3(0, 0, -2.6)
-		arms.append(arm)
-
-
 # --- Rush --------------------------------------------------------------------------------
 
 func set_rush(on: bool) -> void:
@@ -297,29 +103,6 @@ func set_backlog(v: float) -> void:
 		_gauge_fill.position.x = -1.5 + 1.5 * v
 		_gauge_mat.albedo_color = Color(0.9, 0.15, 0.08) if v >= LineRule.RED_MARK else Color(0.95, 0.65, 0.15)
 		_gauge_mat.emission = _gauge_mat.albedo_color
-
-
-# --- Save --------------------------------------------------------------------------------
-
-func get_save_state() -> Dictionary:
-	var out := []
-	for c in cars:
-		if _valid(c) and c.def.id != &"speaker_box":
-			out.append(c.save_state())
-		else:
-			out.append(null)
-	return {"cars": out}
-
-
-func restore(d: Dictionary) -> void:
-	var saved: Array = d.get("cars", [])
-	for i in cars.size():
-		var s = saved[i] if i < saved.size() else null
-		if s == null:
-			spawn_car(i, &"", [], null, false)
-		else:
-			spawn_car(i, StringName(s.get("car", "line_saloon")), s.get("removed", []), Color.html(s.get("color", "777777")), false)
-	sync_arms()
 
 
 # --- Building ----------------------------------------------------------------------------
@@ -393,9 +176,9 @@ func _build_entry() -> void:
 func _build_lever() -> void:
 	var lever := SendLever.new()
 	lever.name = "SendLever"
-	lever.line = self
+	lever.area = area
 	add_child(lever)
-	var head: Vector3 = STATIONS[STATIONS.size() - 1]
+	var head: Vector3 = STATIONS[0]
 	lever.position = head + Vector3(3.6, 0, -BELT_HALF_W - 1.1)
 
 
@@ -444,9 +227,34 @@ func _build_gauge() -> void:
 		_rush_lamps.append(l)
 
 
+## Big industrial pendants over each station, on cables that go up into the dark.
+func _build_lamps() -> void:
+	var shade := Art.paint(Color(0.22, 0.24, 0.22), "painted_metal", 3.0)
+	var bulb := Greybox.mat(Color(1.0, 0.9, 0.7), 3.0, false)
+	var xs := [-25.0, -15.0, -5.0, 5.0, 15.0, 25.0]
+	for x in xs:
+		var top := 9.0
+		Art.cylinder(self, Vector3(x, top + 6.0, 0), 0.02, 12.0, Art.surface("steel_dark"), 4)
+		Art.cylinder(self, Vector3(x, top, 0), 0.25, 0.4, shade, 10, Vector3.ZERO, 0.08)
+		Art.cylinder(self, Vector3(x, top - 0.28, 0), 0.7, 0.18, shade, 12, Vector3.ZERO, 0.25)
+		var b := Art.cylinder(self, Vector3(x, top - 0.35, 0), 0.14, 0.1, bulb, 8)
+		var l := SpotLight3D.new()
+		l.position = Vector3(x, top - 0.4, 0)
+		l.rotation.x = -PI / 2
+		l.light_color = Color(1.0, 0.86, 0.6)
+		l.light_energy = 6.0
+		l.spot_range = 14.0
+		l.spot_angle = 42.0
+		l.spot_attenuation = 0.8
+		l.shadow_enabled = absf(x) < 20.0
+		l.add_to_group(&"area_lights")
+		l.set_meta(&"fixture_meshes", [b])
+		add_child(l)
+
+
 ## The SEND lever at the head of the line: sends the head car into the crusher as it is.
 class SendLever extends Node3D:
-	var line: AssemblyLine
+	var area: Node3D
 	var _handle: Node3D
 
 	func _ready() -> void:
@@ -467,7 +275,7 @@ class SendLever extends Node3D:
 		Art.sign_text(self, "SEND", Vector3(0, 0.8, 0.18), 0.006, Color(0.95, 0.9, 0.8))
 
 	func get_prompt(_player) -> String:
-		var c := line.head_car()
+		var c: Car = area.head_car()
 		if c == null:
 			return ""
 		var left := c.parts.size()
@@ -479,7 +287,7 @@ class SendLever extends Node3D:
 		return 0.8
 
 	func interact(_player) -> void:
-		if line.send():
+		if area.send():
 			Sfx.play_3d(&"clunk", global_position + Vector3.UP, 0.0, 0.8, 0.05)
 			var tw := create_tween()
 			tw.tween_property(_handle, "rotation:x", 0.5, 0.15)

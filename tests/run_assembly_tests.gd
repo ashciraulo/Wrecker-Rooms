@@ -19,7 +19,10 @@ func _run() -> void:
 	GameState.shift_failed.connect(func(_d, r): failed_reasons.append(r))
 	for t in [&"test_scripts_load", &"test_line_car_data", &"test_area_gating", &"test_line_rule_resolved",
 			&"test_line_rule_fails", &"test_line_rule_waits_outside", &"test_endless_sets", &"test_automation_flag",
-			&"test_speaker_box_strips"]:
+			&"test_speaker_box_strips", &"test_area_built", &"test_door_and_travel", &"test_strip_ship_and_close_gap",
+			&"test_send_lever", &"test_arm_keeps_line_moving", &"test_gofer_route_avoids_cars", &"test_save_roundtrip",
+			&"test_rush_in_the_world", &"test_overtime_in_assembly", &"test_scares_run", &"test_reveal",
+			&"test_employee_of_the_month", &"test_clock_out_ending", &"test_takeover_ending"]:
 		current = t
 		GameState.reset()
 		failed_reasons.clear()
@@ -91,7 +94,7 @@ func _rule_free(objs: Array) -> void:
 # --- Tests -------------------------------------------------------------------------------
 
 func test_scripts_load() -> void:
-	for p in ["res://scripts/world/assembly.gd", "res://scripts/world/assembly_line.gd", "res://scripts/world/line_arm.gd",
+	for p in ["res://scripts/world/assembly.gd", "res://scripts/world/assembly_line.gd", 
 			"res://scripts/world/finale.gd", "res://scripts/world/auditor_clue.gd", "res://scripts/ui/ending_screen.gd",
 			"res://scripts/horror/line_rule.gd", "res://scripts/horror/assembly_horror.gd"]:
 		var s: Script = load(p)
@@ -238,3 +241,341 @@ func test_speaker_box_strips() -> void:
 		p.queue_free()
 	car.queue_free()
 	await get_tree().process_frame
+
+
+# --- In the world ------------------------------------------------------------------------
+
+func _workshop() -> Workshop:
+	var ws: Workshop = load("res://scenes/main.tscn").instantiate()
+	ws.use_save = false
+	get_tree().root.add_child(ws)
+	get_tree().current_scene = ws
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var h: WorkshopHorror = ws.get_node("Horror")
+	h.director.auto_scares = false
+	h.director.failure_hold = -1.0
+	return ws
+
+
+func _free(ws: Node) -> void:
+	GameState.shift_active = false
+	for p in get_tree().get_nodes_in_group(&"loose_parts"):
+		p.remove_from_group(&"loose_parts")
+	for n in get_tree().get_nodes_in_group(&"clue_note"):
+		n.queue_free()
+	ws.queue_free()
+	await get_tree().process_frame
+	while GameState.quota_sets.size() > 0 and GameState.quota_sets[-1].get("endless", false):
+		GameState.quota_sets.pop_back()
+
+
+func _asm(ws: Workshop) -> Assembly:
+	return ws.get_area(&"assembly") as Assembly
+
+
+func _go_in(ws: Workshop) -> void:
+	var a := _asm(ws)
+	ws.player.global_position = a.to_global(a.arrive_pos)
+	ws.sync_areas()
+	await get_tree().physics_frame
+
+
+func _strip(car: Car) -> void:
+	GameState.owned[&"engine_hoist"] = 1
+	var guard := 0
+	while not car.parts.is_empty() and guard < 40:
+		guard += 1
+		for id in car.parts.keys():
+			var p: Part = car.parts.get(id)
+			if p and p.blocked_by().is_empty():
+				for b in p.remaining_bolts():
+					b.work(1.0)
+		await get_tree().physics_frame
+
+
+func test_area_built() -> void:
+	var ws := await _workshop()
+	var a := _asm(ws)
+	check(a != null, "the Assembly is in the world")
+	check(Workshop.area_id_at(a.global_position) == &"assembly", "it's out in the Assembly's spot")
+	check(a.cars.size() == 4 and a.cars.all(func(c): return c is Car), "a car at each of the four stations")
+	check(a.cars.all(func(c): return c.def.id in [&"line_saloon", &"line_ute"]), "line cars only")
+	check(a.cars.all(func(c): return c.has_meta(&"name_tag") and c.get_node_or_null("Personal") != null), "every car has a name tag and a lanyard")
+	check(a.chute != null and a.clock != null and a.board != null and a.shop_terminal != null, "the island has the hub")
+	check(a.finale != null and a.finale.screen != null, "the endings are set up")
+	check(get_tree().get_nodes_in_group(&"auditor_clues").size() >= 3, "time cards in the Workshop, the Back Lot and the Assembly")
+	var h := ws.get_node_or_null("AssemblyHorror") as AssemblyHorror
+	check(h != null and h.rule != null, "the Assembly's horror and its rule are set up")
+	check(get_tree().get_nodes_in_group(&"overtime_entries").filter(func(m): return a.is_ancestor_of(m)).size() == 4, "four Overtime entries")
+	await _free(ws)
+
+
+func test_door_and_travel() -> void:
+	var ws := await _workshop()
+	var a := _asm(ws)
+	var entrance: AreaDoor = ws.get_node("AssemblyDoor")
+	check(Workshop.area_id_at(entrance.global_position) == &"workshop", "the way in is in the Workshop for now")
+	check(not entrance.is_open(), "locked until the key")
+	GameState.owned[&"assembly_key"] = 1
+	entrance.interact(ws.player)
+	await _wait(1.3)
+	check(ws.player_area() == &"assembly" and a.player_inside, "through the door into the Assembly")
+	check(ws.world_environment().environment == a.env, "the Assembly's sky")
+	a.door.interact(ws.player)
+	await _wait(1.3)
+	check(ws.player_area() == &"workshop", "and back out to the Workshop")
+	await _free(ws)
+
+
+func test_strip_ship_and_close_gap() -> void:
+	var ws := await _workshop()
+	var a := _asm(ws)
+	GameState.start_shift()
+	var head: Car = a.cars[0]
+	var second: Car = a.cars[1]
+	await _strip(head)
+	check(head.is_stripped(), "the head car can be stripped")
+	var cash := GameState.cash
+	var shell: int = head.def.shell_value
+	head.interact(ws.player)
+	await _wait(1.6)
+	check(GameState.get_stat(&"line_shipped") == 1, "crushing it ships it")
+	check(GameState.get_stat(&"line_crushed") == 1 and GameState.get_stat(&"line_earned") >= shell, "line stats count it")
+	check(GameState.cash > cash, "the shell paid")
+	check(a.cars[0] == second, "the next car moved up to the head")
+	await _wait(Assembly.MOVE_TIME + 0.2)
+	check(second.position.distance_to(a.bays[0].pos) < 0.05, "and it's in place")
+	await _wait(Assembly.ARRIVE_TIME * 1.2 + 0.8)
+	check(a.cars.all(func(c): return c is Car and is_instance_valid(c)), "a new car rolled in at the back")
+	check(a.cars[3].position.distance_to(a.bays[3].pos) < 0.05, "the new car reached the back station")
+	await _free(ws)
+
+
+func test_send_lever() -> void:
+	var ws := await _workshop()
+	var a := _asm(ws)
+	GameState.start_shift()
+	var head: Car = a.cars[0]
+	var lever = a.line.get_node("SendLever")
+	check(lever.get_prompt(ws.player).contains("lost"), "the lever warns that parts are lost")
+	lever.interact(ws.player)
+	check(GameState.get_stat(&"line_shipped") == 1 and GameState.get_stat(&"line_sent") == 1, "SEND ships the head car")
+	check(a.cars[0] != head, "the head station moved on")
+	check(GameState.cash == head.def.shell_value, "only the shell pays")
+	await _wait(3.0)
+	check(not is_instance_valid(head), "the sent car went into the crusher")
+	await _free(ws)
+
+
+func test_arm_keeps_line_moving() -> void:
+	var ws := await _workshop()
+	var a := _asm(ws)
+	GameState.owned[&"engine_hoist"] = 1
+	GameState.owned[&"assembly_key"] = 1
+	GameState.owned[&"line_arm"] = 1
+	a.sync_arms()
+	check(a.arms.size() == 1 and a.arms[0].bay == 0, "the first arm goes on the head station")
+	check(a.arms[0].global_position.z < a.to_global(a.bays[0].pos).z, "on the far side of the belt")
+	GameState.start_shift()
+	var arm: WreckerArm = a.arms[0]
+	var car: Car = a.cars[0]
+	var guard := 0
+	while not car.parts.is_empty() and guard < 200:
+		arm._physics_process(WreckerArm.bolt_time() + 0.01)
+		guard += 1
+	arm._physics_process(WreckerArm.CRUSH_DELAY + 0.1)
+	await _wait(1.6)
+	check(GameState.get_stat(&"line_shipped") == 1, "the arm stripped and shipped the head car on its own")
+	await _free(ws)
+
+
+func test_gofer_route_avoids_cars() -> void:
+	var ws := await _workshop()
+	var a := _asm(ws)
+	var from := a.to_global(Vector3(5, 0, -2.5))   # beside station 2, far side
+	var to := a.gofer_drop_point()
+	var route := a.gofer_route(from, to)
+	var prev := from
+	var ok := true
+	for p in route:
+		for i in 10:
+			var q := prev.lerp(p, i / 10.0)
+			if a.is_inside_car_footprint(q):
+				ok = false
+		prev = p
+	check(route.size() >= 2 and ok, "the Gofer crosses the belt between cars")
+	GameState.owned[&"assembly_key"] = 1
+	GameState.owned[&"line_gofer"] = 1
+	a.sync_gofers()
+	check(a.gofers.size() == 1 and a.owns_point(a.gofers[0].home), "Line Gofers live in the Assembly")
+	await _free(ws)
+
+
+func test_save_roundtrip() -> void:
+	var ws := await _workshop()
+	var a := _asm(ws)
+	GameState.start_shift()
+	var car: Car = a.cars[2]
+	for b in car.parts[&"wheel_fl"].remaining_bolts():
+		b.work(1.0)
+	var kind := car.def.id
+	GameState.shift_active = false
+	var d := ws.get_save_state()
+	check(d.has("assembly") and d.assembly.bays.size() == 4, "the Assembly saves its stations")
+	await _free(ws)
+	var ws2 := await _workshop()
+	var a2 := _asm(ws2)
+	for c in a2.cars:
+		c.free()
+	a2.cars.fill(null)
+	a2.restore(d.assembly)
+	check(a2.cars[2].def.id == kind and not a2.cars[2].has_part(&"wheel_fl"), "the car at station 3 comes back as it was")
+	check(a2.cars[2].has_meta(&"name_tag"), "with its name tag")
+	await _free(ws2)
+
+
+func test_rush_in_the_world() -> void:
+	var ws := await _workshop()
+	var a := _asm(ws)
+	var h: AssemblyHorror = ws.get_node("AssemblyHorror")
+	await _go_in(ws)
+	GameState.start_shift()
+	h.rule._inside_time = 100.0
+	h.rule.schedule_in(0.01)
+	await _wait(0.1)
+	check(h.rule.active and a.line.rush, "a rush order starts on the line")
+	h.rule._process(h.rule.fill_time * 0.5)
+	check(a.line._gauge_fill.scale.x > 0.4, "the gauge over the line shows the backlog")
+	a.send()
+	check(not h.rule.active and not a.line.rush, "sending the head car clears the first rush")
+	await _free(ws)
+
+
+func test_overtime_in_assembly() -> void:
+	var ws := await _workshop()
+	var a := _asm(ws)
+	await _go_in(ws)
+	var h: WorkshopHorror = ws.get_node("Horror")
+	GameState.start_shift()
+	GameState.shift_time_left = 0.01
+	await _wait(0.2)
+	check(h.overtime.active and h.overtime.clock == a.clock, "the Overtime rings the Assembly's clock")
+	h.overtime.advance_to(OvertimeThreat.ARRIVE_AT + 0.1)
+	var fig := h.overtime.figure
+	check(fig != null and a.owns_point(fig.global_position), "it walks in out of the Assembly's fog")
+	a.clock.interact(ws.player)
+	await get_tree().process_frame
+	check(not h.overtime.active and not GameState.shift_active, "punching the island clock ends it")
+	await _free(ws)
+
+
+func test_scares_run() -> void:
+	var ws := await _workshop()
+	var a := _asm(ws)
+	var h: AssemblyHorror = ws.get_node("AssemblyHorror")
+	GameState.owned[&"assembly_key"] = 1
+	GameState.owned[&"line_arm"] = 2
+	a.sync_arms()
+	GameState.stats[&"line_days"] = 5
+	GameState.day = 9
+	await _go_in(ws)
+	GameState.start_shift()
+	ws.player.rotation.y = PI / 2  # looking towards -X, down the line into the fog
+	for id in [&"line_stops", &"entry_horn", &"roll_call", &"arms_watch", &"tag_reads_you"]:
+		check(h.director.play(id), "%s runs in the Assembly" % id)
+	await _wait(0.3)
+	a.send()
+	await _wait(Assembly.ARRIVE_TIME + 1.5)
+	check(a.cars.any(func(c): return c is Car and is_instance_valid(c) and c.get_meta(&"name_tag", "") == "YOU"), "a car came in with YOU on its tag")
+	ws.player.global_position = Vector3(0, 0.05, 5)
+	ws.sync_areas()
+	check(not h.director.play(&"line_stops"), "Assembly scares don't play in the Workshop")
+	await _free(ws)
+
+
+func test_reveal() -> void:
+	var ws := await _workshop()
+	var h: AssemblyHorror = ws.get_node("AssemblyHorror")
+	await _go_in(ws)
+	var fi := Finale.final_index()
+	GameState.quota_index = fi - 1
+	GameState.quota_set_completed.emit(fi - 1)
+	await _wait(0.2)
+	check(GameState.flags.get("assembly.revealed", false), "finishing the second-to-last set plays the reveal")
+	await _wait(3.5)
+	check(_asm(ws).line.is_processing(), "the line starts again after")
+	await _free(ws)
+
+
+func test_employee_of_the_month() -> void:
+	var ws := await _workshop()
+	var a := _asm(ws)
+	var fi := Finale.final_index()
+	GameState.quota_index = fi
+	for t in GameState.current_quota().tasks:
+		GameState.stats[StringName(t.stat)] = int(t.target) - 1
+	GameState.owned[&"assembly_key"] = 1
+	var last: Dictionary = GameState.current_quota().tasks[-1]
+	GameState.bump_stat(StringName(last.stat), 1)
+	for t in GameState.current_quota().tasks:
+		if not GameState.is_task_done(t):
+			GameState.bump_stat(StringName(t.stat), 1)
+	await get_tree().process_frame
+	check(Finale.ending_seen(&"employee"), "finishing the final set is Employee of the Month")
+	check(a.finale.screen.visible, "the credits roll over the game")
+	check(GameState.current_quota().get("endless", false), "and a new obligation is on the board")
+	check(ws.player.input_enabled, "you keep working while they roll")
+	a.finale.screen.skip()
+	await _free(ws)
+
+
+func test_clock_out_ending() -> void:
+	var ws := await _workshop()
+	var a := _asm(ws)
+	GameState.quota_index = Finale.final_index()
+	a.finale._check_unlocks()
+	check(a.finale.auditor_clock == null, "no old clock without the time cards")
+	for c in get_tree().get_nodes_in_group(&"auditor_clues"):
+		c.interact(ws.player)
+	check(GameState.get_stat(&"clues_found") == a.finale.clue_areas().size(), "each card counts once")
+	check(a.finale.all_clues_found(), "all the cards are read")
+	a.finale._check_unlocks()
+	check(a.finale.auditor_clock != null, "the old clock appears at the end of the walkway")
+	check(a.finale.auditor_clock.get_hold_time() >= 2.0, "punching it backwards needs a long hold")
+	a.finale.auditor_clock.interact(ws.player)
+	await _wait(0.2)
+	check(Finale.ending_seen(&"clock_out") and a.finale.screen.is_showing, "Clock Out plays")
+	check(not ws.player.input_enabled, "the player waits for the ending")
+	a.finale.screen.skip()
+	a.finale.screen._close()
+	await _wait(1.5)
+	check(ws.player.input_enabled, "and gets control back after it")
+	await _free(ws)
+
+
+func test_takeover_ending() -> void:
+	var ws := await _workshop()
+	var a := _asm(ws)
+	GameState.quota_index = Finale.final_index()
+	for u in GameState.upgrades:
+		if u.automation:
+			GameState.owned[u.id] = u.max_level
+	a.finale._check_unlocks()
+	check(a.specials.has(&"speaker_box"), "full automation sends Prop's speaker box down the line")
+	GameState.start_shift()
+	a.send()
+	await _wait(Assembly.ARRIVE_TIME * 1.3 + 1.0)
+	var box: Car = null
+	for c in a.cars:
+		if c is Car and is_instance_valid(c) and c.def.id == &"speaker_box":
+			box = c
+	check(box != null, "the speaker box is on the line")
+	if box:
+		for arm in a.arms:
+			arm.set_physics_process(false)
+		await _strip(box)
+		await _wait(2.5)
+		check(Finale.ending_seen(&"takeover"), "stripping it is the Hostile Takeover")
+	a.finale.screen.skip()
+	await _free(ws)

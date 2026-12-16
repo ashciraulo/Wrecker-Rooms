@@ -78,7 +78,7 @@ func employee_of_the_month() -> void:
 	if ending_seen(&"employee"):
 		return
 	GameState.flags["ending.employee"] = true
-	Prop.event("as_finale")
+	Prop.event("as_finale")  # the final set's done_event; plays here too if it hasn't
 	screen.play_over("EMPLOYEE OF THE MONTH")
 	ending_played.emit(&"employee")
 

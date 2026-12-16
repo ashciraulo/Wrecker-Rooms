@@ -2,7 +2,7 @@
 
 First-person incremental horror. Strip cars for parts in a workshop that slowly stops being a workshop, while a friendly voice on the PA keeps moving the finish line.
 
-**Status:** Gate 1 prototype of area 1, the Workshop. Grey-box art, sounds generated in code, text-only Prop with a murmur on the PA. The question this build answers: is pulling bolts off cars satisfying for 15 minutes?
+**Status:** Gate 1 prototype of area 1, the Workshop, with its first art pass. Sounds generated in code, text-only Prop with a murmur on the PA. The question this build answers: is pulling bolts off cars satisfying for 15 minutes?
 
 ![The Workshop prototype](docs/workshop-prototype.png)
 
@@ -32,7 +32,7 @@ First-person incremental horror. Strip cars for parts in a workshop that slowly 
 - **Gofers:** little robots that ferry loose parts (not engines) to the Chute along the aisle.
 - **Prop and quotas:** five quota sets on the board, with Prop's text lines on the PA. Finishing them ends the Workshop.
 - **Saving:** punch the time clock, or it autosaves every 2 minutes. *Esc → New game* wipes the save.
-- **Look:** 854x480 render scaled up, colour banding with ordered dithering, fog and warm fluorescent light.
+- **Look:** low-poly, after Mouthwashing. 854x480 render scaled up, 64-128 px nearest-filtered textures, PS1 vertex wobble (toggle in the Esc menu), warm fluorescent grade with greenish shadows, film grain, banding with ordered dither, and fog. Cars have glass, lights, plates, steel wheels and engine details; the room has block walls, roof trusses, roller doors, benches, posters and a flickering tube.
 
 ## Project layout
 
@@ -46,7 +46,9 @@ tools/audio      render_audio.py: makes every sound in assets/audio from code
 scripts/world    Workshop, Car, Part, Bolt, Chute, props
 scripts/player   First-person controller, unbolting and carrying
 scripts/ui       HUD, shop, pause menu
-shaders/         Retro post-process
+scripts/visual   Art kit (materials, mesh helpers) and car/part looks
+assets/textures  Generated textures (tools/make_textures.py)
+shaders/         Surface shader (ps1_surface) and retro post-process
 tests/           Headless test runner
 tools/           Pacing simulator
 ```
@@ -59,7 +61,11 @@ Balancing lives in `data/`: part values and bolt positions in `data/cars/hatchba
 godot --headless --import                       # first run only
 godot --headless res://tests/run_tests.tscn     # 150 checks, exits 1 on failure
 godot --headless -s res://tools/pacing_sim.gd   # time to each purchase and quota
+python3 tools/make_textures.py                  # regenerate assets/textures (all made in code)
+xvfb-run godot --rendering-driver opengl3 --audio-driver Dummy res://tools/capture_shots.tscn -- out=/tmp/shots   # art review screenshots
 ```
+
+Texture imports keep `fix_alpha_border=false`: the alpha channel of tintable textures marks where the tint applies (alpha 0 = rust, chips, bare metal), and Godot's alpha-border fix would overwrite those colours.
 
 Current pacing (simulated average player): dual spanners at 4 min, hoist at 10, ratchet at 19, trolley at 26, first Gofer at 36, all five quota sets done at about 66 min after 27 cars. The plan's target for the Workshop is 50 to 70 minutes.
 

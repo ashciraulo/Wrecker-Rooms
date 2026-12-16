@@ -14,26 +14,43 @@ var mouth: Node3D
 
 func _ready() -> void:
 	var w := 1.9
+	# Art: a bolted steel hopper, dark green hood, worn hazard lip, and a pipe up into the roof.
+	var back := Art.surface("steel_dark")
+	var side := Art.paint(Color(0.3, 0.36, 0.3), "painted_metal", 2.0)
+	var floor_mat := Art.surface("diamond_plate")
 	var parts := [
-		[Vector3(0, 1.6, 0.05), Vector3(w, 3.2, 0.1), STEEL_DARK],      # back plate
-		[Vector3(-w / 2, 0.55, 0.65), Vector3(0.1, 1.1, 1.2), STEEL],  # left side
-		[Vector3(w / 2, 0.55, 0.65), Vector3(0.1, 1.1, 1.2), STEEL],   # right side
-		[Vector3(0, 0.45, 1.25), Vector3(w + 0.1, 0.9, 0.1), STEEL],   # front lip
-		[Vector3(0, 0.1, 0.65), Vector3(w, 0.2, 1.2), STEEL_DARK],     # floor
-		[Vector3(0, 2.75, 0.45), Vector3(w + 0.2, 0.15, 0.9), STEEL],  # hood
+		[Vector3(0, 1.6, 0.05), Vector3(w, 3.2, 0.1), back],      # back plate
+		[Vector3(-w / 2, 0.55, 0.65), Vector3(0.1, 1.1, 1.2), side],  # left side
+		[Vector3(w / 2, 0.55, 0.65), Vector3(0.1, 1.1, 1.2), side],   # right side
+		[Vector3(0, 0.45, 1.25), Vector3(w + 0.1, 0.9, 0.1), side],   # front lip
+		[Vector3(0, 0.1, 0.65), Vector3(w, 0.2, 1.2), floor_mat],     # floor
+		[Vector3(0, 2.75, 0.45), Vector3(w + 0.2, 0.15, 0.9), side],  # hood
 	]
 	for p in parts:
-		var body := Greybox.solid(self, p[0], p[1], p[2])
+		var body := Art.solid(self, p[0], p[1], p[2])
 		body.set_meta(&"interact_target", self)
-	# Dark throat so it reads as a hole.
-	Greybox.box_mesh(self, Vector3(0, 0.21, 0.65), Vector3(w - 0.12, 0.02, 1.1), Color(0.02, 0.02, 0.02))
-	# Hazard stripe on the lip.
-	Greybox.box_mesh(self, Vector3(0, 0.88, 1.31), Vector3(w + 0.1, 0.06, 0.02), Color(0.85, 0.65, 0.1), 0.2)
-	var sign_label := Greybox.label(self, "THE CHUTE", Vector3(0, 2.4, 0.11), 0.012, Color(0.9, 0.85, 0.7), 48)
-	sign_label.name = "Sign"
-	display = Greybox.label(self, "$0", Vector3(0, 1.75, 0.11), 0.01, Color(0.4, 1.0, 0.5), 48)
+	# Dark throat so it reads as a hole, and sloped inner walls feeding it.
+	Art.box(self, Vector3(0, 0.21, 0.65), Vector3(w - 0.12, 0.02, 1.1), Greybox.mat(Color(0.02, 0.02, 0.02), 0.0, false))
+	Art.box(self, Vector3(0, 0.6, 0.12), Vector3(w - 0.12, 0.8, 0.04), Greybox.mat(Color(0.05, 0.05, 0.045)))
+	# Hazard stripe on the lip, and on the hood's front edge.
+	Art.box(self, Vector3(0, 0.84, 1.31), Vector3(w + 0.1, 0.12, 0.02), Art.surface("hazard"))
+	Art.box(self, Vector3(0, 2.75, 0.905), Vector3(w + 0.2, 0.15, 0.02), Art.surface("hazard"))
+	# Hood skirt sloping down to the back plate.
+	Art.wedge(self, Vector3(0, 2.45, 0.45), 0.9, w, 0.3, 0.0, side).rotation.y = PI / 2
+	# Rivet rows on the back plate.
+	var rivet := Art.surface("steel")
+	for i in 9:
+		for y in [0.25, 2.55, 3.1]:
+			Art.box(self, Vector3(-w / 2 + 0.12 + i * (w - 0.24) / 8.0, y, 0.105), Vector3(0.03, 0.03, 0.015), rivet)
+	# Exhaust pipe from the hood up into the roof, where the parts go.
+	Art.cylinder(self, Vector3(0, 4.05, 0.45), 0.28, 2.4, Art.surface("steel_dark"), 10)
+	Art.cylinder(self, Vector3(0, 3.0, 0.45), 0.32, 0.12, side, 10)
+	# Sign and the scale readout.
+	Art.quad(self, Vector3(0, 2.38, 0.11), Vector2(1.4, 0.35), Art.surface("chute_sign"))
+	display = Greybox.label(self, "$0", Vector3(0, 1.75, 0.13), 0.01, Color(0.4, 1.0, 0.5), 48)
 	display.name = "Scale"
-	Greybox.box_mesh(self, Vector3(0, 1.75, 0.105), Vector3(0.9, 0.35, 0.01), Color(0.02, 0.05, 0.03))
+	Art.box(self, Vector3(0, 1.75, 0.11), Vector3(1.0, 0.45, 0.03), Art.paint(Color(0.55, 0.52, 0.45), "painted_metal", 4.0))
+	Art.box(self, Vector3(0, 1.75, 0.125), Vector3(0.9, 0.35, 0.01), Greybox.mat(Color(0.02, 0.06, 0.03), 0.3, false))
 
 	intake = Area3D.new()
 	intake.collision_layer = 0

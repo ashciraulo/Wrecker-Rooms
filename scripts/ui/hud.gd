@@ -309,7 +309,7 @@ func close_shop() -> void:
 
 func _build_pause(root: Control) -> void:
 	pause = PanelContainer.new()
-	_place(pause, Vector2(0.5, 0.5), Rect2(-140, -200, 280, 400))
+	_place(pause, Vector2(0.5, 0.5), Rect2(-140, -220, 280, 440))
 	pause.visible = false
 	pause.process_mode = Node.PROCESS_MODE_ALWAYS
 	root.add_child(pause)
@@ -327,6 +327,11 @@ func _build_pause(root: Control) -> void:
 	sens.value = 0.0025
 	sens.value_changed.connect(func(x): if player: player.mouse_sensitivity = x)
 	v.add_child(sens)
+	var wobble := CheckButton.new()
+	wobble.text = "Retro vertex wobble"
+	wobble.button_pressed = Art.wobble_enabled()
+	wobble.toggled.connect(Art.set_wobble)
+	v.add_child(wobble)
 	v.add_child(AudioSettings.new())
 	for entry in [["Resume", toggle_pause], ["Save", func(): GameState.save_game(); toggle_pause()],
 			["New game (wipes save)", func(): toggle_pause(); new_game_requested.emit()],

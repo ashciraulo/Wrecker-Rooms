@@ -78,7 +78,11 @@ func _ready() -> void:
 		if use_save:
 			get_tree().create_timer(1.2).timeout.connect(func(): Prop.event("intro"))
 	back_lot.restore(save.world.get("back_lot", {}) if save.has("world") else {})
+	if use_save and not save.has("world"):
+		GameState.save_game(save_path)  # day 1, before the first shift: what a failure reloads
 	sync_gofers()
+	GameState.shift_started.connect(_on_shift_started)
+	GameState.clocked_out.connect(_on_clocked_out)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -86,9 +90,20 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	# Prop checks in if you stand around.
 	_idle_cooldown -= delta
-	if _idle_cooldown <= 0.0 and GameState.play_time - player.last_work_time > 90.0 and not Prop.is_speaking():
+	if _idle_cooldown <= 0.0 and GameState.shift_active and GameState.play_time - player.last_work_time > 90.0 and not Prop.is_speaking():
 		_idle_cooldown = 150.0
 		Prop.event_random("idle")
+
+
+func _on_shift_started(_day: int) -> void:
+	player.last_work_time = GameState.play_time
+	if not Prop.is_speaking():
+		Prop.event("clock", false)
+
+
+func _on_clocked_out(_day: int, _summary: Dictionary) -> void:
+	if not Prop.is_speaking():
+		Prop.event_random("clocked_out")
 
 
 # --- Cars -------------------------------------------------------------------------
@@ -244,10 +259,10 @@ func _build_room() -> void:
 	for w in [[Vector3(0, H / 2, -D - 0.1), Vector3(W * 2, H, 0.2)], [Vector3(0, H / 2, D + 0.1), Vector3(W * 2, H, 0.2)],
 			[Vector3(-W - 0.1, H / 2, 0), Vector3(0.2, H, D * 2)], [Vector3(W + 0.1, H / 2, 0), Vector3(0.2, H, D * 2)]]:
 		Art.solid(self, w[0], w[1], wall)
-		var band_size: Vector3 = w[1] + Vector3(0.02, 0, 0.02)
+		var band_size: Vector3 = w[1] + Vector3(0.08, 0, 0.08)
 		band_size.y = 1.3
 		Art.box(self, Vector3(w[0].x, 0.65, w[0].z), band_size, wall_lower)
-		var trim_size: Vector3 = w[1] + Vector3(0.05, 0, 0.05)
+		var trim_size: Vector3 = w[1] + Vector3(0.12, 0, 0.12)
 		trim_size.y = 0.05
 		Art.box(self, Vector3(w[0].x, 1.3, w[0].z), trim_size, trim)
 	_build_roof(W, D, H)
@@ -415,7 +430,7 @@ func _build_props() -> void:
 		Art.box(parts_shelf, Vector3(-W + 0.4, 0.43 + (i % 3) * 0.8 + h / 2, -5.4 + i * 0.4), Vector3(0.45, h, 0.32), card)
 	Art.cylinder(parts_shelf, Vector3(-W + 0.4, 2.98, -3.0), 0.12, 0.3, Art.paint(Color(0.15, 0.3, 0.6), "painted_metal"), 8)  # oil can
 	_bench(Vector3(-W + 0.5, 0.45, 3.0), Vector3(0.9, 0.9, 3.0))
-	Art.box(self, Vector3(-W + 0.02, 1.8, 3.0), Vector3(0.02, 1.2, 2.6), Art.surface("pegboard"))
+	Art.box(self, Vector3(-W + 0.05, 1.8, 3.0), Vector3(0.02, 1.2, 2.6), Art.surface("pegboard"))
 	var steel := Art.surface("steel")
 	for i in 6:
 		# Spanners on the pegboard, smallest to largest.

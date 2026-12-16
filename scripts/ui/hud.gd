@@ -21,6 +21,12 @@ var shop: PanelContainer
 var shop_list: VBoxContainer
 var shop_cash: Label
 var pause: PanelContainer
+var shift_label: Label
+var powerup_label: Label
+var summary_panel: PanelContainer
+var summary_label: Label
+var _summary_time := 0.0
+var _blink := 0.0
 
 var _shown_cash := 0.0
 var _sub_full := ""
@@ -60,7 +66,7 @@ func _ready() -> void:
 	hands_label = _label(root, "", 11, Color(0.8, 0.8, 0.75))
 	_place(hands_label, Vector2(0, 1), Rect2(14, -44, 400, 18))
 
-	help_label = _label(root, "WASD move  Shift run  LMB unbolt  E use  Q drop  RMB throw  1-3 tools  Esc menu  H hide", 9, Color(0.75, 0.75, 0.7, 0.8))
+	help_label = _label(root, "WASD move  Shift run  LMB unbolt  E use  Q drop  RMB throw  1-3 tools  Esc menu  F11 fullscreen  H hide", 9, Color(0.75, 0.75, 0.7, 0.8))
 	_place(help_label, Vector2(0, 1), Rect2(14, -22, 600, 14))
 
 	subtitle_panel = PanelContainer.new()
@@ -70,6 +76,23 @@ func _ready() -> void:
 	subtitle = _label(subtitle_panel, "", 13, PAPER)
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	shift_label = _label(root, "", 14, AMBER)
+	shift_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_place(shift_label, Vector2(0.5, 0), Rect2(-200, 8, 400, 20))
+	powerup_label = _label(root, "", 11, Color(0.75, 0.9, 0.8))
+	_place(powerup_label, Vector2(0, 1), Rect2(14, -92, 400, 46))
+	powerup_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	summary_panel = PanelContainer.new()
+	_place(summary_panel, Vector2(0.5, 0.5), Rect2(-160, -120, 320, 100))
+	summary_panel.visible = false
+	summary_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(summary_panel)
+	summary_label = _label(summary_panel, "", 13, PAPER)
+	summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	GameState.clocked_out.connect(_on_clocked_out)
+	GameState.shift_started.connect(func(_d): summary_panel.visible = false)
+	GameState.shift_failed.connect(_on_shift_failed)
 
 	_build_shop(root)
 	_build_pause(root)
@@ -144,7 +167,59 @@ func _label(parent: Node, text: String, font_size: int, color: Color) -> Label:
 	return l
 
 
+func _update_shift(delta: float) -> void:
+	_blink += delta
+	if GameState.shift_active:
+		if GameState.is_time_up():
+			var o := int(GameState.overtime)
+			shift_label.text = "DAY %d   CLOCK OUT  +%d:%02d" % [GameState.day, o / 60, o % 60]
+			shift_label.modulate = Color(1, 0.3, 0.25) if fmod(_blink, 1.0) < 0.6 else Color(1, 0.8, 0.7)
+		else:
+			var t := int(ceilf(GameState.shift_time_left))
+			shift_label.text = "DAY %d   %d:%02d" % [GameState.day, t / 60, t % 60]
+			shift_label.modulate = Color.WHITE if GameState.shift_time_left > 30.0 else Color(1, 0.6, 0.4)
+	else:
+		shift_label.text = "DAY %d   OFF THE CLOCK" % GameState.day
+		shift_label.modulate = Color(0.8, 0.8, 0.75)
+	var lines := PackedStringArray()
+	for pw in GameState.powerups:
+		if not GameState.owns(pw.id):
+			continue
+		var state := "ready"
+		if GameState.powerup_time.has(pw.id):
+			state = "%ds" % int(ceilf(GameState.powerup_time[pw.id]))
+		elif GameState.powerups_used.has(pw.id):
+			state = "used this shift"
+		elif not GameState.shift_active:
+			state = "ready next shift"
+		lines.append("[%s] %s: %s" % [pw.key_label, pw.display_name, state])
+	powerup_label.text = "\n".join(lines)
+	if summary_panel.visible:
+		_summary_time -= delta
+		if _summary_time <= 0.0:
+			summary_panel.visible = false
+
+
+func _on_clocked_out(day: int, summary: Dictionary) -> void:
+	var lines := PackedStringArray(["DAY %d DONE" % day,
+		"Earned $%d   Parts in the Chute: %d" % [summary.earned, summary.delivered]])
+	if summary.overtime > 0.5:
+		var o := int(summary.overtime)
+		lines.append("Overtime %d:%02d (unpaid)" % [o / 60, o % 60])
+	lines.append("The catalogue is open. Clock in when you're ready.")
+	summary_label.text = "\n".join(lines)
+	summary_panel.visible = true
+	_summary_time = 8.0
+
+
+func _on_shift_failed(day: int, reason: String) -> void:
+	summary_label.text = "DAY %d LOST\n%s" % [day, reason]
+	summary_panel.visible = true
+	_summary_time = 999.0
+
+
 func _process(delta: float) -> void:
+	_update_shift(delta)
 	# Cash counts up rather than jumping.
 	if absf(_shown_cash - GameState.cash) > 0.5:
 		_shown_cash = lerpf(_shown_cash, GameState.cash, minf(delta * 8.0, 1.0))
@@ -221,7 +296,7 @@ func _refresh_quota() -> void:
 
 func _build_shop(root: Control) -> void:
 	shop = PanelContainer.new()
-	_place(shop, Vector2(0.5, 0.5), Rect2(-240, -200, 480, 400))
+	_place(shop, Vector2(0.5, 0.5), Rect2(-250, -215, 500, 430))
 	shop.visible = false
 	root.add_child(shop)
 	var v := VBoxContainer.new()
@@ -231,9 +306,15 @@ func _build_shop(root: Control) -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	shop_cash = _label(v, "", 12, PAPER)
 	shop_cash.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# The catalogue scrolls once it outgrows the panel.
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 290)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(scroll)
 	shop_list = VBoxContainer.new()
 	shop_list.add_theme_constant_override("separation", 6)
-	v.add_child(shop_list)
+	shop_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(shop_list)
 	var close := Button.new()
 	close.text = "Close  [E]"
 	close.pressed.connect(close_shop)
@@ -291,6 +372,7 @@ func _refresh_shop_buttons() -> void:
 
 func open_shop() -> void:
 	shop.visible = true
+	summary_panel.visible = false
 	_rebuild_shop()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	prompt.visible = false
@@ -328,15 +410,25 @@ func _build_pause(root: Control) -> void:
 	sens.value = 0.0025
 	sens.value_changed.connect(func(x): if player: player.mouse_sensitivity = x)
 	v.add_child(sens)
+	var fullscreen := CheckButton.new()
+	fullscreen.text = "Fullscreen  (F11)"
+	fullscreen.button_pressed = GameState.is_fullscreen() or DisplayServer.get_name() == "headless"
+	fullscreen.toggled.connect(GameState.set_fullscreen)
+	v.add_child(fullscreen)
+	pause.visibility_changed.connect(func(): fullscreen.set_pressed_no_signal(GameState.is_fullscreen()))
 	var wobble := CheckButton.new()
 	wobble.text = "Retro vertex wobble"
 	wobble.button_pressed = Art.wobble_enabled()
 	wobble.toggled.connect(Art.set_wobble)
 	v.add_child(wobble)
 	v.add_child(AudioSettings.new())
-	for entry in [["Resume", toggle_pause], ["Save", func(): GameState.save_game(); toggle_pause()],
+	# The game saves at clock-in and clock-out. Quitting mid-shift loses that shift.
+	for entry in [["Resume", toggle_pause],
 			["New game (wipes save)", func(): toggle_pause(); new_game_requested.emit()],
-			["Save and quit", func(): GameState.save_game(); get_tree().quit()]]:
+			["Quit  (a shift in progress is lost)", func():
+				if not GameState.shift_active:
+					GameState.save_game()
+				get_tree().quit()]]:
 		var b := Button.new()
 		b.text = entry[0]
 		b.custom_minimum_size = Vector2(0, 26)

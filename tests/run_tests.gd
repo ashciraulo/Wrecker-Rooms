@@ -16,8 +16,9 @@ func _ready() -> void:
 func _run() -> void:
 	gs = GameState
 	Prop.muted = true
+	gs.autosave_enabled = false
 	for t in [&"test_car_data", &"test_tools", &"test_economy", &"test_quotas",
-			&"test_strip_and_deliver", &"test_dual_tool", &"test_blocked_parts", &"test_chute_catches_parts", &"test_carry_rules", &"test_hold_to_scrap", &"test_repeatable_upgrades", &"test_trolley", &"test_gofer_delivers", &"test_old_save_format", &"test_save_roundtrip"]:
+			&"test_strip_and_deliver", &"test_dual_tool", &"test_blocked_parts", &"test_chute_catches_parts", &"test_carry_rules", &"test_hold_to_scrap", &"test_repeatable_upgrades", &"test_trolley", &"test_gofer_delivers", &"test_old_save_format", &"test_parts_pop_clear", &"test_shift_cycle", &"test_off_the_clock", &"test_powerups", &"test_failure_reload", &"test_save_roundtrip"]:
 		current = t
 		gs.reset()
 		await call(t)
@@ -32,13 +33,16 @@ func check(cond: bool, msg: String) -> void:
 		printerr("FAIL [%s] %s" % [current, msg])
 
 
-func _workshop() -> Node:
+## A fresh Workshop with no save, already clocked in unless on_shift is false.
+func _workshop(on_shift := true) -> Node:
 	var ws = load("res://scenes/main.tscn").instantiate()
 	ws.use_save = false
 	get_tree().root.add_child(ws)
 	get_tree().current_scene = ws
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	if on_shift:
+		gs.start_shift()
 	return ws
 
 
@@ -324,6 +328,10 @@ func test_gofer_delivers() -> void:
 	check(gs.get_stat(&"gofer_deliveries") == 1, "the Gofer delivered the bumper (got %d)" % gs.get_stat(&"gofer_deliveries"))
 	check(gs.cash == 5, "bumper paid $5 (got %d)" % gs.cash)
 	check(is_instance_valid(engine) and not engine.consumed, "Gofers leave engines alone")
+	await get_tree().create_timer(6.0).timeout
+	var g: Gofer = ws.gofers[0]
+	check(g.state == Gofer.State.IDLE and Vector2(g.global_position.x - g.home.x, g.global_position.z - g.home.z).length() < 0.6,
+		"the Gofer drives home after a drop (%.2fm away)" % g.global_position.distance_to(g.home))
 	await _free(ws)
 
 
@@ -332,3 +340,110 @@ func test_old_save_format() -> void:
 	check(gs.level(&"ratchet") == 1 and gs.cash == 50, "version 1 saves (owned as a list) still load")
 	var d: Dictionary = gs.to_dict()
 	check(d.owned is Dictionary and d.owned.get("ratchet") == 1, "new saves store levels")
+
+
+func test_parts_pop_clear() -> void:
+	var ws = await _workshop()
+	var car: Car = ws.cars[1]
+	var parts := _strip(car)
+	await get_tree().create_timer(3.0).timeout
+	for p in parts:
+		var pos := p.global_position
+		check(pos.y > -0.01 and pos.y < 0.8, "%s rests on the floor (y=%.2f)" % [p.def.id, pos.y])
+		check(not ws.is_inside_car_footprint(pos), "%s lands clear of the car where Gofers can reach it" % p.def.id)
+	await _free(ws)
+
+
+func test_shift_cycle() -> void:
+	var started := []
+	var time_up := []
+	var out := []
+	var c1 := func(d): started.append(d)
+	var c2 := func(d): time_up.append(d)
+	var c3 := func(d, summary): out.append([d, summary])
+	gs.shift_started.connect(c1)
+	gs.shift_time_up.connect(c2)
+	gs.clocked_out.connect(c3)
+	check(gs.day == 1 and not gs.shift_active, "start on day 1, off the clock")
+	check(is_equal_approx(gs.shift_length(), 240.0), "a shift is 4 minutes to start")
+	gs.start_shift()
+	check(gs.shift_active and started == [1], "clocking in starts day 1")
+	gs.add_cash(40)
+	gs.tick_shift(239.0)
+	check(time_up.is_empty() and not gs.is_time_up(), "time isn't up before the shift ends")
+	gs.tick_shift(2.0)
+	gs.tick_shift(3.0)
+	check(time_up == [1], "shift_time_up fires once")
+	check(gs.shift_active and gs.overtime > 2.9, "the shift stays active in overtime")
+	var summary: Dictionary = gs.clock_out()
+	check(not gs.shift_active and gs.day == 2, "clocking out ends the day and moves to day 2")
+	check(summary.earned == 40 and summary.day == 1, "summary counts the shift's earnings")
+	check(out.size() == 1 and out[0][0] == 1, "clocked_out fires with the finished day")
+	gs.owned[&"longer_shifts"] = 2
+	check(is_equal_approx(gs.shift_length(), 360.0), "Longer shifts adds a minute a level")
+	gs.shift_started.disconnect(c1)
+	gs.shift_time_up.disconnect(c2)
+	gs.clocked_out.disconnect(c3)
+
+
+func test_off_the_clock() -> void:
+	var ws = await _workshop(false)
+	var car: Car = ws.cars[0]
+	var bolt: Bolt = car.parts[&"wheel_fl"].bolts[0]
+	ws.player._target = bolt
+	check(ws.player._prompt_for(bolt).begins_with("Off the clock"), "bolts say you're off the clock")
+	var clock = ws.get_node("TimeClock")
+	check(clock.get_prompt(ws.player).begins_with("[E] Clock in"), "the time clock offers clock-in")
+	check(ws.shop_terminal.get_prompt(ws.player).begins_with("[E]"), "the catalogue is open between shifts")
+	clock.interact(ws.player)
+	check(gs.shift_active, "the time clock starts the shift")
+	check(not ws.shop_terminal.get_prompt(ws.player).begins_with("[E]"), "the catalogue is closed during a shift")
+	check(clock.get_hold_time() > 0.0, "clocking out early needs a hold")
+	gs.tick_shift(gs.shift_length() + 1.0)
+	check(clock.get_hold_time() == 0.0 and clock.get_prompt(ws.player) == "[E] Clock out", "once time is up it's a tap")
+	clock.interact(ws.player)
+	check(not gs.shift_active and gs.day == 2, "the time clock ends the shift")
+	await _free(ws)
+
+
+func test_powerups() -> void:
+	check(not gs.use_powerup(&"coffee"), "can't use Coffee you don't own")
+	gs.owned[&"coffee"] = 1
+	check(not gs.use_powerup(&"coffee"), "can't use powerups off the clock")
+	gs.start_shift()
+	var base: float = gs.bolt_time(gs.get_tool(&"spanner"))
+	check(gs.use_powerup(&"coffee"), "use Coffee once")
+	check(is_equal_approx(gs.bolt_time(gs.get_tool(&"spanner")), base / 1.5), "Coffee makes bolts 50% faster")
+	check(not gs.use_powerup(&"coffee"), "only once per shift")
+	gs.tick_shift(31.0)
+	check(is_equal_approx(gs.bolt_time(gs.get_tool(&"spanner")), base), "Coffee wears off after 30s")
+	gs.clock_out()
+	gs.owned[&"coffee_duration"] = 2
+	gs.owned[&"coffee_strength"] = 2
+	check(is_equal_approx(gs.powerup_duration(&"coffee"), 60.0), "bigger mug lasts longer")
+	check(is_equal_approx(gs.powerup_strength(&"coffee"), 2.0), "stronger brew is stronger")
+	gs.start_shift()
+	check(gs.use_powerup(&"coffee"), "usable again next shift")
+	gs.clock_out()
+
+
+func test_failure_reload() -> void:
+	var path := "user://test_fail_save.json"
+	gs.day = 3
+	gs.cash = 100
+	check(gs.save_game(path), "end-of-shift save")
+	gs.start_shift()
+	gs.add_cash(500)
+	gs.failure_reload_delay = -1.0
+	var failed := []
+	var cb := func(d, r): failed.append([d, r])
+	gs.shift_failed.connect(cb)
+	gs.fail_shift("Caught in overtime")
+	check(failed == [[3, "Caught in overtime"]], "shift_failed fires with the day and reason")
+	check(not gs.shift_active, "the shift ends on failure")
+	gs.reload_after_failure(path)
+	var d: Dictionary = gs.load_game(path)
+	check(d.day == 4 and gs.cash == 100, "reload keeps the old save's cash and adds a day (day %d, $%d)" % [d.day, gs.cash])
+	gs.shift_failed.disconnect(cb)
+	gs.failure_reload_delay = 3.0
+	gs.delete_save(path)

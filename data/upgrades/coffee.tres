@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"coffee"
+display_name = "Coffee (powerup)"
+price = 200
+description = "Once per shift, press R: unbolt 50% faster for 30 seconds."
+max_level = 1
+price_growth = 1.0
+requires = &""
+min_quota = 1

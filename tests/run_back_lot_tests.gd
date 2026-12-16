@@ -43,6 +43,7 @@ func _workshop(save_path := "") -> Node:
 	get_tree().current_scene = ws
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	gs.start_shift()
 	return ws
 
 

@@ -47,12 +47,19 @@ func _ready() -> void:
 
 
 func speed() -> float:
-	return BASE_SPEED * (1.0 + SPEED_PER_LEVEL * GameState.level(&"gofer_speed"))
+	return BASE_SPEED * (1.0 + SPEED_PER_LEVEL * GameState.level(&"gofer_speed")) * GameState.powerup_multiplier(&"overdrive")
 
 
 func _physics_process(delta: float) -> void:
+	# Gofers only work during a shift; between shifts they head home and wait.
+	if not GameState.shift_active and state == State.IDLE:
+		_drive(delta)
+		return
 	match state:
 		State.IDLE:
+			# Keep driving home between looks for work. (Before, it only moved one
+			# frame every half second, so it looked stuck by the Chute.)
+			_drive(delta)
 			_think -= delta
 			if _think <= 0.0:
 				_think = 0.5
@@ -71,6 +78,7 @@ func _physics_process(delta: float) -> void:
 
 func _go_idle() -> void:
 	state = State.IDLE
+	_think = 0.2
 	_set_path(home)
 
 
@@ -90,14 +98,13 @@ func _find_work() -> void:
 		best.set_meta(&"claimed_by", self)
 		state = State.FETCH
 		_set_path(best.global_position)
-	elif global_position.distance_to(home) > 0.3:
+	elif _path.is_empty() and Vector2(global_position.x - home.x, global_position.z - home.z).length() > REACH:
 		_set_path(home)
-		_drive(get_physics_process_delta_time())
 
 
 ## True for a loose, settled, carryable part on the floor that nobody else is after.
 func can_fetch(p: Part) -> bool:
-	if p == null or not is_instance_valid(p) or p.attached or p.held or p.consumed:
+	if p == null or not is_instance_valid(p) or p.attached or p.held or p.consumed or p.freeze:
 		return false
 	if p.def.weight == PartDef.Weight.HEAVY:
 		return false
@@ -187,8 +194,7 @@ func _pick_up() -> void:
 func _tip_into_chute() -> void:
 	var p := cargo
 	cargo = null
-	state = State.IDLE
-	_think = 0.3
+	_go_idle()
 	if p == null or not is_instance_valid(p):
 		return
 	var chute: Chute = workshop.chute

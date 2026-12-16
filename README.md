@@ -2,7 +2,7 @@
 
 First-person incremental horror. Strip cars for parts in a workshop that slowly stops being a workshop, while a friendly voice on the PA keeps moving the finish line.
 
-**Status:** Gate 1 prototype of area 1, the Workshop, with its first art pass. Sounds generated in code, text-only Prop with a murmur on the PA. The question this build answers: is pulling bolts off cars satisfying for 15 minutes?
+**Status:** Gate 1 prototype of area 1, the Workshop, with its first art pass. Sounds are free CC0 recordings (render_audio.py can still rebuild the all-synthetic set), text-only Prop with a murmur on the PA. The question this build answers: is pulling bolts off cars satisfying for 15 minutes?
 
 ![The Workshop prototype](docs/workshop-prototype.png)
 
@@ -21,17 +21,21 @@ First-person incremental horror. Strip cars for parts in a workshop that slowly 
 | Pick up, use, feed the Chute | E | X |
 | Drop / throw | Q / right mouse | B / right bumper |
 | Switch tool | 1-3 or mouse wheel | D-pad left/right |
+| Powerups | R / T | Y / left bumper |
+| Fullscreen | F11 | |
 | Menu | Esc | Start |
 
 ## What's in the prototype
 
-- **Wrecking:** look at a bolt and hold the button; progress is kept if you let go. Parts come off in order (bonnet before battery, bumper and bonnet before radiator, door before seat). Each car has 18 parts and 61 bolts.
+- **Wrecking:** look at a bolt and hold the button; progress is kept if you let go. Parts come off in order (bonnet before battery, bumper and bonnet before radiator, door before seat). Each car has 18 parts and 59 bolts.
 - **Carrying:** two hands. A light part takes one hand, a wheel or door takes both. Engines need the engine hoist and slow you right down.
 - **The Chute:** feed it from your hands or throw parts in. Hold E on a stripped shell to send it to the crusher, and a new car rises out of the floor.
 - **Shop:** dual spanners ($120), engine hoist ($250), ratchet ($450), then the sack trolley (carry four), Gofers (up to three) and Gofer motors (+30% speed a level). Items appear as quotas unlock them; repeatable upgrades get pricier each level.
 - **Gofers:** little robots that ferry loose parts (not engines) to the Chute along the aisle.
 - **Prop and quotas:** five quota sets on the board, with Prop's text lines on the PA. Finishing them ends the Workshop.
-- **Saving:** punch the time clock, or it autosaves every 2 minutes. *Esc → New game* wipes the save.
+- **Shifts:** each day is one shift. Clock in at the time clock, work until the timer runs out, then get back and clock out. Shifts start at 4 minutes, and *Longer shifts* adds a minute a level. The catalogue is only open between shifts. The game saves at clock-in and clock-out, so quitting mid-shift loses that shift.
+- **Powerups:** once per shift. Coffee (R) speeds up unbolting, and Gofer overdrive (T) speeds up Gofers. You can upgrade each one's duration and strength.
+- **Failure hook:** `GameState.fail_shift(reason)` ends the shift and reloads the end-of-previous-shift save with one more day on the counter (see the Shifts section of `game_state.gd`).
 - **Look:** low-poly, after Mouthwashing. 854x480 render scaled up, 64-128 px nearest-filtered textures, PS1 vertex wobble (toggle in the Esc menu), warm fluorescent grade with greenish shadows, film grain, banding with ordered dither, and fog. Cars have glass, lights, plates, steel wheels and engine details; the room has block walls, roof trusses, roller doors, benches, posters and a flickering tube.
 
 ## Project layout
@@ -42,7 +46,7 @@ scenes/main.tscn The Workshop
 scripts/autoload GameState (cash, tools, quotas, saving), Prop (PA subtitles), Sfx (audio buses, sound lookup, volumes)
 scripts/audio    Workshop ambience, the bench radio, Prop's PA voice
 assets/audio     Rendered sounds (sfx, amb, music, voice) and manifest.json
-tools/audio      render_audio.py: makes every sound in assets/audio from code
+tools/audio      render_audio.py: makes every sound in assets/audio from code; source_audio.py: swaps in free recordings
 scripts/world    Workshop, Car, Part, Bolt, Chute, props
 scripts/player   First-person controller, unbolting and carrying
 scripts/ui       HUD, shop, pause menu
@@ -59,7 +63,7 @@ Balancing lives in `data/`: part values and bolt positions in `data/cars/hatchba
 
 ```sh
 godot --headless --import                       # first run only
-godot --headless res://tests/run_tests.tscn     # 150 checks, exits 1 on failure
+godot --headless res://tests/run_tests.tscn     # 216 checks, exits 1 on failure
 godot --headless -s res://tools/pacing_sim.gd   # time to each purchase and quota
 python3 tools/make_textures.py                  # regenerate assets/textures (all made in code)
 xvfb-run godot --rendering-driver opengl3 --audio-driver Dummy res://tools/capture_shots.tscn -- out=/tmp/shots   # art review screenshots
@@ -67,11 +71,13 @@ xvfb-run godot --rendering-driver opengl3 --audio-driver Dummy res://tools/captu
 
 Texture imports keep `fix_alpha_border=false`: the alpha channel of tintable textures marks where the tint applies (alpha 0 = rust, chips, bare metal), and Godot's alpha-border fix would overwrite those colours.
 
-Current pacing (simulated average player): dual spanners at 4 min, hoist at 10, ratchet at 19, trolley at 26, first Gofer at 36, all five quota sets done at about 66 min after 27 cars. The plan's target for the Workshop is 50 to 70 minutes.
+Current pacing (simulated average player, 4-minute shifts): dual spanners at 4 min, hoist at 13, ratchet at 22, trolley at 35, first Gofer at 44, all five quota sets done at about 66 min, on day 16 after 24 cars. The plan's target for the Workshop is 50 to 70 minutes.
 
 ## Audio
 
 Every sound is generated by `tools/audio/render_audio.py` (needs `numpy`, `scipy` and `ffmpeg`) and saved to `assets/audio/`. Run `python3 tools/audio/render_audio.py crush` to re-render only sounds whose names contain "crush". `assets/audio/manifest.json` lists each sound's variants; the game picks one at random and never repeats the last. To use a recording instead, overwrite the file with the same name.
+
+**Sourced build:** `python3 tools/audio/source_audio.py` (run after `render_audio.py`) downloads CC0 recordings from Freesound and OpenGameArt, trims or slices them, levels each one to the loudness of the rendered sound it replaces, and rewrites the manifest and the sourced-sounds list in `CREDITS.md`. Its `SPEC` table says which recording, and which part of it, each sound uses. Downloads are cached in `tools/audio/.source_cache/`. Prop's PA murmur stays rendered.
 
 - **Buses:** SFX (room reverb), Ambience, Music (the radio's cheap speaker), Voice (Prop's PA horn), UI. Music and Ambience duck while Prop talks. Volumes are in the pause menu and saved to `user://audio.cfg`.
 - **The Workshop:** room tone, a buzz at every ceiling light, wind on the roller doors, distant knocks and creaks every 16 to 42 seconds, and a radio playing hold music with the odd skip.

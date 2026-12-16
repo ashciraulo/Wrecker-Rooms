@@ -3,3 +3,5 @@
 *.tmp
 export_credentials.cfg
 .import/
+tools/audio/.source_cache/
+__pycache__/

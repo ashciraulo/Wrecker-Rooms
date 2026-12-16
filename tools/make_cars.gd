@@ -89,10 +89,12 @@ static func build(id: StringName, b: Dictionary) -> CarDef:
 		add.call(Vector3((cf + cr) / 2, fy + 0.06, z), Vector3(cf - cr, 0.12, 0.06))
 		# Pillars: A, (B on a saloon), C.
 		var pillars := [cf - (0.1 if ute else 0.2), cr + (0.02 if ute else 0.2)]
-		if not ute:
-			pillars.append((cf + cr) / 2)
 		for px in pillars:
 			add.call(Vector3(px, (by + ry) / 2, z), Vector3(0.08, ry - by, 0.06))
+		if not ute:
+			# B-pillar: from the sill up to the roof, between the front and rear doors.
+			var b0 := fy + 0.12
+			add.call(Vector3((cf + cr) / 2, (b0 + ry) / 2, z), Vector3(0.08, ry - b0, 0.06))
 	def.shell_boxes = shell
 
 	# --- Parts ---

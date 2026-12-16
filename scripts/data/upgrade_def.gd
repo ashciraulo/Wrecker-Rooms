@@ -1,8 +1,19 @@
 class_name UpgradeDef
 extends Resource
-## A one-off upgrade sold in the shop that isn't a tool (e.g. the engine hoist).
+## An upgrade sold in the shop that isn't a tool. One-off (max_level 1) or repeatable,
+## where each level costs price * price_growth ^ level.
 
 @export var id: StringName
 @export var display_name: String = ""
 @export var price: int = 0
 @export_multiline var description: String = ""
+@export var max_level: int = 1
+@export var price_growth: float = 1.0
+## Another upgrade that must be owned before this one shows in the shop.
+@export var requires: StringName = &""
+## Quota set index that must be reached before this shows in the shop.
+@export var min_quota: int = 0
+
+
+func price_at(level: int) -> int:
+	return int(round(price * pow(price_growth, level) / 10.0)) * 10

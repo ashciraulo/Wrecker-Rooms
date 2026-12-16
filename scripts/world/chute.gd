@@ -47,7 +47,7 @@ func _ready() -> void:
 	Art.cylinder(self, Vector3(0, 3.0, 0.45), 0.32, 0.12, side, 10)
 	# Sign and the scale readout.
 	Art.quad(self, Vector3(0, 2.38, 0.11), Vector2(1.4, 0.35), Art.surface("chute_sign"))
-	display = Greybox.label(self, "$0", Vector3(0, 1.75, 0.13), 0.01, Color(0.4, 1.0, 0.5), 48)
+	display = Greybox.label(self, "$0", Vector3(0, 1.75, 0.145), 0.01, Color(0.4, 1.0, 0.5), 48, 0.84)
 	display.name = "Scale"
 	Art.box(self, Vector3(0, 1.75, 0.11), Vector3(1.0, 0.45, 0.03), Art.paint(Color(0.55, 0.52, 0.45), "painted_metal", 4.0))
 	Art.box(self, Vector3(0, 1.75, 0.125), Vector3(0.9, 0.35, 0.01), Greybox.mat(Color(0.02, 0.06, 0.03), 0.3, false))

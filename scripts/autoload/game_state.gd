@@ -44,6 +44,7 @@ var _autosave_timer := 0.0
 
 func _ready() -> void:
 	_setup_input()
+	_apply_display_settings()
 	for p in TOOL_PATHS:
 		tools.append(load(p))
 	for p in UPGRADE_PATHS:
@@ -53,6 +54,43 @@ func _ready() -> void:
 	reset()
 
 
+# --- Display ----------------------------------------------------------------------
+
+const DISPLAY_CFG := "user://display.cfg"
+
+
+func is_fullscreen() -> bool:
+	var m := DisplayServer.window_get_mode()
+	return m == DisplayServer.WINDOW_MODE_FULLSCREEN or m == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+
+
+## Switches between fullscreen and a window, and remembers the choice.
+func set_fullscreen(on: bool) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
+	var cfg := ConfigFile.new()
+	cfg.load(DISPLAY_CFG)
+	cfg.set_value("display", "fullscreen", on)
+	cfg.save(DISPLAY_CFG)
+
+
+## Fullscreen by default on first launch; afterwards whatever the player last chose.
+func _apply_display_settings() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var cfg := ConfigFile.new()
+	cfg.load(DISPLAY_CFG)
+	if cfg.get_value("display", "fullscreen", true):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"toggle_fullscreen"):
+		set_fullscreen(not is_fullscreen())
+		get_viewport().set_input_as_handled()
+
+
 func _setup_input() -> void:
 	var keys := {
 		&"move_forward": [KEY_W, KEY_UP], &"move_back": [KEY_S, KEY_DOWN],
@@ -60,6 +98,7 @@ func _setup_input() -> void:
 		&"sprint": [KEY_SHIFT], &"jump": [KEY_SPACE], &"interact": [KEY_E, KEY_F],
 		&"drop": [KEY_Q], &"pause": [KEY_ESCAPE, KEY_P],
 		&"tool_1": [KEY_1], &"tool_2": [KEY_2], &"tool_3": [KEY_3],
+		&"toggle_fullscreen": [KEY_F11],
 	}
 	var mouse := {&"use": MOUSE_BUTTON_LEFT, &"throw": MOUSE_BUTTON_RIGHT,
 		&"tool_prev": MOUSE_BUTTON_WHEEL_UP, &"tool_next": MOUSE_BUTTON_WHEEL_DOWN}
@@ -73,7 +112,8 @@ func _setup_input() -> void:
 		&"use": [JOY_AXIS_TRIGGER_RIGHT, 1.0]}
 	for action in [&"move_forward", &"move_back", &"move_left", &"move_right", &"sprint", &"jump",
 			&"interact", &"drop", &"pause", &"tool_1", &"tool_2", &"tool_3", &"use", &"throw",
-			&"tool_prev", &"tool_next", &"look_left", &"look_right", &"look_up", &"look_down"]:
+			&"tool_prev", &"tool_next", &"look_left", &"look_right", &"look_up", &"look_down",
+			&"toggle_fullscreen"]:
 		if InputMap.has_action(action):
 			continue
 		InputMap.add_action(action, 0.2)

@@ -17,7 +17,7 @@ func _run() -> void:
 	gs = GameState
 	Prop.muted = true
 	for t in [&"test_car_data", &"test_tools", &"test_economy", &"test_quotas",
-			&"test_strip_and_deliver", &"test_dual_tool", &"test_blocked_parts", &"test_chute_catches_parts", &"test_carry_rules", &"test_hold_to_scrap", &"test_repeatable_upgrades", &"test_trolley", &"test_gofer_delivers", &"test_old_save_format", &"test_save_roundtrip"]:
+			&"test_strip_and_deliver", &"test_dual_tool", &"test_blocked_parts", &"test_chute_catches_parts", &"test_carry_rules", &"test_hold_to_scrap", &"test_repeatable_upgrades", &"test_trolley", &"test_gofer_delivers", &"test_old_save_format", &"test_parts_pop_clear", &"test_save_roundtrip"]:
 		current = t
 		gs.reset()
 		await call(t)
@@ -324,6 +324,10 @@ func test_gofer_delivers() -> void:
 	check(gs.get_stat(&"gofer_deliveries") == 1, "the Gofer delivered the bumper (got %d)" % gs.get_stat(&"gofer_deliveries"))
 	check(gs.cash == 5, "bumper paid $5 (got %d)" % gs.cash)
 	check(is_instance_valid(engine) and not engine.consumed, "Gofers leave engines alone")
+	await get_tree().create_timer(6.0).timeout
+	var g: Gofer = ws.gofers[0]
+	check(g.state == Gofer.State.IDLE and Vector2(g.global_position.x - g.home.x, g.global_position.z - g.home.z).length() < 0.6,
+		"the Gofer drives home after a drop (%.2fm away)" % g.global_position.distance_to(g.home))
 	await _free(ws)
 
 
@@ -332,3 +336,15 @@ func test_old_save_format() -> void:
 	check(gs.level(&"ratchet") == 1 and gs.cash == 50, "version 1 saves (owned as a list) still load")
 	var d: Dictionary = gs.to_dict()
 	check(d.owned is Dictionary and d.owned.get("ratchet") == 1, "new saves store levels")
+
+
+func test_parts_pop_clear() -> void:
+	var ws = await _workshop()
+	var car: Car = ws.cars[1]
+	var parts := _strip(car)
+	await get_tree().create_timer(3.0).timeout
+	for p in parts:
+		var pos := p.global_position
+		check(pos.y > -0.01 and pos.y < 0.8, "%s rests on the floor (y=%.2f)" % [p.def.id, pos.y])
+		check(not ws.is_inside_car_footprint(pos), "%s lands clear of the car where Gofers can reach it" % p.def.id)
+	await _free(ws)

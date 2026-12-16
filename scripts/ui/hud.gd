@@ -60,7 +60,7 @@ func _ready() -> void:
 	hands_label = _label(root, "", 11, Color(0.8, 0.8, 0.75))
 	_place(hands_label, Vector2(0, 1), Rect2(14, -44, 400, 18))
 
-	help_label = _label(root, "WASD move  Shift run  LMB unbolt  E use  Q drop  RMB throw  1-3 tools  Esc menu  H hide", 9, Color(0.75, 0.75, 0.7, 0.8))
+	help_label = _label(root, "WASD move  Shift run  LMB unbolt  E use  Q drop  RMB throw  1-3 tools  Esc menu  F11 fullscreen  H hide", 9, Color(0.75, 0.75, 0.7, 0.8))
 	_place(help_label, Vector2(0, 1), Rect2(14, -22, 600, 14))
 
 	subtitle_panel = PanelContainer.new()
@@ -327,6 +327,12 @@ func _build_pause(root: Control) -> void:
 	sens.value = 0.0025
 	sens.value_changed.connect(func(x): if player: player.mouse_sensitivity = x)
 	v.add_child(sens)
+	var fullscreen := CheckButton.new()
+	fullscreen.text = "Fullscreen  (F11)"
+	fullscreen.button_pressed = GameState.is_fullscreen() or DisplayServer.get_name() == "headless"
+	fullscreen.toggled.connect(GameState.set_fullscreen)
+	v.add_child(fullscreen)
+	pause.visibility_changed.connect(func(): fullscreen.set_pressed_no_signal(GameState.is_fullscreen()))
 	var wobble := CheckButton.new()
 	wobble.text = "Retro vertex wobble"
 	wobble.button_pressed = Art.wobble_enabled()

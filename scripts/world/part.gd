@@ -131,9 +131,12 @@ func detach() -> void:
 	var owner_car := car
 	car = null
 	reparent(world, true)
-	_go_physical()
-	apply_central_impulse((out * 1.2 + Vector3.UP * 0.6) * mass * 0.6)
-	apply_torque_impulse(Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * mass * 0.1)
+	if def.weight != PartDef.Weight.HEAVY and owner_car != null:
+		_pop_clear_of(owner_car)
+	else:
+		_go_physical()
+		apply_central_impulse((out * 1.2 + Vector3.UP * 0.6) * mass * 0.6)
+		apply_torque_impulse(Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * mass * 0.1)
 	Sfx.play_3d(&"part_detach", global_position, -2.0, 1.25 - def.weight * 0.15)
 	if owner_car:
 		owner_car.on_part_detached(self)
@@ -144,13 +147,61 @@ func detach() -> void:
 	detached.emit(self)
 
 
+## How far from the car's centre line a popped-off part lands (car-local Z).
+const POP_SIDE_DISTANCE := 1.6
+const POP_TIME := 0.5
+
+
+## Flies the part in an arc to the floor beside the car, then hands it to physics.
+## Scripted rather than simulated so parts never wedge inside the shell or tunnel
+## into the floor, and always land where a Gofer can reach them.
+func _pop_clear_of(owner_car: Car) -> void:
+	var side := signf(def.position.z)
+	if absf(def.position.z) < 0.2:
+		var player := get_tree().get_first_node_in_group(&"player") as Node3D
+		side = signf(owner_car.to_local(player.global_position).z) if player else 1.0
+		if side == 0.0:
+			side = 1.0
+	var s := def.size
+	var rest := minf(s.x, minf(s.y, s.z)) * 0.5 + 0.12
+	var land_local := Vector3(clampf(def.position.x + randf_range(-0.25, 0.25), -1.8, 1.8), rest,
+		side * (POP_SIDE_DISTANCE + randf_range(0.0, 0.3)))
+	var start := global_position
+	var land := owner_car.to_global(land_local)
+	land.y = rest
+	var peak := maxf(start.y, land.y) + 0.6
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	freeze = true
+	collision_layer = 0
+	collision_mask = 0
+	add_to_group(&"loose_parts")  # so a save mid-flight keeps it
+	var spin := Vector3(randf_range(-2, 2), randf_range(-2, 2), randf_range(-2, 2))
+	if spin.length() < 0.5:
+		spin = Vector3(0, 2, 0)
+	var start_basis := global_basis
+	var tw := create_tween()
+	var lift := peak - maxf(start.y, land.y)
+	tw.tween_method(func(t: float):
+		var p := start.lerp(land, t)
+		p.y += lift * 4.0 * t * (1.0 - t)
+		global_position = p
+		global_basis = start_basis.rotated(spin.normalized(), spin.length() * t),
+		0.0, 1.0, POP_TIME)
+	tw.tween_callback(func():
+		if held or consumed:
+			return
+		_go_physical()
+		linear_velocity = (land - start).normalized() * 0.8 + Vector3.DOWN * 1.0)
+
+
 func _go_physical() -> void:
 	freeze = false
 	collision_layer = Greybox.LAYER_LOOSE
 	collision_mask = Greybox.LAYER_WORLD | Greybox.LAYER_LOOSE
 	contact_monitor = true
 	max_contacts_reported = 2
-	continuous_cd = def.weight == PartDef.Weight.LIGHT
+	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
+	continuous_cd = true
 	if not body_entered.is_connected(_on_body_entered):
 		body_entered.connect(_on_body_entered)
 	add_to_group(&"loose_parts")
@@ -158,6 +209,11 @@ func _go_physical() -> void:
 
 func _physics_process(delta: float) -> void:
 	_clunk_cooldown = maxf(_clunk_cooldown - delta, 0.0)
+	# Safety net: a loose part that has sunk into the floor pops back up onto it.
+	if not attached and not held and not freeze and global_position.y < 0.0:
+		global_position.y = def.size.y * 0.5 + 0.1
+		linear_velocity = Vector3.ZERO
+		angular_velocity = Vector3.ZERO
 
 
 func _on_body_entered(_body: Node) -> void:

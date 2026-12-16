@@ -26,37 +26,30 @@ static func create(part_def: PartDef, body_color: Color, owner_car_def: StringNa
 
 func _build_visual(body_color: Color) -> void:
 	var color := def.color
-	if def.category == &"doors" or def.category == &"panels" and def.weight != PartDef.Weight.LIGHT:
+	var painted: bool = def.category == &"doors" or def.category == &"panels" and def.weight != PartDef.Weight.LIGHT
+	if painted:
 		color = body_color
 	var s := def.size
+	var look := PartLook.material_for(def, color, painted)
 	match def.shape:
 		"wheel":
-			_cylinder(s.x * 0.5, s.z, Basis(Vector3.RIGHT, PI / 2), color)
-			var hub := MeshInstance3D.new()
-			var hm := CylinderMesh.new()
-			hm.top_radius = s.x * 0.24
-			hm.bottom_radius = s.x * 0.24
-			hm.height = s.z + 0.01
-			hm.radial_segments = 10
-			hub.mesh = hm
-			hub.basis = Basis(Vector3.RIGHT, PI / 2)
-			hub.material_override = Greybox.mat(Color(0.45, 0.45, 0.47))
-			add_child(hub)
+			_cylinder(s.x * 0.5, s.z, Basis(Vector3.RIGHT, PI / 2), look)
 		"pipe":
-			_cylinder(s.y * 0.5, s.x, Basis(Vector3.FORWARD, PI / 2), color)
+			_cylinder(s.y * 0.5, s.x, Basis(Vector3.FORWARD, PI / 2), look)
 		"seat":
 			var base_h := s.y * 0.3
-			Greybox.box_mesh(self, Vector3(0, -s.y * 0.5 + base_h * 0.5, 0), Vector3(s.x, base_h, s.z), color)
+			Art.box(self, Vector3(0, -s.y * 0.5 + base_h * 0.5, 0), Vector3(s.x, base_h, s.z), look)
 			Greybox.box_shape(self, Vector3(0, -s.y * 0.5 + base_h * 0.5, 0), Vector3(s.x, base_h, s.z))
 			var back := Vector3(s.x * 0.25, s.y, s.z)
-			Greybox.box_mesh(self, Vector3(-s.x * 0.5 + back.x * 0.5, 0, 0), back, color)
+			Art.box(self, Vector3(-s.x * 0.5 + back.x * 0.5, 0, 0), back, look)
 			Greybox.box_shape(self, Vector3(-s.x * 0.5 + back.x * 0.5, 0, 0), back)
 		_:
-			Greybox.box_mesh(self, Vector3.ZERO, s, color)
+			Art.box(self, Vector3.ZERO, s, look)
 			Greybox.box_shape(self, Vector3.ZERO, s)
+	PartLook.add_details(self, def, color)
 
 
-func _cylinder(radius: float, height: float, b: Basis, color: Color) -> void:
+func _cylinder(radius: float, height: float, b: Basis, material: Material) -> void:
 	var mi := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = radius
@@ -66,7 +59,7 @@ func _cylinder(radius: float, height: float, b: Basis, color: Color) -> void:
 	cm.rings = 1
 	mi.mesh = cm
 	mi.basis = b
-	mi.material_override = Greybox.mat(color)
+	mi.material_override = material
 	add_child(mi)
 	var cs := CollisionShape3D.new()
 	var shape := CylinderShape3D.new()

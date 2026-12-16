@@ -30,23 +30,19 @@ static func grime() -> Texture2D:
 	return _grime
 
 
-static func mat(color: Color, emission: float = 0.0, textured: bool = true) -> StandardMaterial3D:
+## A plain tinted surface with the shared grime texture, on the house shader (so it gets the
+## same vertex snap and filtering as the textured art). Prefer Art.surface() for new art.
+static func mat(color: Color, emission: float = 0.0, textured: bool = true) -> Material:
 	var key := "%s|%s|%s" % [color.to_html(), emission, textured]
 	if _materials.has(key):
 		return _materials[key]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.roughness = 0.9
-	m.metallic_specular = 0.2
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	if textured:
-		m.albedo_texture = grime()
-		m.uv1_triplanar = true
-		m.uv1_scale = Vector3(1.5, 1.5, 1.5)
+	var d := {"scale": 1.5, "rough": 0.9, "spec": 0.2}
 	if emission > 0.0:
-		m.emission_enabled = true
-		m.emission = color
-		m.emission_energy_multiplier = emission
+		d["emit"] = color
+		d["emit_energy"] = emission
+	var m := Art.make("", color, d)
+	if textured:
+		m.set_shader_parameter("albedo_tex", grime())
 	_materials[key] = m
 	return m
 

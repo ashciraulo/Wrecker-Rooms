@@ -28,7 +28,10 @@ var cars: Array = [null, null, null]
 var gofers: Array[Gofer] = []
 ## Area 2, built far off and reached through the door behind the parts shelf.
 var back_lot: BackLot
+## Areas 3 onwards (WreckArea), in play order. Each is built far off and reached by an AreaDoor.
+var areas: Array[WreckArea] = []
 var _idle_cooldown := 0.0
+var _fade: ColorRect
 
 
 func _ready() -> void:
@@ -40,6 +43,7 @@ func _ready() -> void:
 	back_lot.workshop = self
 	add_child(back_lot)
 	back_lot.build_workshop_door()
+	_add_areas()
 	player = Player.new()
 	player.name = "Player"
 	add_child(player)
@@ -50,6 +54,9 @@ func _ready() -> void:
 	hud.new_game_requested.connect(new_game)
 	shop_terminal.opened.connect(hud.open_shop)
 	back_lot.shop_terminal.opened.connect(hud.open_shop)
+	for a in areas:
+		if a.shop_terminal:
+			a.shop_terminal.opened.connect(hud.open_shop)
 	var post := CanvasLayer.new()
 	post.layer = 1
 	var rect := ColorRect.new()
@@ -65,6 +72,8 @@ func _ready() -> void:
 	add_child(ambience)
 	add_child(WorkshopHorror.new(self))
 	add_child(BackLotHorror.new(self))
+	_add_area_horror()
+	_build_fade()
 
 	GameState.item_bought.connect(func(_id): sync_gofers())
 	var save := GameState.load_game(save_path) if use_save else {}
@@ -80,6 +89,9 @@ func _ready() -> void:
 		if use_save:
 			get_tree().create_timer(1.2).timeout.connect(func(): Prop.event("intro"))
 	back_lot.restore(save.world.get("back_lot", {}) if save.has("world") else {})
+	for a in areas:
+		a.restore(save.world.get(String(a.area_id), {}) if save.has("world") else {})
+	sync_areas()
 	if use_save and not save.has("world"):
 		GameState.save_game(save_path)  # day 1, before the first shift: what a failure reloads
 	sync_gofers()
@@ -208,7 +220,10 @@ func get_save_state() -> Dictionary:
 			pos = player.global_position + Vector3(0, 1.0, 0)
 		loose.append({"car": String(p.car_def_id), "part": String(p.def.id),
 			"pos": [pos.x, pos.y, pos.z], "rot": [q.x, q.y, q.z, q.w]})
-	return {"player": player.get_save_state(), "bays": bays, "loose": loose, "back_lot": back_lot.get_save_state()}
+	var d := {"player": player.get_save_state(), "bays": bays, "loose": loose, "back_lot": back_lot.get_save_state()}
+	for a in areas:
+		d[String(a.area_id)] = a.get_save_state()
+	return d
 
 
 func _restore_world(w: Dictionary) -> void:
@@ -238,6 +253,128 @@ func new_game() -> void:
 	GameState.reset()
 	Prop.clear()
 	get_tree().reload_current_scene()
+
+
+# --- Areas 3+ ---------------------------------------------------------------------------
+# Each area thread adds its WreckArea in _add_areas() and its horror in _add_area_horror().
+# World placement: Back Lot x < -140, Wash Bay z < -140, Undercroft x > 140, Assembly z > 140.
+
+func _add_areas() -> void:
+	# Area 3, the Wash Bay:
+
+	# Area 4, the Undercroft:
+
+	# Area 5, the Assembly:
+
+	pass
+
+
+func _add_area_horror() -> void:
+	# Area 3, the Wash Bay:
+
+	# Area 4, the Undercroft:
+
+	# Area 5, the Assembly:
+
+	pass
+
+
+## Adds an area (call from _add_areas, in play order).
+func add_area(a: WreckArea) -> WreckArea:
+	a.workshop = self
+	add_child(a)
+	areas.append(a)
+	return a
+
+
+func get_area(id: StringName) -> WreckArea:
+	for a in areas:
+		if a.area_id == id:
+			return a
+	return null
+
+
+## Which area a world position is in: &"workshop", &"back_lot", or an area's id.
+func area_at(pos: Vector3) -> StringName:
+	return area_id_at(pos)
+
+
+static func area_id_at(pos: Vector3) -> StringName:
+	if pos.x < -140.0:
+		return &"back_lot"
+	if pos.z < -140.0:
+		return &"wash_bay"
+	if pos.x > 140.0:
+		return &"undercroft"
+	if pos.z > 140.0:
+		return &"assembly"
+	return &"workshop"
+
+
+## Where the player is now (see area_at).
+func player_area() -> StringName:
+	return area_at(player.global_position) if player else &"workshop"
+
+
+## Matches sky, light, grade and ambience to where the player is. The Back Lot goes first:
+## it resets everything to the Workshop's unless the player is in the yard.
+func sync_areas() -> void:
+	back_lot.sync_player_area()
+	for a in areas:
+		a.sync_player_area()
+
+
+## Moves the player to a world position with a short fade, then syncs the areas.
+func travel(pos: Vector3, yaw: float, on_arrive: Callable = Callable()) -> void:
+	if player == null or _fade.visible:
+		return
+	player.input_enabled = false
+	Sfx.play_3d(&"door_rattle", player.global_position, -6.0, 0.9)
+	_fade.visible = true
+	var tw := create_tween()
+	tw.tween_property(_fade, "color:a", 1.0, 0.35)
+	tw.tween_callback(func():
+		player.global_position = pos
+		player.rotation.y = yaw
+		player.velocity = Vector3.ZERO
+		sync_areas()
+		Sfx.play_3d(&"door_rattle", player.global_position, -8.0, 0.8))
+	tw.tween_interval(0.25)
+	tw.tween_property(_fade, "color:a", 0.0, 0.45)
+	tw.tween_callback(func():
+		_fade.visible = false
+		player.input_enabled = true
+		if on_arrive.is_valid():
+			on_arrive.call())
+
+
+func _build_fade() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 4
+	add_child(layer)
+	_fade = ColorRect.new()
+	_fade.color = Color(0, 0, 0, 0)
+	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade.visible = false
+	layer.add_child(_fade)
+
+
+func world_environment() -> WorldEnvironment:
+	for c in get_children():
+		if c is WorldEnvironment:
+			return c
+	return null
+
+
+## The retro_post shader's material (for per-area grades).
+func post_material() -> ShaderMaterial:
+	for c in get_children():
+		if c is CanvasLayer:
+			for r in c.get_children():
+				if r is ColorRect and r.material is ShaderMaterial and String(r.material.shader.resource_path).ends_with("retro_post.gdshader"):
+					return r.material
+	return null
 
 
 # --- Room ------------------------------------------------------------------------------

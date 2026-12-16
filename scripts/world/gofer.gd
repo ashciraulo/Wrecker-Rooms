@@ -111,7 +111,8 @@ func can_fetch(p: Part) -> bool:
 	var claim = p.get_meta(&"claimed_by") if p.has_meta(&"claimed_by") else null
 	if claim != null and is_instance_valid(claim) and claim != self:
 		return false
-	if p.linear_velocity.length() > 0.2 or p.global_position.y > 0.8:
+	# Settled: a thin part can jitter on the floor at a few tenths of a m/s and never sleep.
+	if p.linear_velocity.length() > 0.5 or p.global_position.y > 0.8:
 		return false
 	if workshop != null and workshop.has_method(&"owns_point") and not workshop.owns_point(p.global_position):
 		return false

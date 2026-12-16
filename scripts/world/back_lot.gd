@@ -118,7 +118,7 @@ func owns_point(pos: Vector3) -> bool:
 
 ## True if a world position is in the Back Lot at all (yard, lane, office), not the Workshop.
 static func is_back_lot_point(pos: Vector3) -> bool:
-	return pos.x < ORIGIN.x + 160.0
+	return Workshop.area_id_at(pos) == &"back_lot"
 
 
 ## Moves the player between the Workshop and the yard, with a short fade.
@@ -139,7 +139,7 @@ func travel(to_yard: bool) -> void:
 			player.global_position = workshop.to_global(WORKSHOP_ARRIVE)
 			player.rotation.y = -PI / 2
 		player.velocity = Vector3.ZERO
-		sync_player_area()
+		workshop.sync_areas()
 		Sfx.play_3d(&"door_rattle", player.global_position, -8.0, 0.8))
 	tw.tween_interval(0.25)
 	tw.tween_property(_fade, "color:a", 0.0, 0.45)

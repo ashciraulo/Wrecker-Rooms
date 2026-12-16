@@ -49,8 +49,8 @@ func _count_for_day(day: int) -> int:
 
 
 func _can_trigger() -> bool:
-	# Only while the player is in the Workshop: from the Back Lot they couldn't hear it or get back in time.
-	if player != null and BackLot.is_back_lot_point(player.global_position):
+	# Only while the player is in the Workshop: from any other area they couldn't hear it or get back in time.
+	if player != null and Workshop.area_id_at(player.global_position) != &"workshop":
 		return false
 	return radio != null and radio.is_on
 

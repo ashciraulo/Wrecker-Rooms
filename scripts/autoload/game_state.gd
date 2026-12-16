@@ -149,6 +149,7 @@ func _setup_input() -> void:
 		&"sprint": [KEY_SHIFT], &"jump": [KEY_SPACE], &"interact": [KEY_E, KEY_F],
 		&"drop": [KEY_Q], &"pause": [KEY_ESCAPE, KEY_P],
 		&"tool_1": [KEY_1], &"tool_2": [KEY_2], &"tool_3": [KEY_3], &"tool_4": [KEY_4],
+		&"tool_5": [KEY_5], &"tool_6": [KEY_6],
 		&"toggle_fullscreen": [KEY_F11],
 		&"powerup_1": [KEY_R], &"powerup_2": [KEY_T],
 	}
@@ -164,7 +165,7 @@ func _setup_input() -> void:
 		&"look_up": [JOY_AXIS_RIGHT_Y, -1.0], &"look_down": [JOY_AXIS_RIGHT_Y, 1.0],
 		&"use": [JOY_AXIS_TRIGGER_RIGHT, 1.0]}
 	for action in [&"move_forward", &"move_back", &"move_left", &"move_right", &"sprint", &"jump",
-			&"interact", &"drop", &"pause", &"tool_1", &"tool_2", &"tool_3", &"tool_4", &"use", &"throw",
+			&"interact", &"drop", &"pause", &"tool_1", &"tool_2", &"tool_3", &"tool_4", &"tool_5", &"tool_6", &"use", &"throw",
 			&"tool_prev", &"tool_next", &"look_left", &"look_right", &"look_up", &"look_down",
 			&"toggle_fullscreen", &"powerup_1", &"powerup_2"]:
 		if InputMap.has_action(action):

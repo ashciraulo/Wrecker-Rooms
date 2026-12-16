@@ -35,6 +35,8 @@ var _work_anim := 0.0
 var last_work_time := 0.0
 ## Interactables with get_hold_time() > 0 need the interact button held (e.g. scrapping a shell).
 var _hold_target: Object
+## The part a chaining tool (rattle gun) is working through.
+var _chain_part: Part
 var _hold_t := 0.0
 var _hold_sound: AudioStreamPlayer3D
 
@@ -90,7 +92,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"tool_prev"):
 		GameState.cycle_tool(-1)
 	else:
-		for i in 4:
+		for i in 6:
 			if event.is_action_pressed(StringName("tool_%d" % (i + 1))):
 				var list := GameState.owned_tools()
 				if i < list.size():
@@ -157,8 +159,8 @@ func _update_camera_feel(delta: float) -> void:
 	# Tool sway while working.
 	if tool_view:
 		var t := GameState.get_tool()
-		var amp := 0.5 if t.speed < 2.0 else 0.18
-		var freq := 7.0 if t.speed < 2.0 else 22.0
+		var amp := 0.5 if t.speed < 2.0 else (0.05 if t.chains else 0.18)
+		var freq := 7.0 if t.speed < 2.0 else (60.0 if t.chains else 22.0)
 		if not _working.is_empty():
 			_work_anim += delta * freq
 		else:
@@ -265,6 +267,17 @@ func _update_work(delta: float) -> void:
 		elif not _target.part.blocked_by().is_empty() and Input.is_action_just_pressed(&"use"):
 			Sfx.play_2d(&"deny", -12.0)
 			Prop.event("blocked_hint")
+	# Rattle guns chain: keep the trigger held and they move on to the part's next bolt by
+	# themselves, wherever you're aiming.
+	if want and working.is_empty() and GameState.get_tool().chains and _chain_part != null \
+			and is_instance_valid(_chain_part) and _chain_part.attached and not _chain_part.remaining_bolts().is_empty():
+		var next := _chain_part.remaining_bolts()
+		if next[0].is_workable():
+			working = bolts_to_work(next[0])
+	if not want:
+		_chain_part = null
+	elif not working.is_empty():
+		_chain_part = working[0].part
 	_set_highlights(working)
 	_working = working
 	if working.is_empty():
@@ -275,10 +288,13 @@ func _update_work(delta: float) -> void:
 	var amount := delta / GameState.bolt_time(tool)
 	# Sound: spanners creak each quarter turn, ratchets tick fast.
 	_tick_accum += amount
-	var step := 0.25 if tool.speed < 2.0 else 0.06
+	var step := 0.25 if tool.speed < 2.0 else (0.06 if not tool.chains else 0.035)
 	if _tick_accum >= step:
 		_tick_accum = 0.0
-		Sfx.play_3d(&"spanner_turn" if tool.speed < 2.0 else &"ratchet_click", working[0].global_position, -12.0, 1.0, 0.15)
+		if tool.chains:
+			Sfx.play_3d(&"ratchet_click", working[0].global_position, -9.0, 1.6, 0.1)
+		else:
+			Sfx.play_3d(&"spanner_turn" if tool.speed < 2.0 else &"ratchet_click", working[0].global_position, -12.0, 1.0, 0.15)
 	var primary := working[0]
 	for b in working:
 		if b.work(amount):
@@ -480,7 +496,23 @@ func _make_tool_mesh(tool: ToolDef) -> Node3D:
 	pivot.rotation = Vector3(deg_to_rad(-25), deg_to_rad(15), deg_to_rad(-10))
 	root.add_child(pivot)
 	var steel := Color(0.7, 0.7, 0.72)
-	if tool.speed >= 2.0:
+	if tool.chains:
+		# Rattle gun: a chunky pistol body in the tool's colour, a pistol grip and a socket.
+		Greybox.box_mesh(pivot, Vector3(0, 0.02, -0.02), Vector3(0.06, 0.08, 0.2), tool.color)
+		Greybox.box_mesh(pivot, Vector3(0, -0.05, 0.06), Vector3(0.045, 0.12, 0.05), Color(0.12, 0.12, 0.13))
+		Greybox.box_mesh(pivot, Vector3(0, -0.12, 0.07), Vector3(0.05, 0.04, 0.06), Color(0.25, 0.25, 0.27))  # battery
+		var sock := MeshInstance3D.new()
+		var sm := CylinderMesh.new()
+		sm.top_radius = 0.018
+		sm.bottom_radius = 0.022
+		sm.height = 0.07
+		sm.radial_segments = 8
+		sock.mesh = sm
+		sock.material_override = Greybox.mat(steel)
+		sock.position = Vector3(0, 0.02, -0.15)
+		sock.rotation.x = PI / 2
+		pivot.add_child(sock)
+	elif tool.speed >= 2.0:
 		# Ratchet: coloured grip, round head.
 		Greybox.box_mesh(pivot, Vector3(0, -0.02, 0.06), Vector3(0.035, 0.03, 0.16), tool.color)
 		Greybox.box_mesh(pivot, Vector3(0, 0, -0.07), Vector3(0.025, 0.02, 0.12), steel)

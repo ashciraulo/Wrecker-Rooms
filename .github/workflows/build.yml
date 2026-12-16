@@ -52,6 +52,12 @@ jobs:
           ~/godot/godot --headless res://tests/run_back_lot_tests.tscn 2>&1 | tee back-lot-tests.log
           ! grep -E "SCRIPT ERROR" back-lot-tests.log
 
+      - name: Run area framework tests
+        run: |
+          set -o pipefail
+          ~/godot/godot --headless res://tests/run_area_tests.tscn 2>&1 | tee area-tests.log
+          ! grep -E "SCRIPT ERROR" area-tests.log
+
       - name: Run horror tests
         run: |
           set -o pipefail

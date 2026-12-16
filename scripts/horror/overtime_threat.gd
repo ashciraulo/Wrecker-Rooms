@@ -61,6 +61,7 @@ func begin() -> void:
 	active = true
 	t = 0.0
 	_blackout_started = false
+	_pick_clock()
 	if director:
 		director.begin_threat(&"overtime")
 	HorrorSounds.play(&"overtime_bell", clock.global_position + Vector3.UP * 0.4, 2.0)
@@ -102,6 +103,31 @@ func _process(delta: float) -> void:
 		_spawn_figure()
 
 
+## Every area has its own time clock (group &"time_clock"): the bell, the red light and the
+## last pool of light belong to the one nearest the player.
+func _pick_clock() -> void:
+	if player == null or not player.is_inside_tree():
+		return
+	var best := clock
+	for c in get_tree().get_nodes_in_group(&"time_clock"):
+		if c is Node3D and (best == null or c.global_position.distance_to(player.global_position) < best.global_position.distance_to(player.global_position)):
+			best = c
+	if best != null and best != clock:
+		clock = best
+		_emergency.reparent(clock, false)
+		_emergency.position = Vector3(0, 0.6, 0.6)
+
+
+## Where the figure can come in: markers in the group &"overtime_entries" near the player
+## (areas 3 onwards place their own), else `entries`.
+func _entry_points() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for m in get_tree().get_nodes_in_group(&"overtime_entries"):
+		if m is Node3D and m.global_position.distance_to(player.global_position) < 120.0:
+			out.append(m.global_position)
+	return out if not out.is_empty() else entries
+
+
 ## Skips ahead (tests, debugging).
 func advance_to(seconds: float) -> void:
 	_process(maxf(seconds - t, 0.0))
@@ -111,8 +137,9 @@ func _spawn_figure() -> void:
 	figure = OvertimeFigure.new()
 	figure.name = "Overtime"
 	player.get_parent().add_child(figure)
-	var at := entries[0] if not entries.is_empty() else Vector3(0, 0, -7)
-	for e in entries:
+	var points := _entry_points()
+	var at := points[0] if not points.is_empty() else Vector3(0, 0, -7)
+	for e in points:
 		if e.distance_to(player.global_position) > at.distance_to(player.global_position):
 			at = e
 	figure.appear(at, player.global_position)

@@ -12,3 +12,4 @@ max_level = 9
 price_growth = 1.35
 requires = &"wash_bay_key"
 min_quota = 11
+automation = true

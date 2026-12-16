@@ -55,7 +55,7 @@ func add_emissive(mat: ShaderMaterial) -> void:
 func sequence(duration: float, near: Vector3) -> void:
 	_kill_tween()
 	# Only the lights of the area around `near`: the others are hundreds of metres away.
-	var order := lights.filter(func(l): return is_instance_valid(l) and l.global_position.distance_to(near) < NEAR_RADIUS)
+	var order := lights.filter(func(l): return is_instance_valid(l) and l.is_inside_tree() and l.global_position.distance_to(near) < NEAR_RADIUS)
 	order.sort_custom(func(a, b): return a.global_position.distance_to(near) > b.global_position.distance_to(near))
 	_tween = create_tween()
 	var step := duration / maxf(order.size(), 1)

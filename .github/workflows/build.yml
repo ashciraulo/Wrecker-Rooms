@@ -58,6 +58,12 @@ jobs:
           ~/godot/godot --headless res://tests/run_area_tests.tscn 2>&1 | tee area-tests.log
           ! grep -E "SCRIPT ERROR" area-tests.log
 
+      - name: Run Wash Bay tests
+        run: |
+          set -o pipefail
+          ~/godot/godot --headless res://tests/run_wash_bay_tests.tscn 2>&1 | tee wash-bay-tests.log
+          ! grep -E "SCRIPT ERROR" wash-bay-tests.log
+
       - name: Run horror tests
         run: |
           set -o pipefail

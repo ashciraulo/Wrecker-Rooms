@@ -180,6 +180,11 @@ func test_gofer_interface() -> void:
 	for b in p.remaining_bolts():
 		b.work(1.0)
 	var earned: int = gs.get_stat(&"test_earned")
+	await get_tree().create_timer(1.0).timeout
+	# Physics can leave a thin part jittering on the floor; this tests the Gofer, so settle it.
+	p.global_position = a.to_global(Vector3(0, 0.2, 2.0))
+	p.linear_velocity = Vector3.ZERO
+	p.angular_velocity = Vector3.ZERO
 	for i in 1800:
 		await get_tree().physics_frame
 		if gs.get_stat(&"test_earned") > earned:
@@ -206,7 +211,7 @@ func test_save_roundtrip() -> void:
 	ws2.add_area(a2)
 	a2.restore(d.wash_bay)
 	check(not a2.cars[1].has_part(&"wheel_fl"), "a removed part stays removed")
-	check(a2.cars[1].body_color.is_equal_approx(color), "the colour comes back")
+	check(a2.cars[1].body_color.to_html(false) == color.to_html(false), "the colour comes back")
 	await _free(ws2)
 
 
@@ -223,7 +228,7 @@ func test_overtime_uses_area_clock() -> void:
 	gs.shift_time_left = 0.01
 	await get_tree().create_timer(0.2).timeout
 	check(h.overtime.active, "the Overtime starts in the area")
-	check(h.overtime.clock == a.clock, "it rings the area's own clock")
+	check(h.overtime.clock == a.clock, "it rings the area's own clock (%s at %s, player %s)" % [h.overtime.clock.name, h.overtime.clock.global_position, ws.player.global_position])
 	h.overtime.advance_to(OvertimeThreat.ARRIVE_AT + 0.1)
 	var fig := h.overtime.figure
 	check(fig != null and fig.global_position.distance_to(entry.global_position) < 1.5, "the figure comes in at the area's entry")

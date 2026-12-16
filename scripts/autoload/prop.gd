@@ -7,6 +7,7 @@ signal queue_finished
 ## Prop's lines, one file per area. Later files add events (and win on clashes).
 const DIALOGUE_PATHS := ["res://data/dialogue/prop_workshop.json", "res://data/dialogue/prop_back_lot.json",
 	"res://data/dialogue/prop_wash_bay.json",
+	"res://data/dialogue/prop_undercroft.json",
 	"res://data/dialogue/prop_assembly.json"]
 
 var lines: Dictionary = {}

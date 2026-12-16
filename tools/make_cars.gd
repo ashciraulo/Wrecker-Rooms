@@ -74,6 +74,29 @@ const BODIES := {
 			"bull_bar": 60, "radiator": 45, "battery": 35, "alternator": 55, "engine": 240,
 			"bench": 60, "exhaust": 30, "cat": 150, "toolbox": 80},
 	},
+	# The Undercroft's cars: older and stranger, with someone's things left inside.
+	&"old_saloon": {
+		"display_name": "Old saloon", "style": "saloon", "color": Color(0.36, 0.3, 0.22),
+		"length": 4.85, "width": 1.8, "cabin_front": 0.8, "cabin_rear": -1.15,
+		"floor_y": 0.33, "belt_y": 0.92, "roof_y": 1.38,
+		"wheelbase": 1.5, "wheel_r": 0.33, "wheel_w": 0.2, "lugs": 4,
+		"engine": Vector3(0.7, 0.5, 0.72), "bumper_color": Color(0.7, 0.7, 0.68),
+		"shell_value": 60, "value_scale": 50.0,
+		"values": {"wheel": 30, "front_door": 25, "rear_door": 22, "bonnet": 35, "boot_lid": 30,
+			"bumper": 25, "radiator": 35, "battery": 30, "alternator": 45, "engine": 170,
+			"seat": 20, "rear_seat": 30, "exhaust": 25, "cat": 120, "belongings": 90},
+	},
+	&"old_ute": {
+		"display_name": "Old ute", "style": "ute", "color": Color(0.45, 0.42, 0.3),
+		"length": 5.0, "width": 1.8, "cabin_front": 1.0, "cabin_rear": -0.4,
+		"floor_y": 0.47, "belt_y": 1.05, "roof_y": 1.6,
+		"wheelbase": 1.55, "wheel_r": 0.37, "wheel_w": 0.24, "lugs": 5,
+		"engine": Vector3(0.72, 0.52, 0.8), "bumper_color": Color(0.7, 0.7, 0.68),
+		"shell_value": 80, "value_scale": 50.0,
+		"values": {"wheel": 38, "front_door": 32, "tailgate": 38, "bonnet": 42, "bumper": 25,
+			"bull_bar": 55, "radiator": 42, "battery": 32, "alternator": 50, "engine": 230,
+			"bench": 55, "exhaust": 28, "cat": 140, "toolbox": 75, "belongings": 90},
+	},
 }
 
 
@@ -220,7 +243,7 @@ static func build(id: StringName, b: Dictionary) -> CarDef:
 		var bz := W / 2 - 0.12
 		var reqs := ["bull_bar"] if ute and e > 0 else []
 		parts.append(_part(end[1], end[2], "box", Vector3(0.15, 0.25, W + 0.06), Vector3(e * (L / 2 + 0.05), fy + 0.15, 0),
-			Color(0.2, 0.2, 0.2), PartDef.Weight.LIGHT, v.bumper,
+			b.get("bumper_color", Color(0.2, 0.2, 0.2)), PartDef.Weight.LIGHT, v.bumper,
 			PackedVector3Array([Vector3(e * 0.075, 0, -bz), Vector3(e * 0.075, 0, -bz / 3), Vector3(e * 0.075, 0, bz / 3), Vector3(e * 0.075, 0, bz)]),
 			Vector3(e, 0, 0), reqs, &"panels"))
 	if ute:
@@ -279,6 +302,13 @@ static func build(id: StringName, b: Dictionary) -> CarDef:
 	parts.append(_part("exhaust", "Exhaust", "pipe", Vector3(pipe_len, 0.1, 0.1), Vector3(px, 0.18 + (fy - 0.35), 0.45),
 		Color(0.5, 0.45, 0.4), PartDef.Weight.MEDIUM, v.exhaust,
 		PackedVector3Array([Vector3(-pipe_len / 2 + 0.06, 0.05, 0)]), Vector3.UP, ["rear_bumper"], &"exhaust"))
+	if v.has("belongings"):
+		# Someone's things in a cardboard box: on the back seat, or in the ute's tray.
+		var bpos := Vector3(cr - 0.95, fy + 0.25, 0.35) if ute else Vector3(cr + 0.35, fy + 0.62, -0.35)
+		var breq := ["tailgate"] if ute else ["rear_door_l"]
+		parts.append(_part("belongings", "Box of belongings", "box", Vector3(0.42, 0.3, 0.34), bpos,
+			Color(0.55, 0.42, 0.28), PartDef.Weight.LIGHT, v.belongings,
+			PackedVector3Array([Vector3(0, 0.15, 0)]), Vector3.UP, breq, &"belongings"))
 	def.parts = parts
 	return def
 

@@ -54,6 +54,10 @@ const UPGRADE_PATHS := [
 	"res://data/upgrades/wash_arm.tres",
 	"res://data/upgrades/grinder_discs.tres",
 	"res://data/upgrades/arm_speed.tres",
+	"res://data/upgrades/undercroft_key.tres",
+	"res://data/upgrades/torch_battery.tres",
+	"res://data/upgrades/under_gofer.tres",
+	"res://data/upgrades/lift_line.tres",
 	"res://data/upgrades/assembly_key.tres",
 	"res://data/upgrades/line_arm.tres",
 	"res://data/upgrades/line_gofer.tres",
@@ -66,6 +70,7 @@ const POWERUP_PATHS := [
 ## the area its file belongs to.
 const QUOTA_PATHS := {"workshop": "res://data/quotas/workshop.json", "back_lot": "res://data/quotas/back_lot.json",
 	"wash_bay": "res://data/quotas/wash_bay.json",
+	"undercroft": "res://data/quotas/undercroft.json",
 	"assembly": "res://data/quotas/assembly.json"}
 
 var tools: Array[ToolDef] = []

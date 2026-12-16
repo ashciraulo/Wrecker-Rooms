@@ -315,8 +315,8 @@ func test_area_built() -> void:
 func test_door_and_travel() -> void:
 	var ws := await _workshop()
 	var a := _asm(ws)
-	var entrance: AreaDoor = ws.get_node("AssemblyDoor")
-	check(Workshop.area_id_at(entrance.global_position) == &"workshop", "the way in is in the Workshop for now")
+	var entrance: AreaDoor = ws.get_area(&"undercroft").get_node("AssemblyDoor")
+	check(Workshop.area_id_at(entrance.global_position) == &"undercroft", "the way in is at the end of the Undercroft")
 	check(not entrance.is_open(), "locked until the key")
 	GameState.owned[&"assembly_key"] = 1
 	entrance.interact(ws.player)
@@ -325,7 +325,7 @@ func test_door_and_travel() -> void:
 	check(ws.world_environment().environment == a.env, "the Assembly's sky")
 	a.door.interact(ws.player)
 	await _wait(1.3)
-	check(ws.player_area() == &"workshop", "and back out to the Workshop")
+	check(ws.player_area() == &"undercroft", "and back out to the Undercroft")
 	await _free(ws)
 
 

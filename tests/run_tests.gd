@@ -351,6 +351,15 @@ func test_parts_pop_clear() -> void:
 		var pos := p.global_position
 		check(pos.y > -0.01 and pos.y < 0.8, "%s rests on the floor (y=%.2f)" % [p.def.id, pos.y])
 		check(not ws.is_inside_car_footprint(pos), "%s lands clear of the car where Gofers can reach it" % p.def.id)
+	# A part that ends up under a car gets moved out beside it once it stops.
+	var stray: Part
+	for p in parts:
+		if p.def.id == &"battery":
+			stray = p
+	stray.global_position = car.global_position + Vector3(0, 0.12, 0)
+	stray.linear_velocity = Vector3.ZERO
+	await get_tree().create_timer(2.5).timeout
+	check(not ws.is_inside_car_footprint(stray.global_position), "a part stuck under a car is moved out beside it")
 	await _free(ws)
 
 

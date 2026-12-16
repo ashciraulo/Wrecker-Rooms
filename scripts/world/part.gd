@@ -12,6 +12,7 @@ var held := false
 var consumed := false
 var bolts: Array[Bolt] = []
 var _clunk_cooldown := 0.0
+var _rest_check := 0.0
 
 
 static func create(part_def: PartDef, body_color: Color, owner_car_def: StringName) -> Part:
@@ -164,8 +165,11 @@ func _pop_clear_of(owner_car: Car) -> void:
 			side = 1.0
 	var s := def.size
 	var rest := minf(s.x, minf(s.y, s.z)) * 0.5 + 0.12
+	# Fan successive parts out into rows so they don't pile up and roll back under the car.
+	var row := owner_car.pop_count % 3
+	owner_car.pop_count += 1
 	var land_local := Vector3(clampf(def.position.x + randf_range(-0.25, 0.25), -1.8, 1.8), rest,
-		side * (POP_SIDE_DISTANCE + randf_range(0.0, 0.3)))
+		side * (POP_SIDE_DISTANCE + 0.4 * row + randf_range(0.0, 0.15)))
 	var start := global_position
 	var land := owner_car.to_global(land_local)
 	land.y = rest
@@ -214,6 +218,18 @@ func _physics_process(delta: float) -> void:
 		global_position.y = def.size.y * 0.5 + 0.1
 		linear_velocity = Vector3.ZERO
 		angular_velocity = Vector3.ZERO
+	# A part that has come to rest under a car (rolled back, or knocked there) is moved
+	# out beside it, so Gofers and the player can always reach it.
+	_rest_check -= delta
+	if _rest_check <= 0.0:
+		_rest_check = 1.0
+		if not attached and not held and not freeze and not consumed and linear_velocity.length() < 0.1:
+			var world := get_tree().get_first_node_in_group(&"world")
+			if world and world.has_method(&"clear_of_cars"):
+				var out: Vector3 = world.clear_of_cars(global_position)
+				if out != global_position:
+					global_position = out + Vector3.UP * 0.2
+					linear_velocity = Vector3.ZERO
 
 
 func _on_body_entered(_body: Node) -> void:

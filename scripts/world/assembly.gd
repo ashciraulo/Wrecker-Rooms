@@ -101,13 +101,13 @@ func _ready() -> void:
 	_build_door()
 
 
-## The door back to the Workshop. While the Undercroft (area 4) isn't in the game yet, the
-## Assembly's way in is a door on the Workshop's right-hand wall; rewire_entrance() moves it.
+## The door back out, and the way in: at the far end of the Undercroft's Deep (Workshop wall
+## as a fallback if the Undercroft is missing).
 func _build_door() -> void:
 	door = AreaDoor.new()
 	door.name = "DoorOut"
 	door.workshop = workshop
-	door.label_text = "WORKSHOP"
+	door.label_text = "UNDERCROFT"
 	door.leaf_color = Color(0.4, 0.42, 0.4)
 	add_child(door)
 	door.position = DOOR_POS
@@ -123,8 +123,14 @@ func _build_door() -> void:
 	entrance.target_pos = to_global(arrive_pos)
 	entrance.target_yaw = arrive_yaw
 	entrance.arrive_event = "enter_assembly"
-	workshop.add_child(entrance)
-	entrance.position = Vector3(9.97, 0, -5.2)
+	# The way in is at the far end of the Undercroft's Deep (south-east corner, east wall).
+	var under := workshop.get_area(&"undercroft")
+	if under:
+		under.add_child(entrance)
+		entrance.position = Undercroft.ASSEMBLY_DOOR
+	else:
+		workshop.add_child(entrance)
+		entrance.position = Vector3(9.97, 0, -5.2)
 	entrance.rotation.y = -PI / 2
 	door.target_pos = entrance.to_global(Vector3(0, 0.05, 1.3))
 	door.target_yaw = entrance.rotation.y

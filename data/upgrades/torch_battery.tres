@@ -11,4 +11,5 @@ description = "A bigger cell for the torch: 35 more seconds of light in the dark
 max_level = 3
 price_growth = 2.2
 requires = &"undercroft_key"
-min_quota = 10
+min_quota = 0
+min_area = "undercroft"

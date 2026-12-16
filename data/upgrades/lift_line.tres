@@ -11,4 +11,6 @@ description = "The car lifts bring a fresh car up into an empty bay faster. Each
 max_level = 2
 price_growth = 2.0
 requires = &"undercroft_key"
-min_quota = 10
+min_quota = 0
+min_area = "undercroft"
+automation = true

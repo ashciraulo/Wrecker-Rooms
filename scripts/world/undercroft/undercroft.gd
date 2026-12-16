@@ -27,6 +27,8 @@ const PAYSLIP_CAP := 0.08
 ## Where the entry door stands when the Wash Bay doesn't offer a spot (Workshop space): a
 ## temporary hook until the Wash Bay is in. See _build_entry_door.
 const FALLBACK_DOOR := Vector3(9.97, 0, -5.5)
+## The door on to the Assembly, at the far end of the Deep (Assembly builds it).
+const ASSEMBLY_DOOR := Vector3(29.84, 0, 13.4)
 ## Grade: crush the colour towards sodium orange and black.
 const GRADE := {"shadow_tone": Vector3(0.75, 0.62, 0.5), "highlight_tone": Vector3(1.05, 0.9, 0.7),
 	"saturation": 0.8, "contrast": 1.12}
@@ -84,6 +86,9 @@ func _build() -> void:
 	layout.number_ramp(2)
 	add_hub(UndercroftLayout.HUB_CHUTE, 0.0)
 	_light_hub_props()
+	# The Auditor's note down here: pinned by the mattress at the dark end of the Deep.
+	AuditorClue.place(self, "undercroft", "They docked me for every second at the chargers, so I stopped charging. The torch died on P4. In the dark I could still hear the clock ticking upstairs. Follow the ticking. Punch out and walk. R.",
+		Vector3(25.9, 1.25, -16.96), 0.0)
 	torch = UndercroftTorch.new()
 	torch.area = self
 	add_child(torch)

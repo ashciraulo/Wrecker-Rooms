@@ -11,4 +11,6 @@ description = "A Gofer for the car park. It works the Undercroft only, lights or
 max_level = 4
 price_growth = 1.6
 requires = &"undercroft_key"
-min_quota = 10
+min_quota = 0
+min_area = "undercroft"
+automation = true

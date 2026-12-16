@@ -185,7 +185,7 @@ func test_shop_gating() -> void:
 		if gs.quota_sets[i].area == "undercroft":
 			first = i
 			break
-	check(key.min_quota == first, "the key shows up once the sets before the Undercroft are done (min_quota %d, first set %d)" % [key.min_quota, first])
+	check(key.min_area == "undercroft", "the key shows up once the board reaches the Undercroft's first set")
 	gs.quota_index = first - 1
 	check(not gs.shop_items().has(key), "not offered before then")
 	gs.quota_index = first
@@ -211,6 +211,11 @@ func test_area_built() -> void:
 	check(u.chute != null and u.clock != null and u.board != null and u.shop_terminal != null, "the hub has its Chute, clock, board and catalogue")
 	check(u.layout.chargers.size() == UndercroftLayout.CHARGERS.size(), "the chargers are on the pillars")
 	check(u.torch != null and u.torch.beam != null, "the torch is on the player's camera")
+	check(u.get_node_or_null("AuditorClue_undercroft") is AuditorClue, "the Auditor left a time card down here")
+	if ws.get_area(&"assembly"):
+		check(u.has_node("AssemblyDoor"), "the way on to the Assembly is at the end of the Deep")
+	for id in [&"under_gofer", &"lift_line"]:
+		check(gs.get_item(id).automation, "%s counts as automation" % id)
 	await _free(ws)
 
 

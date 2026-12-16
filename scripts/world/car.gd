@@ -63,8 +63,16 @@ func get_prompt(_player) -> String:
 		var extra := ""
 		if parts.size() > 0:
 			extra = "  (the engine goes with it)"
-		return "[E] Send the shell to the crusher  +$%d%s" % [def.shell_value, extra]
+		return "[Hold E] Send the shell to the crusher  +$%d%s" % [def.shell_value, extra]
 	return "%s: %d parts left" % [def.display_name, parts.size()]
+
+
+## Scrapping can't be undone, so it needs a one-second hold rather than a tap.
+const SCRAP_HOLD_TIME := 1.0
+
+
+func get_hold_time() -> float:
+	return SCRAP_HOLD_TIME if is_stripped() and not is_crushed else 0.0
 
 
 func interact(_player) -> void:

@@ -24,6 +24,7 @@ var hud: Hud
 var chute: Chute
 var shop_terminal: WorkshopProps.ShopTerminal
 var cars: Array = [null, null, null]
+var gofers: Array[Gofer] = []
 var _idle_cooldown := 0.0
 
 
@@ -57,6 +58,7 @@ func _ready() -> void:
 	hum.autoplay = true
 	add_child(hum)
 
+	GameState.item_bought.connect(func(_id): sync_gofers())
 	var save := GameState.load_game(save_path) if use_save else {}
 	if save.has("world"):
 		_restore_world(save.world)
@@ -69,6 +71,7 @@ func _ready() -> void:
 			spawn_car(i, [], colors[i], false)
 		if use_save:
 			get_tree().create_timer(1.2).timeout.connect(func(): Prop.event("intro"))
+	sync_gofers()
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -110,6 +113,36 @@ func _on_car_crushed(_car: Car, bay: int) -> void:
 		get_tree().create_timer(RESPAWN_DELAY).timeout.connect(func():
 			if cars[bay] == null:
 				spawn_car(bay))
+
+
+# --- Gofers ------------------------------------------------------------------------
+
+## Spawns Gofers until there is one per level of the "gofer" upgrade.
+func sync_gofers() -> void:
+	while gofers.size() < GameState.level(&"gofer"):
+		var g := Gofer.new()
+		g.name = "Gofer%d" % gofers.size()
+		g.workshop = self
+		add_child(g)
+		g.home = Vector3(-4.4 + gofers.size() * 0.8, 0, 6.8)
+		g.global_position = g.home
+		g.rotation.y = PI
+		gofers.append(g)
+
+
+func gofer_drop_point() -> Vector3:
+	return chute.global_position + chute.global_basis * Vector3(0, 0, 1.75)
+
+
+## True if a floor position is under one of the bay cars, where a Gofer can't reach.
+func is_inside_car_footprint(pos: Vector3) -> bool:
+	for i in BAYS.size():
+		if cars[i] == null:
+			continue
+		var b: Vector3 = BAYS[i]
+		if absf(pos.x - b.x) < 1.05 and absf(pos.z - b.z) < 2.2:
+			return true
+	return false
 
 
 # --- Save / load ----------------------------------------------------------------------

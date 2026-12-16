@@ -12,7 +12,6 @@ const SPRINT := 6.5
 const ACCEL := 12.0
 const JUMP := 4.6
 const EYE := 1.6
-const HAND_SLOTS := 2
 
 var mouse_sensitivity := 0.0025
 var pad_sensitivity := 3.0
@@ -34,6 +33,9 @@ var _step_accum := 0.0
 var _shake := 0.0
 var _work_anim := 0.0
 var last_work_time := 0.0
+## Interactables with get_hold_time() > 0 need the interact button held (e.g. scrapping a shell).
+var _hold_target: Object
+var _hold_t := 0.0
 
 
 func _ready() -> void:
@@ -115,7 +117,8 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_update_camera_feel(delta)
 	_update_target()
-	_update_work(delta)
+	if not _update_hold(delta):
+		_update_work(delta)
 
 
 func carry_speed_factor() -> float:
@@ -123,7 +126,9 @@ func carry_speed_factor() -> float:
 	for p in held:
 		match p.def.weight:
 			PartDef.Weight.HEAVY: f = minf(f, 0.45)
-			PartDef.Weight.MEDIUM: f = minf(f, 0.85)
+			PartDef.Weight.MEDIUM:
+				if not GameState.owns(&"sack_trolley"):
+					f = minf(f, 0.85)
 	return f
 
 
@@ -308,14 +313,40 @@ func slots_free() -> int:
 	var used := 0
 	for p in held:
 		used += p.def.hand_slots()
-	return HAND_SLOTS - used
+	return GameState.carry_slots() - used
 
 
 func _interact() -> void:
 	if _target is Part and not _target.attached:
 		pick_up(_target)
 	elif _target != null and not (_target is Bolt) and not (_target is Part) and _target.has_method(&"interact"):
-		_target.interact(self)
+		if _target.has_method(&"get_hold_time") and _target.get_hold_time() > 0.0:
+			_hold_target = _target
+			_hold_t = 0.0
+		else:
+			_target.interact(self)
+
+
+## Advances a hold-to-interact. Returns true while a hold is in progress.
+func _update_hold(delta: float) -> bool:
+	if _hold_target == null:
+		return false
+	if not is_instance_valid(_hold_target) or _target != _hold_target or not Input.is_action_pressed(&"interact") or not input_enabled:
+		_hold_target = null
+		work_progress.emit(0.0, false)
+		return false
+	var need: float = _hold_target.get_hold_time()
+	if need <= 0.0:
+		_hold_target = null
+		return false
+	_hold_t += delta
+	work_progress.emit(minf(_hold_t / need, 0.999), true)
+	if _hold_t >= need:
+		var t := _hold_target
+		_hold_target = null
+		work_progress.emit(0.0, false)
+		t.interact(self)
+	return true
 
 
 func pick_up(part: Part) -> bool:
@@ -340,12 +371,13 @@ func _layout_held(animate: bool) -> void:
 	for i in held.size():
 		var p := held[i]
 		var offset := Vector3.ZERO
-		if held.size() == 2:
-			offset.x = -0.3 if i == 0 else 0.3
+		if held.size() >= 2:
+			offset.x = -0.3 if i % 2 == 0 else 0.3
 		var size := p.def.size
 		# Push big parts further out and lower so they don't fill the screen.
+		# With the trolley, the second pair stacks on top of the first.
 		offset.z = -maxf(size.z, size.x) * 0.25
-		offset.y = -size.y * 0.2
+		offset.y = -size.y * 0.2 + (i / 2) * 0.28
 		var basis_target := Basis(Vector3.UP, 0.25 if offset.x < 0 else (-0.25 if offset.x > 0 else 0.0))
 		if animate:
 			var tw := p.create_tween().set_parallel(true)

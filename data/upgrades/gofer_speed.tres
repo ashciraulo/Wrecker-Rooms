@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"gofer_speed"
+display_name = "Gofer motors"
+price = 400
+description = "Each level makes every Gofer 30% faster."
+max_level = 3
+price_growth = 1.8
+requires = &"gofer"
+min_quota = 3

@@ -124,8 +124,10 @@ func _on_clocked_out(_day: int, _summary: Dictionary) -> void:
 
 # --- Cars -------------------------------------------------------------------------
 
+## Any car in data/cars/<id>.tres; unknown ids fall back to the hatchback.
 func car_def(id: StringName) -> CarDef:
-	return load(CAR_PATHS.get(id, CAR_PATHS[&"hatchback"]))
+	var path: String = CAR_PATHS.get(id, "res://data/cars/%s.tres" % id)
+	return load(path if ResourceLoader.exists(path) else CAR_PATHS[&"hatchback"])
 
 
 func spawn_car(bay: int, removed: Array = [], color: Variant = null, rise: bool = true) -> Car:
@@ -263,6 +265,8 @@ func new_game() -> void:
 
 func _add_areas() -> void:
 	# Area 3, the Wash Bay:
+	var wash := add_area(WashBay.new()) as WashBay
+	wash.build_back_lot_door()
 
 	# Area 4, the Undercroft:
 	add_area(Undercroft.new())
@@ -273,6 +277,7 @@ func _add_areas() -> void:
 
 func _add_area_horror() -> void:
 	# Area 3, the Wash Bay:
+	add_child(WashBayHorror.new(self, get_area(&"wash_bay")))
 
 	# Area 4, the Undercroft:
 	add_child(UndercroftHorror.new(self, get_area(&"undercroft")))

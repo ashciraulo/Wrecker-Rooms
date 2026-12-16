@@ -233,8 +233,12 @@ func _prompt_for(target: Object) -> String:
 		var blocked: Array[String] = target.part.blocked_by()
 		if not blocked.is_empty():
 			return "Take off the %s first" % " and ".join(blocked).to_lower()
+		if target.needs_grinder():
+			return "Rusted solid. Needs the angle grinder"
 		if not held.is_empty():
 			return "Hands full  [Q] drop  [RMB] throw"
+		if target.rusted:
+			return "[Hold LMB] Grind off rusted bolt  (%s, %d left)" % [target.part.def.display_name.to_lower(), target.part.remaining_bolts().size()]
 		return "[Hold LMB] Unbolt %s  (%d left)" % [target.part.def.display_name.to_lower(), target.part.remaining_bolts().size()]
 	if target is Part:
 		if target.attached:
@@ -262,7 +266,11 @@ func _update_work(delta: float) -> void:
 	var want := input_enabled and Input.is_action_pressed(&"use") and held.is_empty() and GameState.shift_active
 	var working: Array[Bolt] = []
 	if want and _target is Bolt:
-		if _target.is_workable():
+		if _target.needs_grinder():
+			if Input.is_action_just_pressed(&"use"):
+				Sfx.play_2d(&"deny", -12.0)
+				Prop.event("rust_hint")
+		elif _target.is_workable():
 			working = bolts_to_work(_target)
 		elif not _target.part.blocked_by().is_empty() and Input.is_action_just_pressed(&"use"):
 			Sfx.play_2d(&"deny", -12.0)
@@ -271,8 +279,8 @@ func _update_work(delta: float) -> void:
 	# themselves, wherever you're aiming.
 	if want and working.is_empty() and GameState.get_tool().chains and _chain_part != null \
 			and is_instance_valid(_chain_part) and _chain_part.attached and not _chain_part.remaining_bolts().is_empty():
-		var next := _chain_part.remaining_bolts()
-		if next[0].is_workable():
+		var next := _chain_part.remaining_bolts().filter(func(b): return not b.needs_grinder())
+		if not next.is_empty() and next[0].is_workable():
 			working = bolts_to_work(next[0])
 	if not want:
 		_chain_part = null
@@ -281,6 +289,7 @@ func _update_work(delta: float) -> void:
 	_set_highlights(working)
 	_working = working
 	if working.is_empty():
+		_set_grinding(false, null)
 		work_progress.emit(_target.progress if _target is Bolt else 0.0, false)
 		return
 	last_work_time = GameState.play_time
@@ -296,9 +305,12 @@ func _update_work(delta: float) -> void:
 		else:
 			Sfx.play_3d(&"spanner_turn" if tool.speed < 2.0 else &"ratchet_click", working[0].global_position, -12.0, 1.0, 0.15)
 	var primary := working[0]
+	var grinding := false
 	for b in working:
-		if b.work(amount):
+		grinding = grinding or b.rusted
+		if b.work(amount / b.work_factor()):
 			add_shake(0.25)
+	_set_grinding(grinding, primary)
 	work_progress.emit(primary.progress, not primary.removed)
 
 
@@ -308,7 +320,7 @@ func bolts_to_work(primary: Bolt) -> Array[Bolt]:
 	var extra := GameState.get_tool().bolts_at_once - 1
 	if extra <= 0:
 		return list
-	var others := primary.part.remaining_bolts()
+	var others := primary.part.remaining_bolts().filter(func(b): return not b.needs_grinder())
 	others.erase(primary)
 	others.sort_custom(func(a, b): return a.global_position.distance_squared_to(primary.global_position) < b.global_position.distance_squared_to(primary.global_position))
 	for i in mini(extra, others.size()):
@@ -331,6 +343,52 @@ func _set_highlights(bolts: Array[Bolt]) -> void:
 	for b in show:
 		b.set_highlight(1)
 		_highlighted.append(b)
+
+
+## Sparks and a grinder whine while cutting rusted bolts.
+var _sparks: CPUParticles3D
+var _grind_sound: AudioStreamPlayer3D
+
+
+func _set_grinding(on: bool, bolt: Bolt) -> void:
+	if not on:
+		if _sparks:
+			_sparks.emitting = false
+		if _grind_sound and _grind_sound.playing:
+			_grind_sound.stop()
+		return
+	if _sparks == null:
+		_sparks = CPUParticles3D.new()
+		_sparks.name = "GrinderSparks"
+		_sparks.top_level = true
+		_sparks.amount = 24
+		_sparks.lifetime = 0.35
+		_sparks.direction = Vector3.UP
+		_sparks.spread = 70.0
+		_sparks.initial_velocity_min = 1.5
+		_sparks.initial_velocity_max = 3.5
+		_sparks.gravity = Vector3(0, -9.0, 0)
+		_sparks.scale_amount_min = 0.5
+		_sparks.scale_amount_max = 1.0
+		var qm := BoxMesh.new()
+		qm.size = Vector3(0.012, 0.012, 0.04)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(1.0, 0.7, 0.25)
+		qm.material = m
+		_sparks.mesh = qm
+		add_child(_sparks)
+		_grind_sound = AudioStreamPlayer3D.new()
+		_grind_sound.stream = GrinderSound.stream()
+		_grind_sound.volume_db = -10.0
+		_grind_sound.unit_size = 4.0
+		_grind_sound.bus = &"SFX"
+		add_child(_grind_sound)
+	_sparks.global_position = bolt.global_position
+	_sparks.emitting = true
+	_grind_sound.global_position = bolt.global_position
+	if not _grind_sound.playing:
+		_grind_sound.play()
 
 
 # --- Carrying ---------------------------------------------------------------------

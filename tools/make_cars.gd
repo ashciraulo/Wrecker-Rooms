@@ -27,6 +27,29 @@ const BODIES := {
 			"bull_bar": 60, "radiator": 45, "battery": 35, "alternator": 55, "engine": 240,
 			"bench": 60, "exhaust": 30, "cat": 150, "toolbox": 80},
 	},
+	# Area 3, the Wash Bay: the saloon and ute shapes, older, rusted, worth about eight times as much.
+	&"estate": {
+		"display_name": "Estate", "style": "saloon", "color": Color(0.45, 0.4, 0.33), "value_scale": 8.0, "rust": 0.3,
+		"length": 4.8, "width": 1.78, "cabin_front": 0.95, "cabin_rear": -1.12,
+		"floor_y": 0.36, "belt_y": 0.96, "roof_y": 1.46,
+		"wheelbase": 1.5, "wheel_r": 0.32, "wheel_w": 0.22, "lugs": 4,
+		"engine": Vector3(0.6, 0.45, 0.7),
+		"shell_value": 60,
+		"values": {"wheel": 30, "front_door": 25, "rear_door": 22, "bonnet": 35, "boot_lid": 30,
+			"bumper": 20, "radiator": 35, "battery": 30, "alternator": 45, "engine": 160,
+			"seat": 20, "rear_seat": 30, "exhaust": 25, "cat": 120},
+	},
+	&"pickup": {
+		"display_name": "Pickup", "style": "ute", "color": Color(0.5, 0.3, 0.2), "value_scale": 6.5, "rust": 0.4,
+		"length": 5.2, "width": 1.86, "cabin_front": 1.1, "cabin_rear": -0.3,
+		"floor_y": 0.47, "belt_y": 1.07, "roof_y": 1.66,
+		"wheelbase": 1.65, "wheel_r": 0.39, "wheel_w": 0.26, "lugs": 5,
+		"engine": Vector3(0.7, 0.5, 0.8),
+		"shell_value": 90,
+		"values": {"wheel": 40, "front_door": 35, "tailgate": 40, "bonnet": 45, "bumper": 25,
+			"bull_bar": 60, "radiator": 45, "battery": 35, "alternator": 55, "engine": 240,
+			"bench": 60, "exhaust": 30, "cat": 150, "toolbox": 80},
+	},
 	# The Assembly's cars: the same bodies, worn and personal, worth far more. value_scale
 	# multiplies every value (shell included). The area adds the name tags and lanyards.
 	&"line_saloon": {
@@ -78,8 +101,13 @@ const BODIES := {
 
 
 func _initialize() -> void:
-	# Pass ids after "--" to build only those (e.g. -- line_saloon line_ute).
-	var only := OS.get_cmdline_user_args()
+	# Pass ids after "--" to build only those (e.g. -- line_saloon line_ute, or only=estate,pickup).
+	var only := PackedStringArray()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("only="):
+			only.append_array(a.substr(5).split(","))
+		else:
+			only.append(a)
 	for id in BODIES:
 		if not only.is_empty() and not String(id) in only:
 			continue
@@ -97,6 +125,8 @@ static func build(id: StringName, b: Dictionary) -> CarDef:
 	def.body_color = b.color
 	var scale: float = b.get("value_scale", 1.0)
 	def.shell_value = int(round(b.shell_value * scale))
+	## Fraction of bolts rusted solid (they need the angle grinder; see Bolt.rusted).
+	def.rust = b.get("rust", 0.0)
 	var L: float = b.length
 	var W: float = b.width
 	var cf: float = b.cabin_front

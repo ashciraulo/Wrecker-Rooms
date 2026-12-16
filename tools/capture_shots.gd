@@ -2,7 +2,8 @@ extends Node
 ## Renders a fixed set of camera views of the Workshop to PNG, for art review.
 ## Needs a display (use xvfb-run in the cloud):
 ##   godot --rendering-driver opengl3 --audio-driver Dummy res://tools/capture_shots.tscn -- out=/tmp/shots
-## Add area=back_lot for the Back Lot's views (positions there are in the Back Lot's space).
+## Add area=back_lot for the Back Lot's views (positions there are in the Back Lot's space),
+## or area=<id> for an area from AREA_SHOTS (e.g. wash_bay).
 ## Writes shot_<name>.png at the window size.
 
 const SHOTS := [
@@ -33,6 +34,19 @@ const YARD_SHOTS := [
 	["yard_car_s", Vector3(-9.8, 0.1, 9.2), -80.0, -14.0],
 	["yard_car_s2", Vector3(0.8, 0.1, 9.6), 100.0, -14.0],
 ]
+## Views in areas 3 onwards, keyed by area id; positions in that area's space.
+const AREA_SHOTS := {
+	"wash_bay": [
+		["arrive", Vector3(18.4, 0.1, 12.0), 90.0, -4.0],
+		["overview", Vector3(0.0, 0.1, 13.0), 0.0, -6.0],
+		["lane", Vector3(0.0, 0.1, 6.0), 0.0, -10.0],
+		["car", Vector3(2.7, 0.1, -2.4), 40.0, -22.0],
+		["pool", Vector3(-12.0, 0.1, -2.0), 80.0, -10.0],
+		["gantry", Vector3(0.0, 0.1, -8.6), 0.0, 8.0],
+		["hub", Vector3(0.0, 0.1, 11.0), 180.0, 2.0],
+		["walkway", Vector3(-5.5, 0.1, 8.0), 10.0, -4.0],
+	],
+}
 const WORKSHOP_DOOR_SHOTS := [
 	["shelf_door", Vector3(-6.0, 0.05, -1.0), 60.0, -4.0],
 ]
@@ -67,10 +81,20 @@ func _run() -> void:
 		GameState.owned[&"back_lot_key"] = 1
 		ws.back_lot.open_shelf(false)
 		shots = WORKSHOP_DOOR_SHOTS + YARD_SHOTS
+	var wa: WreckArea = ws.get_area(StringName(area))
+	if wa:
+		GameState.owned[StringName(wa.key_id)] = 1
+		GameState.owned[&"back_lot_key"] = 1
+		shots = [["yard_gate", Vector3(-18.0, 0.1, 12.5), 180.0, 0.0]]
+		for a in AREA_SHOTS.get(area, []):
+			shots.append(["%s_%s" % [area, a[0]], a[1], a[2], a[3]])
 	for s in shots:
 		var p: Player = ws.player
-		p.global_position = ws.back_lot.to_global(s[1]) if String(s[0]).begins_with("yard") else s[1]
-		ws.back_lot.sync_player_area()
+		if wa and String(s[0]).begins_with(area):
+			p.global_position = wa.to_global(s[1])
+		else:
+			p.global_position = ws.back_lot.to_global(s[1]) if String(s[0]).begins_with("yard") else s[1]
+		ws.sync_areas()
 		p.rotation.y = deg_to_rad(s[2])
 		p.camera.rotation.x = deg_to_rad(s[3])
 		p.velocity = Vector3.ZERO

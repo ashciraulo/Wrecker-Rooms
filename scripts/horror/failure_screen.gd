@@ -10,6 +10,7 @@ const DIM := Color(0.6, 0.58, 0.52)
 const REASONS := {
 	"radio": "The radio went quiet, and you let it.",
 	"overtime": "You didn't clock out.",
+	"wash": "You stayed in the lane.",
 }
 const PROP_LINES := [
 	"We'll say no more about it. Same time tomorrow.",

@@ -225,6 +225,8 @@ func test_door_and_travel() -> void:
 	var door := u.entry_door
 	check(door != null and door.is_inside_tree(), "there's a door down to the Undercroft")
 	check(not door.is_open(), "it's locked without the key")
+	if ws.get_area(&"wash_bay"):
+		check(ws.area_at(door.global_position) == &"wash_bay", "the door down is in the Wash Bay")
 	gs.owned[&"undercroft_key"] = 1
 	door.interact(ws.player)
 	await get_tree().create_timer(1.3).timeout

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"arm_speed"
+display_name = "Arm servos"
+price = 9000
+description = "Faster servos for every wrecker arm. Each level makes them 50% quicker."
+max_level = 3
+price_growth = 1.9
+requires = &"wash_arm"
+min_quota = 12

@@ -51,7 +51,7 @@ func _setup() -> void:
 
 
 func in_area() -> bool:
-	return workshop.player != null and workshop.player_area() == area.area_id
+	return is_inside_tree() and area.is_inside_tree() and workshop.player != null and workshop.player_area() == area.area_id
 
 
 func player() -> Player:
@@ -87,6 +87,8 @@ func later(seconds: float, fn: Callable) -> void:
 # --- The Overtime in this area -----------------------------------------------------------
 
 func _on_overtime_started() -> void:
+	if not is_inside_tree():
+		return
 	_kill_sky()
 	_sky_tween = create_tween().set_parallel(true)
 	var env := area.env
@@ -100,6 +102,8 @@ func _on_overtime_started() -> void:
 
 
 func _on_overtime_ended() -> void:
+	if not is_inside_tree():
+		return
 	_kill_sky()
 	_sky_tween = create_tween().set_parallel(true)
 	var env := area.env

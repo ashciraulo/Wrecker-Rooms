@@ -27,6 +27,7 @@ const TOOL_PATHS := [
 	"res://data/tools/dual_spanners.tres",
 	"res://data/tools/ratchet.tres",
 	"res://data/tools/dual_ratchets.tres",
+	"res://data/tools/rattle_gun.tres",
 	"res://data/tools/dual_rattle_guns.tres",
 ]
 const UPGRADE_PATHS := [
@@ -45,6 +46,14 @@ const UPGRADE_PATHS := [
 	"res://data/upgrades/overdrive.tres",
 	"res://data/upgrades/overdrive_duration.tres",
 	"res://data/upgrades/overdrive_strength.tres",
+	# Area 3, the Wash Bay
+	"res://data/upgrades/wash_bay_key.tres",
+	"res://data/upgrades/angle_grinder.tres",
+	"res://data/upgrades/wash_gofer.tres",
+	"res://data/upgrades/wash_feeder.tres",
+	"res://data/upgrades/wash_arm.tres",
+	"res://data/upgrades/grinder_discs.tres",
+	"res://data/upgrades/arm_speed.tres",
 	"res://data/upgrades/undercroft_key.tres",
 	"res://data/upgrades/torch_battery.tres",
 	"res://data/upgrades/under_gofer.tres",
@@ -60,6 +69,7 @@ const POWERUP_PATHS := [
 ## Quota files in play order; their sets are joined into one list. Each set is tagged with
 ## the area its file belongs to.
 const QUOTA_PATHS := {"workshop": "res://data/quotas/workshop.json", "back_lot": "res://data/quotas/back_lot.json",
+	"wash_bay": "res://data/quotas/wash_bay.json",
 	"undercroft": "res://data/quotas/undercroft.json",
 	"assembly": "res://data/quotas/assembly.json"}
 

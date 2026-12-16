@@ -5,10 +5,16 @@ extends StaticBody3D
 const COLOR := Color(0.62, 0.6, 0.52)
 const HIGHLIGHT := Color(1.0, 0.82, 0.3)
 const BLOCKED := Color(0.55, 0.25, 0.2)
+const RUST := Color(0.5, 0.26, 0.12)
+## Cutting a rusted bolt with the angle grinder takes this many times as long as unbolting
+## a clean one; each "grinder discs" level takes off a quarter of the extra.
+const RUST_FACTOR := 2.5
 
 var part: Part
 var progress := 0.0
 var removed := false
+## Rusted solid: only the angle grinder (or a wrecker arm) gets it off. See Car rust.
+var rusted := false
 var _head: MeshInstance3D
 var _mat: StandardMaterial3D
 var _base_offset := 0.0
@@ -48,6 +54,28 @@ func setup(owner_part: Part, local_pos: Vector3, normal: Vector3) -> void:
 	add_child(_head)
 
 
+func set_rusted(on: bool) -> void:
+	rusted = on
+	if _mat:
+		_mat.albedo_color = RUST if on else COLOR
+		_mat.metallic = 0.1 if on else 0.6
+		_mat.roughness = 0.95 if on else 0.4
+
+
+## True if the player can't touch this bolt yet: rusted, and no angle grinder.
+func needs_grinder() -> bool:
+	return rusted and not removed and not GameState.owns(&"angle_grinder")
+
+
+## How many times longer this bolt takes than a clean one.
+static func rust_factor() -> float:
+	return 1.0 + (RUST_FACTOR - 1.0) * pow(0.75, GameState.level(&"grinder_discs"))
+
+
+func work_factor() -> float:
+	return rust_factor() if rusted else 1.0
+
+
 func is_workable() -> bool:
 	return not removed and part != null and part.attached and part.blocked_by().is_empty()
 
@@ -80,7 +108,7 @@ func set_highlight(state: int) -> void:
 			_mat.albedo_color = BLOCKED
 			_mat.emission_enabled = false
 		_:
-			_mat.albedo_color = COLOR
+			_mat.albedo_color = RUST if rusted else COLOR
 			_mat.emission_enabled = false
 
 
@@ -120,5 +148,7 @@ func _unscrew() -> void:
 				Sfx.play_3d(&"clink", loose.global_position, -10.0, 1.0, 0.2))
 		get_tree().create_timer(5.0).timeout.connect(loose.queue_free)
 	_head.visible = false
+	if rusted:
+		GameState.bump_stat(&"rust_cut")
 	if part:
 		part.on_bolt_removed(self)

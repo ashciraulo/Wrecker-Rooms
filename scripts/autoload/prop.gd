@@ -5,7 +5,8 @@ signal line_started(text: String, duration: float)
 signal queue_finished
 
 ## Prop's lines, one file per area. Later files add events (and win on clashes).
-const DIALOGUE_PATHS := ["res://data/dialogue/prop_workshop.json", "res://data/dialogue/prop_back_lot.json"]
+const DIALOGUE_PATHS := ["res://data/dialogue/prop_workshop.json", "res://data/dialogue/prop_back_lot.json",
+	"res://data/dialogue/prop_assembly.json"]
 
 var lines: Dictionary = {}
 var muted := false

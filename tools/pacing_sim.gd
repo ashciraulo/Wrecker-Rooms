@@ -34,6 +34,9 @@ const YARD_GOFER_TRIP_DISTANCE := 2.0 * 14.0
 const GOFER_HANDLING := 1.0
 const GOFER_WAIT := 25.0
 const MAX_MINUTES := 300.0
+## Areas this sim plays; it stops when the board moves past them (the Assembly has its own sim,
+## tools/pacing_sim_assembly.gd).
+const SIM_AREAS := ["workshop", "back_lot"]
 
 var gs: Node
 var t := 0.0
@@ -66,7 +69,7 @@ func _run() -> void:
 	var cars := 0
 	var yard_cars := 0
 	var workshop_done_at := 0.0
-	while t < MAX_MINUTES * 60.0 and not gs.all_quotas_done():
+	while t < MAX_MINUTES * 60.0 and _in_sim_areas():
 		if not in_yard and gs.owns(&"back_lot_key"):
 			in_yard = true
 			_advance(YARD_ARRIVAL)
@@ -84,9 +87,13 @@ func _run() -> void:
 				workshop_done_at = t
 	_log("Workshop sets took %d min; Back Lot sets took %d min (%d yard cars)" % [int(workshop_done_at / 60.0), int((t - workshop_done_at) / 60.0), yard_cars])
 	_log("Finished on day %d: %d cars stripped, $%d earned, %d by Gofers, quotas %s" % [gs.day, cars, gs.get_stat(&"earned"),
-		gs.get_stat(&"gofer_deliveries"), "all done" if gs.all_quotas_done() else "NOT done"])
+		gs.get_stat(&"gofer_deliveries"), "all done" if not _in_sim_areas() else "NOT done"])
 	print("\n".join(log_lines))
 	quit()
+
+
+func _in_sim_areas() -> bool:
+	return not gs.all_quotas_done() and gs.current_area() in SIM_AREAS
 
 
 func _log(msg: String) -> void:

@@ -4,7 +4,8 @@ extends Node3D
 ## and owns saving/restoring the world.
 
 const CAR_PATHS := {&"hatchback": "res://data/cars/hatchback.tres", &"saloon": "res://data/cars/saloon.tres",
-	&"ute": "res://data/cars/ute.tres"}
+	&"ute": "res://data/cars/ute.tres",
+	&"line_saloon": "res://data/cars/line_saloon.tres", &"line_ute": "res://data/cars/line_ute.tres"}
 const BAYS := [Vector3(-6, 0, -3), Vector3(0, 0, -3), Vector3(6, 0, -3)]
 const RESPAWN_DELAY := 4.0
 const CAR_COLORS := [Color(0.55, 0.22, 0.16), Color(0.25, 0.33, 0.45), Color(0.62, 0.5, 0.2),
@@ -265,7 +266,7 @@ func _add_areas() -> void:
 	# Area 4, the Undercroft:
 
 	# Area 5, the Assembly:
-
+	add_area(Assembly.new())
 	pass
 
 
@@ -275,7 +276,7 @@ func _add_area_horror() -> void:
 	# Area 4, the Undercroft:
 
 	# Area 5, the Assembly:
-
+	add_child(AssemblyHorror.new(self, get_area(&"assembly")))
 	pass
 
 
@@ -624,6 +625,9 @@ func _build_props() -> void:
 		Art.cylinder(drum, Vector3(0, y, 0), 0.315, 0.04, drum_paint, 12)
 	# A rolling tool chest against the right wall.
 	_tool_chest(Vector3(W - 0.4, 0, -2.6))
+	# The Auditor's first time card, low on the back wall by the left roller door.
+	AuditorClue.place(self, "workshop", "Day 1. The clock on the wall says 7:58. So does the one I punch. Keep your card. Don't let it keep you. R.",
+		Vector3(-8.3, 0.45, -D + 0.01), 0.0)
 
 
 ## A workbench: wooden top over a steel frame with a lower shelf. Collision is the same box as before.

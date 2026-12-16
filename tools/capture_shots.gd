@@ -26,6 +26,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("out="):
 			out_dir = a.substr(4)
+		elif a == "wobble=off":
+			Art.set_wobble(false)
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	Prop.muted = true
 	_run.call_deferred()

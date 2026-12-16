@@ -2,7 +2,7 @@
 
 First-person incremental horror. Strip cars for parts in a workshop that slowly stops being a workshop, while a friendly voice on the PA keeps moving the finish line.
 
-**Status:** Gate 1 prototype of area 1, the Workshop, with its first art pass. Sounds are free CC0 recordings (render_audio.py can still rebuild the all-synthetic set), text-only Prop with a murmur on the PA. The question this build answers: is pulling bolts off cars satisfying for 15 minutes?
+**Status:** Gate 1 prototype of area 1, the Workshop, with its first art pass, plus a first pass of area 2, the Back Lot. Sounds are free CC0 recordings (render_audio.py can still rebuild the all-synthetic set), text-only Prop with a murmur on the PA. The question this build answers: is pulling bolts off cars satisfying for 15 minutes?
 
 ![The Workshop prototype](docs/workshop-prototype.png)
 
@@ -20,7 +20,7 @@ First-person incremental horror. Strip cars for parts in a workshop that slowly 
 | Unbolt (hold) | Left mouse | Right trigger |
 | Pick up, use, feed the Chute | E | X |
 | Drop / throw | Q / right mouse | B / right bumper |
-| Switch tool | 1-3 or mouse wheel | D-pad left/right |
+| Switch tool | 1-4 or mouse wheel | D-pad left/right |
 | Powerups | R / T | Y / left bumper |
 | Fullscreen | F11 | |
 | Menu | Esc | Start |
@@ -32,46 +32,58 @@ First-person incremental horror. Strip cars for parts in a workshop that slowly 
 - **The Chute:** feed it from your hands or throw parts in. Hold E on a stripped shell to send it to the crusher, and a new car rises out of the floor.
 - **Shop:** dual spanners ($120), engine hoist ($250), ratchet ($450), then the sack trolley (carry four), Gofers (up to three) and Gofer motors (+30% speed a level). Items appear as quotas unlock them; repeatable upgrades get pricier each level.
 - **Gofers:** little robots that ferry loose parts (not engines) to the Chute along the aisle.
-- **Prop and quotas:** five quota sets on the board, with Prop's text lines on the PA. Finishing them ends the Workshop.
+- **Prop and quotas:** five quota sets on the board, with Prop's text lines on the PA. Finishing them puts the Back Lot key in the catalogue.
 - **Shifts:** each day is one shift. Clock in at the time clock, work until the timer runs out, then get back and clock out. Shifts start at 4 minutes, and *Longer shifts* adds a minute a level. The catalogue is only open between shifts. The game saves at clock-in and clock-out, so quitting mid-shift loses that shift.
 - **Powerups:** once per shift. Coffee (R) speeds up unbolting, and Gofer overdrive (T) speeds up Gofers. You can upgrade each one's duration and strength.
 - **Failure hook:** `GameState.fail_shift(reason)` ends the shift and reloads the end-of-previous-shift save with one more day on the counter (see the Shifts section of `game_state.gd`).
 - **Look:** low-poly, after Mouthwashing. 854x480 render scaled up, 64-128 px nearest-filtered textures, PS1 vertex wobble (toggle in the Esc menu), warm fluorescent grade with greenish shadows, film grain, banding with ordered dither, and fog. Cars have glass, lights, plates, steel wheels and engine details; the room has block walls, roof trusses, roller doors, benches, posters and a flickering tube.
 
+## The Back Lot (area 2)
+
+- **Getting there:** after the Workshop's fifth quota set, the *Back Lot key* ($1,200) appears in the catalogue. Buying it slides the parts shelf on the left wall aside to show a steel door. The door leads into the site office of an outdoor scrapyard; a door in the office leads back.
+- **The yard:** flat white sky, no sun, fog that swallows everything past about 40 m, floodlights left on in daylight. Eight bays in two rows round a hub with the yard Chute, its own quota board and a tower crane. The office has a second catalogue terminal. The Workshop's time clock is still the only one, so clocking out means walking back through.
+- **Cars:** saloons ($864) and utes ($1,210), built from parameters by `tools/make_cars.gd`. New parts: the catalytic converter (the most valuable small part, under the bonnet), the alternator, the ute's bull bar, tailgate and tray toolbox, and a rear seat. When a shell is crushed, the crane swings round and lowers a new car into the bay out of the fog.
+- **The fence lane:** one container in the north wall is missing. The gap opens onto a lane between the containers and an outer fence. Walk along it far enough in either direction and you are back at the same gap (the lane repeats every 18 m and the player is moved 108 m when the gap is well out of sight). Prop notices.
+- **Shop:** dual ratchets ($3,200), Yard Gofers (up to four, a separate crew that only works the yard), the flatbed cart (carry six) and crane priority (halves the wait for a new car, two levels).
+- **Quotas:** five more sets, with moving goalposts: some targets jump the first time you reach them ("Stretch targets"), and Prop has a line ready each time.
+- **Shelters:** the office, a lean-to on the west fence, the crane's generator shed and a container canopy are marked as roofed spots (group `shelters`, `BackLot.is_sheltered(pos)`) for the yard's siren rule, which comes with the horror system.
+
 ## Project layout
 
 ```
 data/            Game content: cars, tools, upgrades (.tres), quotas and Prop's lines (.json)
-scenes/main.tscn The Workshop
+scenes/main.tscn The Workshop (it builds the Back Lot as a child, far off at x = -300)
 scripts/autoload GameState (cash, tools, quotas, saving), Prop (PA subtitles), Sfx (audio buses, sound lookup, volumes)
 scripts/audio    Workshop ambience, the bench radio, Prop's PA voice
 assets/audio     Rendered sounds (sfx, amb, music, voice) and manifest.json
 tools/audio      render_audio.py: makes every sound in assets/audio from code; source_audio.py: swaps in free recordings
-scripts/world    Workshop, Car, Part, Bolt, Chute, props
+scripts/world    Workshop, Back Lot, Car, Part, Bolt, Chute, props
 scripts/player   First-person controller, unbolting and carrying
 scripts/ui       HUD, shop, pause menu
 scripts/visual   Art kit (materials, mesh helpers) and car/part looks
-assets/textures  Generated textures (tools/make_textures.py)
+assets/textures  Generated textures (tools/make_textures.py, tools/make_yard_textures.py)
 shaders/         Surface shader (ps1_surface) and retro post-process
 tests/           Headless test runner
-tools/           Pacing simulator
+tools/           Pacing simulator, car body generator (make_cars.gd)
 ```
 
-Balancing lives in `data/`: part values and bolt positions in `data/cars/hatchback.tres`, tool speeds and prices in `data/tools/`, quota targets in `data/quotas/workshop.json`, and Prop's lines in `data/dialogue/prop_workshop.json`.
+Balancing lives in `data/`: part values and bolt positions in `data/cars/hatchback.tres` (and in `tools/make_cars.gd` for the saloon and ute; re-run it after changing them), tool speeds and prices in `data/tools/`, quota targets in `data/quotas/workshop.json` and `back_lot.json`, and Prop's lines in `data/dialogue/prop_workshop.json` and `prop_back_lot.json`.
 
 ## Checks
 
 ```sh
 godot --headless --import                       # first run only
 godot --headless res://tests/run_tests.tscn     # 216 checks, exits 1 on failure
+godot --headless res://tests/run_back_lot_tests.tscn  # Back Lot: cars, every bolt reachable, unlock, crane, loop, Gofers, saves
 godot --headless -s res://tools/pacing_sim.gd   # time to each purchase and quota
+godot --headless -s res://tools/make_cars.gd    # rebuild data/cars/saloon.tres and ute.tres
 python3 tools/make_textures.py                  # regenerate assets/textures (all made in code)
-xvfb-run godot --rendering-driver opengl3 --audio-driver Dummy res://tools/capture_shots.tscn -- out=/tmp/shots   # art review screenshots
+xvfb-run godot --rendering-driver opengl3 --audio-driver Dummy res://tools/capture_shots.tscn -- out=/tmp/shots   # art review screenshots (add area=back_lot for the yard)
 ```
 
 Texture imports keep `fix_alpha_border=false`: the alpha channel of tintable textures marks where the tint applies (alpha 0 = rust, chips, bare metal), and Godot's alpha-border fix would overwrite those colours.
 
-Current pacing (simulated average player, 4-minute shifts): dual spanners at 4 min, hoist at 13, ratchet at 22, trolley at 35, first Gofer at 44, all five quota sets done at about 66 min, on day 16 after 24 cars. The plan's target for the Workshop is 50 to 70 minutes.
+Current pacing (simulated average player, 4-minute shifts): dual spanners at 4 min, hoist at 13, ratchet at 22, trolley at 35, first Gofer at 44, all five quota sets done at about 66 min, on day 16 after 24 cars. The plan's target for the Workshop is 50 to 70 minutes. The Back Lot follows: key bought about 9 minutes after the Workshop's last set, then its five sets take about 80 more minutes (about 89 min for the area, 40 yard cars), against the plan's 70 to 90. Its last set is the slowest stretch, about 20 minutes with no new purchase.
 
 ## Audio
 

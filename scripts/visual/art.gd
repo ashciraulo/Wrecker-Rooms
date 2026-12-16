@@ -223,14 +223,15 @@ static func extrude(parent: Node3D, poly: PackedVector2Array, z0: float, z1: flo
 	if Geometry2D.is_polygon_clockwise(poly):
 		poly.reverse()
 	var tris := Geometry2D.triangulate_polygon(poly)
-	# Caps: +Z face counter-clockwise seen from +Z, -Z face the other way round.
+	# Godot treats clockwise triangles as front faces. The +Z cap is wound clockwise seen from
+	# +Z and the -Z cap clockwise seen from -Z, so both face outwards and survive back-face culling.
 	for i in range(0, tris.size(), 3):
-		for k in [0, 1, 2]:
+		for k in [2, 1, 0]:
 			var p := poly[tris[i + k]]
 			st.set_normal(Vector3.BACK)
 			st.set_uv(p)
 			st.add_vertex(Vector3(p.x, p.y, z1))
-		for k in [2, 1, 0]:
+		for k in [0, 1, 2]:
 			var p := poly[tris[i + k]]
 			st.set_normal(Vector3.FORWARD)
 			st.set_uv(p)
@@ -244,7 +245,7 @@ static func extrude(parent: Node3D, poly: PackedVector2Array, z0: float, z1: flo
 			continue
 		var n := Vector3(e.y, -e.x, 0).normalized()
 		var quad := [Vector3(a.x, a.y, z0), Vector3(b.x, b.y, z0), Vector3(b.x, b.y, z1), Vector3(a.x, a.y, z1)]
-		for idx in [0, 1, 2, 0, 2, 3]:
+		for idx in [0, 2, 1, 0, 3, 2]:
 			st.set_normal(n)
 			st.set_uv(Vector2(quad[idx].z, quad[idx].y))
 			st.add_vertex(quad[idx])

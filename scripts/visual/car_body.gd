@@ -77,6 +77,11 @@ static func dims(def: CarDef) -> Dims:
 		elif p.id == &"tailgate" or (p.id == &"boot_lid" and p.size.x < 0.2):
 			d.rear_open_y = p.position.y - p.size.y / 2
 	d.doors.sort_custom(func(a, c): return a.y > c.y)
+	# Panels sit flush with the doors' outer face, a hair behind so pillar and sill edges that
+	# tuck under a door don't z-fight with it.
+	for p in def.parts:
+		if p.category == &"doors":
+			d.side_z = maxf(d.side_z, absf(p.position.z) + p.size.z / 2 - 0.005)
 	match d.style:
 		"ute":
 			d.roof_front = d.cf - 0.08
@@ -93,7 +98,7 @@ static func dims(def: CarDef) -> Dims:
 static func build(shell: Node3D, def: CarDef, color: Color) -> void:
 	var d := dims(def)
 	var paint := Art.paint(color)
-	var lip := Art.paint(color.darkened(0.3))
+	var lip := Art.paint(color.darkened(0.12))
 	var dark := Art.surface("rubber")
 	var trim := Art.surface("plastic_dark")
 	var front_door: Vector2 = d.doors[0]

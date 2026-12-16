@@ -241,6 +241,9 @@ func _dress_personal(car: Car) -> void:
 	var name_text: String = NAMES[_rng.randi() % NAMES.size()]
 	if GameState.flags.get("assembly.revealed", false) and _rng.randf() < 0.15:
 		name_text = "YOU"
+	if has_meta(&"next_name"):
+		name_text = String(get_meta(&"next_name"))
+		remove_meta(&"next_name")
 	var deco := Node3D.new()
 	deco.name = "Personal"
 	car.add_child(deco)

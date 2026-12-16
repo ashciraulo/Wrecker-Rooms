@@ -235,12 +235,22 @@ func get_item(id: StringName) -> Resource:
 func shop_items() -> Array[Resource]:
 	var items: Array[Resource] = []
 	for t in tools:
-		if t.price > 0 and quota_index >= t.min_quota and (t.requires == &"" or owns(t.requires)):
+		if t.price > 0 and quota_index >= t.min_quota and (t.requires == &"" or owns(t.requires)) and area_reached(t.min_area):
 			items.append(t)
 	for u in upgrades:
-		if quota_index >= u.min_quota and (u.requires == &"" or owns(u.requires)):
+		if quota_index >= u.min_quota and (u.requires == &"" or owns(u.requires)) and area_reached(u.min_area):
 			items.append(u)
 	return items
+
+
+## True once the quota board has reached the area's first set ("" is always reached).
+func area_reached(area: String) -> bool:
+	if area == "":
+		return true
+	for i in quota_sets.size():
+		if quota_sets[i].get("area", "") == area:
+			return quota_index >= i
+	return false
 
 
 func level(id: StringName) -> int:

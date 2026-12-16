@@ -15,3 +15,5 @@ extends Resource
 @export var min_quota: int = 0
 ## Item that must be owned before this shows in the shop.
 @export var requires: StringName = &""
+## Area id whose first quota set must be reached before this shows in the shop, or "".
+@export var min_area: String = ""

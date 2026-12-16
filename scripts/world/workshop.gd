@@ -624,6 +624,9 @@ func _build_props() -> void:
 		Art.cylinder(drum, Vector3(0, y, 0), 0.315, 0.04, drum_paint, 12)
 	# A rolling tool chest against the right wall.
 	_tool_chest(Vector3(W - 0.4, 0, -2.6))
+	# The Auditor's first time card, low on the back wall by the left roller door.
+	AuditorClue.place(self, "workshop", "Day 1. The clock on the wall says 7:58. So does the one I punch. Keep your card. Don't let it keep you. R.",
+		Vector3(-8.3, 0.45, -D + 0.01), 0.0)
 
 
 ## A workbench: wooden top over a steel frame with a lower shelf. Collision is the same box as before.

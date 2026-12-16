@@ -95,6 +95,8 @@ func _ready() -> void:
 	_build_shelters()
 	_build_floodlights()
 	_build_decor()
+	AuditorClue.place(self, "back_lot", "The fence doesn't end. Don't waste your legs on it. The way out was never outside. It's the clock. R.",
+		Vector3(GATE_X + 9.0, 1.3, WALL_Z - CONTAINER_W / 2 - 0.01), PI)
 	_build_fade()
 	ambience = BackLotAmbience.new()
 	ambience.name = "Ambience"

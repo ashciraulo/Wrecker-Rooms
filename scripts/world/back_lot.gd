@@ -68,6 +68,12 @@ var jib: Node3D
 var hook: Node3D
 var player_inside := false
 var loops := 0
+## Set while the siren rule has the crane (its magnet sweep): new cars wait their turn.
+var crane_locked := false:
+	set(v):
+		crane_locked = v
+		if not v and not _dropping:
+			_next_drop()
 var _workshop_env: Environment
 var _workshop_grade: Dictionary = {}
 var _drop_queue: Array[int] = []
@@ -256,8 +262,9 @@ func _pick_kind() -> StringName:
 func _drop(car: Car, bay: int) -> void:
 	car.position.y = CRANE_HEIGHT - 2.0
 	car.visible = false
-	if _dropping:
-		_drop_queue.append(bay)
+	if _dropping or crane_locked:
+		if not bay in _drop_queue:
+			_drop_queue.append(bay)
 		return
 	_dropping = true
 	var b: Vector3 = BAYS[bay]
@@ -293,6 +300,16 @@ func _landed(car: Car, cable: Node3D, b: Vector3) -> void:
 		workshop.player.add_shake(0.25)
 		Prop.event("first_yard_car")
 	_dropping = false
+	_next_drop()
+
+
+func is_dropping() -> bool:
+	return _dropping
+
+
+func _next_drop() -> void:
+	if crane_locked:
+		return
 	while not _drop_queue.is_empty():
 		var next: int = _drop_queue.pop_front()
 		var c: Car = cars[next]

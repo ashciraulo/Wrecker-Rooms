@@ -67,5 +67,20 @@
 	"yard_idle": [
 		"The sky's not going anywhere. Neither are the cars. Neither are you.",
 		"Nice and quiet out here. Shall we make some noise? With a ratchet?"
+	],
+	"siren_intro": [
+		"That's the yard siren. Nothing to worry about. Get under a roof, please.",
+		"The crane does a little sweep with the magnet. It's very strong. Stronger than you.",
+		"The office, the lean-to, the shed, under the container. Anywhere with a lid. Quickly now."
+	],
+	"siren_warn": [
+		"Siren! Roof, please. You know the drill.",
+		"Under something. Now would be lovely.",
+		"Magnet's coming round. Find a lid."
+	],
+	"siren_clear": [
+		"All clear. Back to it.",
+		"There. Wasn't that exciting? Back to work.",
+		"Magnet's up. You can come out. Nobody was in any danger. Probably."
 	]
 }

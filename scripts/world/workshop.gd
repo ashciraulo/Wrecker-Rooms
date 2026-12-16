@@ -64,6 +64,7 @@ func _ready() -> void:
 	ambience.name = "Ambience"
 	add_child(ambience)
 	add_child(WorkshopHorror.new(self))
+	add_child(BackLotHorror.new(self))
 
 	GameState.item_bought.connect(func(_id): sync_gofers())
 	var save := GameState.load_game(save_path) if use_save else {}

@@ -242,8 +242,8 @@ func _build_lamps() -> void:
 		l.position = Vector3(x, top - 0.4, 0)
 		l.rotation.x = -PI / 2
 		l.light_color = Color(1.0, 0.86, 0.6)
-		l.light_energy = 6.0
-		l.spot_range = 14.0
+		l.light_energy = 8.0
+		l.spot_range = 16.0
 		l.spot_angle = 42.0
 		l.spot_attenuation = 0.8
 		l.shadow_enabled = absf(x) < 20.0

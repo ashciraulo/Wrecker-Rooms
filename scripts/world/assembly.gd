@@ -68,7 +68,7 @@ func _make_environment() -> Environment:
 	e.background_color = SKY
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.55, 0.56, 0.6)
-	e.ambient_light_energy = 0.32
+	e.ambient_light_energy = 0.45
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.tonemap_exposure = 1.1
 	e.fog_enabled = true
@@ -148,7 +148,7 @@ func _build_island() -> void:
 	Art.solid(self, Vector3(0, 2.0, back_z), Vector3(14.0, 4.0, 0.25), panel)
 	Art.box(self, Vector3(0, 0.6, back_z - 0.14), Vector3(14.0, 1.2, 0.04), Art.surface("wall_lower"))
 	Art.box(self, Vector3(0, 4.05, back_z), Vector3(14.4, 0.15, 0.4), Art.surface("steel_dark"))
-	Art.sign_text(self, "ASSEMBLY", Vector3(0, 3.55, back_z - 0.14), 0.02, Color(0.88, 0.85, 0.7), 64).rotation.y = PI
+	Art.sign_text(self, "ASSEMBLY", Vector3(4.6, 3.55, back_z - 0.14), 0.011, Color(0.88, 0.85, 0.7), 64).rotation.y = PI
 	Art.solid(self, Vector3(0, 0.05, ISLAND_Z), Vector3(14.0, 0.1, 3.4), Art.surface("diamond_plate"))
 	Art.box(self, Vector3(0, 0.11, ISLAND_Z - 1.72), Vector3(14.0, 0.02, 0.1), Art.surface("hazard"))
 	add_hub(Vector3(0, 0.1, ISLAND_Z + 1.5), PI)

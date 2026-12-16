@@ -8,7 +8,10 @@ const VIEWS := {
 	"front34": Vector3(4.2, 1.6, 3.4),
 	"rear34": Vector3(-4.2, 1.6, 3.4),
 	"side": Vector3(0.0, 1.0, 5.2),
+	"close": Vector3(2.4, 1.1, 2.6),
 }
+## Where each view looks; close-up frames the front quarter and front door.
+const LOOK := {"close": Vector3(1.0, 0.6, 0.8)}
 ## States: whole, and with the outer parts off (what a half-stripped car looks like).
 const STRIP := ["front_bumper", "rear_bumper", "front_door_l", "front_door_r", "rear_door_l", "rear_door_r",
 	"wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "bull_bar", "tailgate"]
@@ -54,7 +57,7 @@ func _run() -> void:
 			car.build(def, STRIP if state == "stripped" else [], def.body_color)
 			for v in VIEWS:
 				cam.position = VIEWS[v]
-				cam.look_at(Vector3(0, 0.7, 0))
+				cam.look_at(LOOK.get(v, Vector3(0, 0.7, 0)))
 				for i in 4:
 					await get_tree().process_frame
 				get_viewport().get_texture().get_image().save_png("%s/car_%s_%s_%s.png" % [out_dir, def.id, state, v])

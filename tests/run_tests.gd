@@ -479,11 +479,16 @@ func test_car_shells() -> void:
 		var d := CarBody.dims(def)
 		var name := String(def.id)
 		var sz := d.side_z
-		# First hit of a ray along `dir` from `from`, or null.
+		# First visible hit of a ray along `dir` from `from`, or null. Back faces are skipped the
+		# way the renderer culls them (Godot front faces are clockwise), so a panel wound
+		# inside-out counts as a hole instead of passing.
 		var hit := func(from: Vector3, dir: Vector3) -> Variant:
 			var best: Variant = null
 			var best_t := INF
 			for i in range(0, tris.size(), 3):
+				var front := (tris[i + 2] - tris[i]).cross(tris[i + 1] - tris[i])
+				if front.dot(dir) >= 0.0:
+					continue
 				var h = Geometry3D.ray_intersects_triangle(from, dir, tris[i], tris[i + 1], tris[i + 2])
 				if h != null and (h - from).length() < best_t:
 					best_t = (h - from).length()
@@ -509,11 +514,16 @@ func test_car_shells() -> void:
 					var y := d.sill_y + 0.04
 					var top := d.belt - (0.15 if d.style == "ute" else 0.04)
 					while y < top:
-						if not side_closed.call(x, y, side, 0.1):
+						if not side_closed.call(x, y, side, 0.02):
 							holes += 1
 						y += 0.08
 				x += 0.08
 		check(holes == 0, "%s: no holes in the side panels (%d open points)" % [name, holes])
+		# Quarter panels sit flush with the doors, not set back behind them.
+		for p in def.parts:
+			if p.category == &"doors":
+				var face := absf(p.position.z) + p.size.z / 2
+				check(absf(face - sz) < 0.015, "%s: %s face %.3f is flush with the quarter panels %.3f" % [name, p.id, face, sz])
 		# Wheel cutouts: open at the body side around the tyre, with a lip proud of the panel above.
 		var shut := 0
 		var lips := 0

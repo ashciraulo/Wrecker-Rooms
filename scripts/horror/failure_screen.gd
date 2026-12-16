@@ -26,6 +26,7 @@ var title: Label
 var reason: Label
 var cost: Label
 var prop_line: Label
+var caption_label: Label
 
 
 func _ready() -> void:
@@ -48,7 +49,30 @@ func _ready() -> void:
 	reason = _label(box, "", 14, PAPER)
 	cost = _label(box, "", 11, DIM)
 	prop_line = _label(box, "", 12, Color(1.0, 0.82, 0.4))
+	caption_label = Label.new()
+	caption_label.add_theme_font_size_override("font_size", 12)
+	caption_label.add_theme_color_override("font_color", Color(0.95, 0.75, 0.6))
+	caption_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	caption_label.add_theme_constant_override("outline_size", 4)
+	caption_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	caption_label.offset_left = -240
+	caption_label.offset_right = 240
+	caption_label.offset_top = 60
+	caption_label.modulate.a = 0.0
+	add_child(caption_label)
 	visible = false
+
+
+## A short italic-style caption near the top of the screen, for sounds that matter.
+func caption(text: String, seconds := 3.0) -> void:
+	visible = true
+	caption_label.text = "[ %s ]" % text
+	var tw := caption_label.create_tween()
+	tw.tween_property(caption_label, "modulate:a", 1.0, 0.2)
+	tw.tween_interval(seconds)
+	tw.tween_property(caption_label, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(func(): if not is_showing: visible = false)
 
 
 func _label(parent: Node, text: String, size: int, color: Color) -> Label:

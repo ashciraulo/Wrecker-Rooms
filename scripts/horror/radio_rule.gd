@@ -20,6 +20,7 @@ var footstep_spots: Array[Vector3] = []
 var _step_timer := 0.0
 var _step_from := Vector3.ZERO
 var _body: StaticBody3D
+var _swell: AudioStreamPlayer
 
 
 func _init() -> void:
@@ -60,7 +61,8 @@ func _trigger() -> void:
 	window = FIRST_WINDOW if first else WINDOW
 	time_left = window
 	radio.power_off()
-	_step_timer = 4.0
+	_announce_outage()
+	_step_timer = 2.5
 	_step_from = _far_spot()
 	warn()
 	if first:
@@ -74,6 +76,10 @@ func _process(delta: float) -> void:
 	time_left -= delta
 	var urgency := 1.0 - time_left / window
 	Sfx.tension = maxf(Sfx.tension, clampf(urgency * 1.1, 0.0, 1.0))
+	# A swell that is heard anywhere in the room and keeps rising until the radio is back on.
+	if _swell:
+		_swell.volume_db = lerpf(-26.0, 1.0, pow(urgency, 1.3))
+		_swell.pitch_scale = lerpf(0.85, 1.3, urgency)
 	# Footsteps from somewhere out of sight, closing in, faster near the end.
 	_step_timer -= delta
 	if _step_timer <= 0.0:
@@ -92,7 +98,31 @@ func _footstep(urgency: float) -> void:
 		back.y = 0.0
 		behind += back.normalized() * 2.0
 	var pos := _step_from.lerp(behind, clampf(urgency * 1.15, 0.0, 1.0))
-	Sfx.play_3d(&"step", pos, lerpf(-4.0, 6.0, urgency), 0.6, 0.05)
+	Sfx.play_3d(&"step", pos, lerpf(2.0, 8.0, urgency), 0.6, 0.05)
+
+
+## The outage has to be noticed from anywhere in the room: a loud 2D crackle and a thud
+## as the power drops, the lights dip, a caption, and the dread swell starts.
+func _announce_outage() -> void:
+	Sfx.play_2d(&"radio_skip", 2.0, 0.7, &"SFX")
+	Sfx.play_2d(&"clunk", -2.0, 0.5, &"SFX")
+	var blackout: Blackout = get_parent().get_node_or_null("Blackout")
+	if blackout:
+		blackout.stutter(0.9)
+	if director and director.failure_screen:
+		director.failure_screen.caption("The radio has gone quiet.", 4.0)
+	_stop_swell()
+	_swell = HorrorSounds.play_loop_2d(&"dread_swell", -26.0)
+	add_child(_swell)
+
+
+func _stop_swell() -> void:
+	if _swell and is_instance_valid(_swell):
+		var s := _swell
+		var tw := s.create_tween()
+		tw.tween_property(s, "volume_db", -60.0, 0.6)
+		tw.tween_callback(s.queue_free)
+	_swell = null
 
 
 func _far_spot() -> Vector3:
@@ -108,6 +138,7 @@ func _far_spot() -> Vector3:
 func _fail() -> void:
 	var p := player
 	active = false
+	_stop_swell()
 	if director:
 		director.end_threat(name)
 		director.has_failed = true  # holds every other threat while the scare plays
@@ -133,6 +164,7 @@ func interact(_p) -> void:
 		radio.skip()
 		return
 	radio.power_on()
+	_stop_swell()
 	Sfx.play_3d(&"ui_click", radio.global_position, 0.0, 0.8, 0.05)
 	Sfx.tension = 0.0
 	resolve()
@@ -141,6 +173,7 @@ func interact(_p) -> void:
 
 
 func _cancel() -> void:
+	_stop_swell()
 	super()
 	if radio and not radio.is_on:
 		radio.power_on()

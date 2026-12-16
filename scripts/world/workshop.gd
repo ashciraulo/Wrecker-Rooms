@@ -161,19 +161,25 @@ func new_game() -> void:
 
 
 # --- Room ------------------------------------------------------------------------------
+# Art direction: a normal, slightly tired two-bay... three-bay garage under warm fluorescent
+# light (see the plan's Workshop palette). Low-poly shapes, 64-128 px textures, nothing glossy.
 
 func _build_environment() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.03, 0.03, 0.025)
+	env.background_color = Color(0.03, 0.028, 0.02)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.5, 0.4)
-	env.ambient_light_energy = 0.45
+	env.ambient_light_color = Color(0.6, 0.52, 0.36)
+	env.ambient_light_energy = 0.4
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.05
+	env.tonemap_exposure = 1.1
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.32, 0.29, 0.22)
-	env.fog_density = 0.035
+	env.fog_light_color = Color(0.3, 0.26, 0.17)
+	env.fog_density = 0.03
+	env.glow_enabled = true
+	env.glow_intensity = 0.5
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.2
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -183,46 +189,119 @@ func _build_room() -> void:
 	var W := 10.0
 	var D := 8.0
 	var H := 5.0
-	Greybox.solid(self, Vector3(0, -0.1, 0), Vector3(W * 2, 0.2, D * 2), CONCRETE)
-	Greybox.solid(self, Vector3(0, H + 0.1, 0), Vector3(W * 2, 0.2, D * 2), Color(0.2, 0.19, 0.17))
-	# Walls: pale upper, painted lower band.
+	var wall := Art.surface("wall")
+	var wall_lower := Art.surface("wall_lower")
+	var trim := Art.paint(Color(0.2, 0.28, 0.24), "painted_metal", 3.0)
+	Art.solid(self, Vector3(0, -0.1, 0), Vector3(W * 2, 0.2, D * 2), Art.surface("concrete"))
+	Art.solid(self, Vector3(0, H + 0.1, 0), Vector3(W * 2, 0.2, D * 2), Art.surface("ceiling"))
+	# Walls: pale painted block, a darker green band at the bottom with a metal trim on top.
 	for w in [[Vector3(0, H / 2, -D - 0.1), Vector3(W * 2, H, 0.2)], [Vector3(0, H / 2, D + 0.1), Vector3(W * 2, H, 0.2)],
 			[Vector3(-W - 0.1, H / 2, 0), Vector3(0.2, H, D * 2)], [Vector3(W + 0.1, H / 2, 0), Vector3(0.2, H, D * 2)]]:
-		Greybox.solid(self, w[0], w[1], WALL_UPPER)
+		Art.solid(self, w[0], w[1], wall)
 		var band_size: Vector3 = w[1] + Vector3(0.02, 0, 0.02)
 		band_size.y = 1.3
-		Greybox.box_mesh(self, Vector3(w[0].x, 0.65, w[0].z), band_size, WALL_LOWER)
+		Art.box(self, Vector3(w[0].x, 0.65, w[0].z), band_size, wall_lower)
+		var trim_size: Vector3 = w[1] + Vector3(0.05, 0, 0.05)
+		trim_size.y = 0.05
+		Art.box(self, Vector3(w[0].x, 1.3, w[0].z), trim_size, trim)
+	_build_roof(W, D, H)
 	# Roller doors behind each bay. They don't open.
+	var door := Art.surface("roller_door")
+	var housing := Art.paint(Color(0.32, 0.33, 0.32), "painted_metal", 2.0)
+	var rail := Art.paint(Color(0.78, 0.58, 0.12), "painted_metal", 3.0)
 	for x in [-6.0, 0.0, 6.0]:
-		for i in 14:
-			var shade := Color(0.5, 0.52, 0.5) if i % 2 == 0 else Color(0.44, 0.46, 0.44)
-			Greybox.box_mesh(self, Vector3(x, 0.12 + i * 0.25, -D + 0.05), Vector3(3.2, 0.25, 0.08), shade)
-		Greybox.box_mesh(self, Vector3(x, 3.7, -D + 0.12), Vector3(3.6, 0.35, 0.25), Color(0.25, 0.25, 0.24))
-		Greybox.box_mesh(self, Vector3(x - 1.7, 1.75, -D + 0.08), Vector3(0.12, 3.5, 0.15), Color(0.6, 0.5, 0.1))
-		Greybox.box_mesh(self, Vector3(x + 1.7, 1.75, -D + 0.08), Vector3(0.12, 3.5, 0.15), Color(0.6, 0.5, 0.1))
+		Art.box(self, Vector3(x, 1.75, -D + 0.05), Vector3(3.2, 3.5, 0.08), door)
+		Art.box(self, Vector3(x, 0.04, -D + 0.1), Vector3(3.2, 0.08, 0.1), Art.surface("rubber"))
+		Art.box(self, Vector3(x, 3.75, -D + 0.22), Vector3(3.6, 0.5, 0.4), housing)
+		Art.cylinder(self, Vector3(x, 3.75, -D + 0.22), 0.26, 3.5, housing, 8, Vector3(0, 0, PI / 2))
+		Art.box(self, Vector3(x - 1.7, 1.75, -D + 0.08), Vector3(0.12, 3.5, 0.15), rail)
+		Art.box(self, Vector3(x + 1.7, 1.75, -D + 0.08), Vector3(0.12, 3.5, 0.15), rail)
+		# Pull handle and a padlocked bottom latch.
+		Art.box(self, Vector3(x, 0.5, -D + 0.12), Vector3(0.3, 0.04, 0.05), Art.surface("steel"))
+		Art.box(self, Vector3(x + 1.2, 0.22, -D + 0.13), Vector3(0.12, 0.16, 0.06), Art.surface("steel_dark"))
+		# Hazard strip on the floor in front of the door.
+		Art.box(self, Vector3(x, 0.004, -D + 0.45), Vector3(3.2, 0.01, 0.3), Art.surface("hazard"))
 	# Bay lines and oil stains.
-	var yellow := Color(0.75, 0.6, 0.12)
+	var yellow := Art.surface("yellow_line")
+	var stain := Art.surface("oil_stain")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 758
 	for b in BAYS:
 		for sx in [-1.5, 1.5]:
-			Greybox.box_mesh(self, b + Vector3(sx, 0.005, 0), Vector3(0.1, 0.01, 5.4), yellow)
-		Greybox.box_mesh(self, b + Vector3(0, 0.006, 0.3), Vector3(1.3, 0.01, 1.1), Color(0.2, 0.19, 0.17))
+			Art.box(self, b + Vector3(sx, 0.005, 0), Vector3(0.1, 0.01, 5.4), yellow)
+		for i in 3:
+			var size := rng.randf_range(0.6, 1.4)
+			Art.floor_decal(self, b + Vector3(rng.randf_range(-0.7, 0.7), 0.012 + i * 0.001, rng.randf_range(-1.6, 1.6)),
+				Vector2(size, size * rng.randf_range(0.6, 1.0)), stain, rng.randf() * TAU)
+	# A floor drain in the middle of the room.
+	Art.box(self, Vector3(0, 0.006, 2.4), Vector3(0.5, 0.01, 0.5), Art.surface("grille"))
 	# High windows letting in flat daylight.
+	var window := Art.surface("window")
+	var frame := Art.surface("steel_dark")
 	for z in [-5.0, -1.0, 3.0]:
-		for x in [-W + 0.02, W - 0.02]:
-			Greybox.box_mesh(self, Vector3(x, 3.9, z), Vector3(0.04, 0.9, 2.2), Color(0.82, 0.86, 0.9), 1.4)
+		for side in [-1.0, 1.0]:
+			var x: float = side * (W - 0.03)
+			Art.quad(self, Vector3(x, 3.9, z), Vector2(2.2, 0.9), window, Vector3(0, -side * PI / 2, 0))
+			Art.box(self, Vector3(x, 3.42, z), Vector3(0.18, 0.06, 2.4), frame)
 	# Fluorescent fixtures and their lights.
 	for x in [-6.0, 0.0, 6.0]:
 		for z in [-3.0, 3.5]:
-			Greybox.box_mesh(self, Vector3(x, H - 0.25, z), Vector3(0.25, 0.08, 2.4), Color(0.3, 0.3, 0.3))
-			Greybox.box_mesh(self, Vector3(x, H - 0.3, z), Vector3(0.12, 0.05, 2.3), Color(1.0, 0.95, 0.8), 3.0)
+			var flicker: bool = x == 6.0 and z == 3.5
+			var tube_mat: Material = Art.surface("tube")
+			if flicker:
+				tube_mat = (tube_mat as ShaderMaterial).duplicate()
+			Art.box(self, Vector3(x, H - 0.25, z), Vector3(0.3, 0.08, 2.5), Art.surface("steel"))
+			Art.box(self, Vector3(x, H - 0.31, z), Vector3(0.12, 0.05, 2.35), tube_mat)
+			for dz in [-1.0, 1.0]:
+				Art.box(self, Vector3(x, H - 0.1, z + dz), Vector3(0.02, 0.25, 0.02), Art.surface("steel_dark"))
 			var light := OmniLight3D.new()
 			light.position = Vector3(x, H - 0.6, z)
-			light.light_color = Color(1.0, 0.9, 0.68)
-			light.light_energy = 1.4
-			light.omni_range = 8.5
-			light.omni_attenuation = 1.2
+			light.light_color = Color(1.0, 0.88, 0.62)
+			light.light_energy = 1.6
+			light.omni_range = 9.0
+			light.omni_attenuation = 1.3
 			light.shadow_enabled = (z < 0.0)
 			add_child(light)
+			if flicker:
+				_add_flicker(light, tube_mat)
+
+
+func _build_roof(W: float, D: float, H: float) -> void:
+	# Steel portal trusses across the room and purlins along it.
+	var beam := Art.paint(Color(0.36, 0.3, 0.22), "painted_metal", 2.0)
+	for z in [-6.0, -2.0, 2.0, 6.0]:
+		Art.box(self, Vector3(0, H - 0.18, z), Vector3(W * 2, 0.3, 0.16), beam)
+		for side in [-1.0, 1.0]:
+			Art.box(self, Vector3(side * (W - 0.1), H / 2, z), Vector3(0.2, H, 0.2), beam)
+	for x in [-7.5, -2.5, 2.5, 7.5]:
+		Art.box(self, Vector3(x, H - 0.05, 0), Vector3(0.1, 0.1, D * 2), beam)
+	# Conduit running along the back and side walls.
+	var conduit := Art.surface("steel_dark")
+	Art.cylinder(self, Vector3(0, 4.45, -D + 0.12), 0.03, W * 2, conduit, 6, Vector3(0, 0, PI / 2))
+	for side in [-1.0, 1.0]:
+		Art.cylinder(self, Vector3(side * (W - 0.12), 4.45, 0), 0.03, D * 2, conduit, 6, Vector3(PI / 2, 0, 0))
+
+
+## One tube that dims and stutters now and then. Never off for long: it's still a normal workshop.
+func _add_flicker(light: OmniLight3D, tube: ShaderMaterial) -> void:
+	var base := light.light_energy
+	var t := Timer.new()
+	t.wait_time = 7.0
+	t.autostart = true
+	add_child(t)
+	t.timeout.connect(func():
+		t.wait_time = randf_range(6.0, 16.0)
+		var tw := create_tween()
+		for i in randi_range(2, 5):
+			var e := randf_range(0.05, 0.5)
+			tw.tween_callback(func():
+				light.light_energy = base * e
+				tube.set_shader_parameter("emission_energy", 4.0 * e))
+			tw.tween_interval(randf_range(0.03, 0.12))
+			tw.tween_callback(func():
+				light.light_energy = base
+				tube.set_shader_parameter("emission_energy", 4.0))
+			tw.tween_interval(randf_range(0.04, 0.2)))
 
 
 func _build_props() -> void:
@@ -236,8 +315,8 @@ func _build_props() -> void:
 	chute.rotation.y = PI
 	var chute_light := OmniLight3D.new()
 	chute_light.position = Vector3(-6.5, 3.2, D - 1.6)
-	chute_light.light_color = Color(1.0, 0.75, 0.45)
-	chute_light.light_energy = 1.2
+	chute_light.light_color = Color(1.0, 0.72, 0.4)
+	chute_light.light_energy = 1.3
 	chute_light.omni_range = 4.0
 	add_child(chute_light)
 	# Quota board.
@@ -246,55 +325,115 @@ func _build_props() -> void:
 	add_child(board)
 	board.position = Vector3(-1.5, 2.3, D - 0.02)
 	board.rotation.y = PI
-	# Time clock.
+	# Time clock and its card rack.
 	var clock := WorkshopProps.TimeClock.new()
 	clock.name = "TimeClock"
 	add_child(clock)
 	clock.position = Vector3(1.8, 1.45, D - 0.02)
 	clock.rotation.y = PI
-	Greybox.box_mesh(self, Vector3(2.4, 1.3, D - 0.05), Vector3(0.35, 0.8, 0.06), Color(0.5, 0.45, 0.35))  # card rack
+	var rack := Art.paint(Color(0.55, 0.5, 0.38), "painted_metal", 4.0)
+	Art.box(self, Vector3(2.4, 1.3, D - 0.05), Vector3(0.35, 0.8, 0.06), rack)
+	for i in 5:
+		Art.box(self, Vector3(2.4 + (i % 2) * 0.05 - 0.05, 1.05 + i * 0.12, D - 0.09), Vector3(0.12, 0.16, 0.01), Greybox.mat(Color(0.86, 0.82, 0.7), 0.0, false))
 	# Front-right workbench with the catalogue terminal.
-	Greybox.solid(self, Vector3(6.5, 0.45, D - 0.5), Vector3(2.6, 0.9, 0.9), WOOD)
+	_bench(Vector3(6.5, 0.45, D - 0.5), Vector3(2.6, 0.9, 0.9))
 	shop_terminal = WorkshopProps.ShopTerminal.new()
 	shop_terminal.name = "ShopTerminal"
 	add_child(shop_terminal)
 	shop_terminal.position = Vector3(6.5, 0.9, D - 0.55)
 	shop_terminal.rotation.y = PI
 	# Right wall bench: radio, kettle, mugs, calendar.
-	Greybox.solid(self, Vector3(W - 0.5, 0.45, 2.5), Vector3(0.9, 0.9, 3.2), WOOD)
-	Greybox.box_mesh(self, Vector3(W - 0.5, 1.02, 1.6), Vector3(0.25, 0.22, 0.45), Color(0.25, 0.2, 0.15))  # radio
-	Greybox.box_mesh(self, Vector3(W - 0.38, 1.02, 1.6), Vector3(0.02, 0.15, 0.3), Color(0.7, 0.65, 0.5), 0.6)
-	Greybox.box_mesh(self, Vector3(W - 0.5, 1.03, 3.1), Vector3(0.18, 0.26, 0.18), Color(0.85, 0.85, 0.82))  # kettle
+	_bench(Vector3(W - 0.5, 0.45, 2.5), Vector3(0.9, 0.9, 3.2))
+	var bakelite := Art.paint(Color(0.32, 0.2, 0.12), "painted_metal", 6.0)
+	Art.box(self, Vector3(W - 0.5, 1.02, 1.6), Vector3(0.25, 0.22, 0.45), bakelite)  # radio
+	Art.box(self, Vector3(W - 0.37, 1.04, 1.5), Vector3(0.02, 0.12, 0.2), Greybox.mat(Color(0.8, 0.7, 0.45), 0.7, false))
+	Art.cylinder(self, Vector3(W - 0.37, 1.02, 1.74), 0.04, 0.02, Art.surface("plastic_dark"), 8, Vector3(0, 0, PI / 2))
+	Art.cylinder(self, Vector3(W - 0.5, 1.25, 1.6), 0.006, 0.35, Art.surface("steel"), 4, Vector3(0.5, 0, 0))  # aerial
+	Art.cylinder(self, Vector3(W - 0.5, 1.03, 3.1), 0.09, 0.24, Greybox.mat(Color(0.88, 0.88, 0.85)), 8, Vector3.ZERO, 0.07)  # kettle
+	Art.box(self, Vector3(W - 0.5, 1.17, 3.1), Vector3(0.06, 0.03, 0.14), Art.surface("plastic_dark"))
 	for i in 3:
-		Greybox.box_mesh(self, Vector3(W - 0.4, 0.96, 2.4 + i * 0.15), Vector3(0.08, 0.1, 0.08), [Color(0.7, 0.2, 0.2), Color(0.9, 0.9, 0.85), Color(0.2, 0.4, 0.6)][i])
-	Greybox.box_mesh(self, Vector3(W - 0.02, 2.2, 2.5), Vector3(0.02, 0.9, 0.65), Color(0.95, 0.93, 0.88))  # calendar
-	var cal := Greybox.label(self, "DECEMBER\n\n16", Vector3(W - 0.04, 2.25, 2.5), 0.005, Color(0.6, 0.1, 0.1), 32)
-	cal.rotation.y = -PI / 2
+		Art.cylinder(self, Vector3(W - 0.4, 0.95, 2.4 + i * 0.15), 0.04, 0.1, Greybox.mat([Color(0.7, 0.2, 0.2), Color(0.9, 0.9, 0.85), Color(0.2, 0.4, 0.6)][i]), 8)
+	Art.quad(self, Vector3(W - 0.02, 2.2, 2.5), Vector2(0.6, 0.9), Art.surface("calendar"), Vector3(0, -PI / 2, 0))
 	# Left wall: the parts shelf (where the next area's door will be) and a workbench.
+	var shelf := Art.paint(Color(0.24, 0.36, 0.52), "painted_metal", 3.0)
 	for y in [0.4, 1.2, 2.0, 2.8]:
-		Greybox.solid(self, Vector3(-W + 0.4, y, -4.0), Vector3(0.7, 0.06, 3.6), STEEL)
+		Art.solid(self, Vector3(-W + 0.4, y, -4.0), Vector3(0.7, 0.06, 3.6), shelf)
 	for z in [-5.8, -2.2]:
-		Greybox.solid(self, Vector3(-W + 0.4, 1.5, z), Vector3(0.7, 3.0, 0.08), STEEL)
-	for i in 7:
-		Greybox.box_mesh(self, Vector3(-W + 0.4, 0.55 + (i % 3) * 0.8, -5.4 + i * 0.5), Vector3(0.45, 0.25, 0.35), Color(0.55, 0.45, 0.3).darkened(i * 0.05))
-	Greybox.solid(self, Vector3(-W + 0.5, 0.45, 3.0), Vector3(0.9, 0.9, 3.0), WOOD)
-	Greybox.box_mesh(self, Vector3(-W + 0.02, 1.8, 3.0), Vector3(0.02, 1.2, 2.6), Color(0.35, 0.33, 0.28))  # pegboard
+		Art.solid(self, Vector3(-W + 0.4, 1.5, z), Vector3(0.7, 3.0, 0.08), shelf)
+	var card := Art.surface("cardboard")
+	for i in 9:
+		var h := 0.22 + (i * 37 % 7) * 0.02
+		Art.box(self, Vector3(-W + 0.4, 0.43 + (i % 3) * 0.8 + h / 2, -5.4 + i * 0.4), Vector3(0.45, h, 0.32), card)
+	Art.cylinder(self, Vector3(-W + 0.4, 2.98, -3.0), 0.12, 0.3, Art.paint(Color(0.15, 0.3, 0.6), "painted_metal"), 8)  # oil can
+	_bench(Vector3(-W + 0.5, 0.45, 3.0), Vector3(0.9, 0.9, 3.0))
+	Art.box(self, Vector3(-W + 0.02, 1.8, 3.0), Vector3(0.02, 1.2, 2.6), Art.surface("pegboard"))
+	var steel := Art.surface("steel")
 	for i in 6:
-		Greybox.box_mesh(self, Vector3(-W + 0.06, 1.6 + (i % 2) * 0.4, 2.0 + i * 0.4), Vector3(0.03, 0.3, 0.04), Color(0.65, 0.65, 0.68))
+		# Spanners on the pegboard, smallest to largest.
+		var l := 0.16 + i * 0.03
+		Art.box(self, Vector3(-W + 0.05, 1.55 + l / 2, 2.0 + i * 0.22), Vector3(0.02, l, 0.035), steel)
+		Art.box(self, Vector3(-W + 0.05, 1.55 + l + 0.02, 2.0 + i * 0.22), Vector3(0.02, 0.04, 0.07), steel)
+	Art.box(self, Vector3(-W + 0.06, 2.2, 3.5), Vector3(0.04, 0.05, 0.35), Art.paint(Color(0.7, 0.15, 0.1), "painted_metal"))  # hammer head...
+	Art.box(self, Vector3(-W + 0.06, 2.05, 3.5), Vector3(0.03, 0.3, 0.04), Art.surface("wood"))
+	# Vice on the bench.
+	Art.box(self, Vector3(-W + 0.75, 1.0, 4.1), Vector3(0.22, 0.14, 0.18), Art.paint(Color(0.2, 0.32, 0.5), "painted_metal"))
 	# The wall clock that always reads 7:58.
-	Greybox.box_mesh(self, Vector3(0, 4.25, -D + 0.04), Vector3(0.7, 0.7, 0.06), Color(0.92, 0.9, 0.84))
-	var wc := Greybox.label(self, "7:58", Vector3(0, 4.25, -D + 0.08), 0.008, Color(0.1, 0.1, 0.1), 48)
+	Art.cylinder(self, Vector3(0, 4.25, -D + 0.05), 0.38, 0.06, Art.paint(Color(0.15, 0.15, 0.14), "painted_metal"), 16, Vector3(PI / 2, 0, 0))
+	Art.cylinder(self, Vector3(0, 4.25, -D + 0.07), 0.33, 0.04, Greybox.mat(Color(0.92, 0.9, 0.84), 0.0, false), 16, Vector3(PI / 2, 0, 0))
+	var wc := Greybox.label(self, "7:58", Vector3(0, 4.25, -D + 0.1), 0.008, Color(0.1, 0.1, 0.1), 48)
 	wc.name = "WallClock"
+	# Posters: Prop's idea of morale.
+	Art.quad(self, Vector3(-4.1, 2.0, D - 0.01), Vector2(0.6, 0.9), Art.surface("poster_employee"), Vector3(0, PI, 0))
+	Art.quad(self, Vector3(-3.0, 2.0, -D + 0.01), Vector2(0.6, 0.9), Art.surface("poster_safety"))
+	# Fire extinguisher by the back wall.
+	var red := Art.paint(Color(0.72, 0.1, 0.07), "painted_metal", 4.0)
+	Art.cylinder(self, Vector3(3.0, 0.75, -D + 0.18), 0.1, 0.55, red, 8)
+	Art.box(self, Vector3(3.0, 1.08, -D + 0.18), Vector3(0.06, 0.1, 0.06), Art.surface("plastic_dark"))
+	Art.box(self, Vector3(3.0, 1.5, -D + 0.01), Vector3(0.3, 0.3, 0.01), red)
 	# A tyre stack and an oil drum for scale.
-	for i in 3:
-		var t := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.33
-		cm.bottom_radius = 0.33
-		cm.height = 0.22
-		cm.radial_segments = 12
-		t.mesh = cm
-		t.material_override = Greybox.mat(Color(0.12, 0.12, 0.13))
-		t.position = Vector3(8.6, 0.11 + i * 0.22, -6.6)
-		add_child(t)
-	Greybox.solid(self, Vector3(-8.7, 0.45, 6.8), Vector3(0.6, 0.9, 0.6), Color(0.2, 0.32, 0.5))
+	var tyre := Art.surface("tyre")
+	for i in 4:
+		Art.cylinder(self, Vector3(8.6 + (i % 2) * 0.04, 0.11 + i * 0.22, -6.6), 0.33, 0.22, tyre, 12)
+	var drum := Greybox.solid(self, Vector3(-8.7, 0.45, 6.8), Vector3(0.6, 0.9, 0.6), Color(0.2, 0.32, 0.5))
+	for c in drum.get_children():
+		if c is MeshInstance3D:
+			c.visible = false
+	var drum_paint := Art.paint(Color(0.2, 0.32, 0.5), "painted_metal", 3.0)
+	Art.cylinder(drum, Vector3.ZERO, 0.3, 0.9, drum_paint, 12)
+	for y in [-0.2, 0.2]:
+		Art.cylinder(drum, Vector3(0, y, 0), 0.315, 0.04, drum_paint, 12)
+	# A rolling tool chest against the right wall.
+	_tool_chest(Vector3(W - 0.4, 0, -2.6))
+
+
+## A workbench: wooden top over a steel frame with a lower shelf. Collision is the same box as before.
+func _bench(center: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = Greybox.LAYER_WORLD
+	body.collision_mask = 0
+	body.position = center
+	add_child(body)
+	Greybox.box_shape(body, Vector3.ZERO, size)
+	var hy := size.y / 2
+	Art.box(body, Vector3(0, hy - 0.03, 0), Vector3(size.x + 0.04, 0.06, size.z + 0.04), Art.surface("wood"))
+	var frame := Art.paint(Color(0.3, 0.34, 0.3), "painted_metal", 3.0)
+	var lx := size.x / 2 - 0.05
+	var lz := size.z / 2 - 0.05
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			Art.box(body, Vector3(sx * lx, -0.03, sz * lz), Vector3(0.06, size.y - 0.06, 0.06), frame)
+	Art.box(body, Vector3(0, -hy + 0.15, 0), Vector3(size.x - 0.06, 0.04, size.z - 0.06), Art.surface("wood"))
+	Art.box(body, Vector3(0, hy - 0.1, 0), Vector3(size.x - 0.02, 0.08, size.z - 0.02), frame)
+
+
+func _tool_chest(base: Vector3) -> void:
+	var size := Vector3(0.6, 1.05, 1.1)
+	var red := Art.paint(Color(0.62, 0.1, 0.08), "painted_metal", 3.0)
+	var body := Art.solid(self, base + Vector3(0, size.y / 2 + 0.08, 0), size, red)
+	var steel := Art.surface("steel")
+	for i in 6:
+		var y := -size.y / 2 + 0.12 + i * 0.16
+		Art.box(body, Vector3(-size.x / 2 - 0.005, y + 0.06, 0), Vector3(0.01, 0.01, size.z - 0.1), Art.surface("plastic_dark"))
+		Art.box(body, Vector3(-size.x / 2 - 0.02, y, 0), Vector3(0.02, 0.025, 0.4), steel)
+	for sz in [-0.45, 0.45]:
+		Art.cylinder(self, base + Vector3(0, 0.04, sz), 0.04, 0.04, Art.surface("rubber"), 8, Vector3(0, 0, PI / 2))

@@ -21,12 +21,12 @@ func build(car_def: CarDef, already_removed: Array = [], color: Variant = null) 
 	shell.collision_mask = 0
 	shell.set_meta(&"interact_target", self)
 	add_child(shell)
-	var shell_color := body_color.darkened(0.15)
 	for i in range(0, def.shell_boxes.size(), 2):
 		var c := def.shell_boxes[i]
 		var s := def.shell_boxes[i + 1]
-		Greybox.box_mesh(shell, c, s, shell_color)
+		Art.box(shell, c, s, PartLook.shell_material(i / 2, c, s, body_color))
 		Greybox.box_shape(shell, c, s)
+	PartLook.dress_shell(shell, def, body_color)
 	for pd in def.parts:
 		if StringName(pd.id) in already_removed.map(func(x): return StringName(x)):
 			removed.append(pd.id)

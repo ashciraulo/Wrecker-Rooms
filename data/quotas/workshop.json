@@ -1,0 +1,33 @@
+{
+	"_comment": "Quota sets for the Workshop. Stat keys: earned (total cash), crushed, removed.<category>, delivered.<category>, owned.<item id>.",
+	"sets": [
+		{
+			"title": "GOALS",
+			"done_event": "quota_1_done",
+			"tasks": [
+				{ "stat": "removed.wheels", "target": 4, "label": "Take off 4 wheels" },
+				{ "stat": "earned", "target": 60, "label": "Deliver $60 of parts" },
+				{ "stat": "removed.doors", "target": 1, "label": "Strip a door" }
+			]
+		},
+		{
+			"title": "GOALS",
+			"done_event": "quota_2_done",
+			"tasks": [
+				{ "stat": "owned.dual_spanners", "target": 1, "label": "Buy the dual spanners" },
+				{ "stat": "crushed", "target": 1, "label": "Crush a stripped shell" },
+				{ "stat": "earned", "target": 400, "label": "Earn $400 in total" }
+			]
+		},
+		{
+			"title": "TARGETS",
+			"done_event": "quota_3_done",
+			"tasks": [
+				{ "stat": "owned.engine_hoist", "target": 1, "label": "Buy the engine hoist" },
+				{ "stat": "delivered.engines", "target": 1, "label": "Deliver an engine block" },
+				{ "stat": "owned.ratchet", "target": 1, "label": "Buy the ratchet" },
+				{ "stat": "earned", "target": 1000, "label": "Earn $1,000 in total" }
+			]
+		}
+	]
+}

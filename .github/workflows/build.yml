@@ -1,0 +1,86 @@
+name: Test and build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.8"
+  GODOT_RELEASE: "stable"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_RELEASE }}-linux
+
+      - name: Download Godot
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot && cd ~/godot
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_RELEASE}/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          mv Godot_v*_linux.x86_64 godot
+
+      - name: Import project
+        run: ~/godot/godot --headless --import 2>&1 | tee import.log; ! grep -E "SCRIPT ERROR|Parse Error" import.log
+
+      - name: Run tests
+        run: |
+          set -o pipefail
+          ~/godot/godot --headless res://tests/run_tests.tscn 2>&1 | tee tests.log
+          ! grep -E "SCRIPT ERROR" tests.log
+
+      - name: Pacing simulator
+        run: ~/godot/godot --headless -s res://tools/pacing_sim.gd 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+  windows:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot and export templates
+        id: cache-templates
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_RELEASE }}-templates-windows
+
+      - name: Download Godot and Windows templates
+        if: steps.cache-templates.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot && cd ~/godot
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_RELEASE}/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          mv Godot_v*_linux.x86_64 godot
+          curl -sSL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_RELEASE}/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_export_templates.tpz"
+          dest=~/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}
+          mkdir -p "$dest"
+          unzip -q -j templates.tpz "templates/version.txt" "templates/windows_*x86_64*" -d "$dest"
+          rm templates.tpz
+          ls -la "$dest"
+
+      - name: Export Windows build
+        run: |
+          ~/godot/godot --headless --import > /dev/null 2>&1 || true
+          mkdir -p build/windows
+          ~/godot/godot --headless --export-release "Windows Desktop" build/windows/WreckerRooms.exe
+          ls -la build/windows
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: WreckerRooms-windows-${{ github.sha }}
+          path: build/windows
+          retention-days: 30

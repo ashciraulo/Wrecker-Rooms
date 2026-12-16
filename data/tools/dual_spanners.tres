@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ToolDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/tool_def.gd" id="1_tool"]
+
+[resource]
+script = ExtResource("1_tool")
+id = &"dual_spanners"
+display_name = "Dual spanners"
+tier = 2
+speed = 1.0
+bolts_at_once = 2
+price = 120
+description = "A spanner in each hand. Works two bolts on the same part at once."
+color = Color(0.72, 0.72, 0.75, 1)

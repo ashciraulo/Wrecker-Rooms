@@ -1,0 +1,237 @@
+extends Node
+## Headless test runner. Exits with code 1 if anything fails. Run:
+##   godot --headless res://tests/run_tests.tscn
+## (Run as a scene, not with -s, so the autoloads exist when the game scripts compile.)
+
+var gs: Node
+var failures := 0
+var checks := 0
+var current := ""
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	gs = GameState
+	Prop.muted = true
+	for t in [&"test_car_data", &"test_tools", &"test_economy", &"test_quotas",
+			&"test_strip_and_deliver", &"test_dual_tool", &"test_blocked_parts", &"test_chute_catches_parts", &"test_carry_rules", &"test_save_roundtrip"]:
+		current = t
+		gs.reset()
+		await call(t)
+	print("\n%d checks, %d failed" % [checks, failures])
+	get_tree().quit(1 if failures > 0 else 0)
+
+
+func check(cond: bool, msg: String) -> void:
+	checks += 1
+	if not cond:
+		failures += 1
+		printerr("FAIL [%s] %s" % [current, msg])
+
+
+func _workshop() -> Node:
+	var ws = load("res://scenes/main.tscn").instantiate()
+	ws.use_save = false
+	get_tree().root.add_child(ws)
+	get_tree().current_scene = ws
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	return ws
+
+
+func _free(ws: Node) -> void:
+	for p in get_tree().get_nodes_in_group(&"loose_parts"):
+		p.remove_from_group(&"loose_parts")
+	ws.queue_free()
+	await get_tree().process_frame
+
+
+## Unbolts every part it can, in a valid order. Returns parts detached.
+func _strip(car: Car, skip_upgrade_parts := true) -> Array[Part]:
+	var out: Array[Part] = []
+	var guard := 0
+	while guard < 50:
+		guard += 1
+		var did := false
+		for id in car.parts.keys():
+			var p: Part = car.parts[id]
+			if skip_upgrade_parts and p.def.needs_upgrade != &"":
+				continue
+			if not p.blocked_by().is_empty():
+				continue
+			for b in p.remaining_bolts():
+				b.work(1.0)
+			out.append(p)
+			did = true
+		if not did:
+			break
+	return out
+
+
+# --- Tests -------------------------------------------------------------------------
+
+func test_car_data() -> void:
+	var car: CarDef = load("res://data/cars/hatchback.tres")
+	check(car.parts.size() == 18, "hatchback has 18 parts (got %d)" % car.parts.size())
+	var ids := {}
+	for p in car.parts:
+		check(not ids.has(p.id), "part id %s is unique" % p.id)
+		ids[p.id] = true
+		check(p.bolts.size() > 0, "%s has bolts" % p.id)
+		check(p.value > 0, "%s has a value" % p.id)
+	for p in car.parts:
+		for r in p.requires:
+			check(ids.has(StringName(r)), "%s requires a real part (%s)" % [p.id, r])
+	# No cycles: repeatedly remove parts whose requirements are met.
+	var left := car.parts.duplicate()
+	var gone := {}
+	for _i in 20:
+		for p in left.duplicate():
+			if Array(p.requires).all(func(r): return gone.has(StringName(r))):
+				gone[p.id] = true
+				left.erase(p)
+	check(left.is_empty(), "every part can be removed in some order")
+
+
+func test_tools() -> void:
+	check(is_equal_approx(gs.bolt_time(gs.get_tool(&"spanner")), 2.0), "spanner takes 2s a bolt")
+	check(is_equal_approx(gs.bolt_time(gs.get_tool(&"ratchet")), 0.8), "ratchet takes 0.8s a bolt")
+	check(gs.get_tool(&"dual_spanners").bolts_at_once == 2, "dual spanners work 2 bolts")
+	check(gs.equipped == &"spanner", "start with the spanner")
+
+
+func test_economy() -> void:
+	gs.add_cash(100)
+	check(not gs.buy(&"dual_spanners"), "can't buy dual spanners with $100")
+	gs.add_cash(50)
+	check(gs.buy(&"dual_spanners"), "can buy dual spanners with $150")
+	check(gs.cash == 30, "cash is $30 after buying (got %d)" % gs.cash)
+	check(gs.equipped == &"dual_spanners", "new tool is equipped")
+	check(not gs.buy(&"dual_spanners"), "can't buy the same tool twice")
+	check(gs.get_stat(&"earned") == 150, "earned counts income only")
+
+
+func test_quotas() -> void:
+	check(gs.quota_index == 0, "start on quota set 0")
+	gs.bump_stat(&"removed.wheels", 4)
+	gs.bump_stat(&"removed.doors", 1)
+	check(gs.quota_index == 0, "set not done until cash goal met")
+	gs.add_cash(60)
+	check(gs.quota_index == 1, "set 1 completes")
+
+
+func test_strip_and_deliver() -> void:
+	var ws = await _workshop()
+	var car: Car = ws.cars[0]
+	var parts := _strip(car)
+	check(parts.size() == 17, "17 parts come off without the hoist (got %d)" % parts.size())
+	check(car.is_stripped(), "car counts as stripped with the engine still in")
+	check(car.has_part(&"engine"), "engine stays without the hoist")
+	await get_tree().physics_frame
+	var value := 0
+	for p in parts:
+		check(not p.attached, "%s is loose" % p.def.id)
+		value += p.def.value
+		ws.chute.consume(p)
+	check(gs.cash == value, "Chute pays part values ($%d, got $%d)" % [value, gs.cash])
+	check(gs.get_stat(&"delivered.wheels") == 4, "4 wheels delivered")
+	car.interact(ws.player)
+	check(gs.cash == value + car.def.shell_value, "crushing pays the shell value")
+	await get_tree().create_timer(Workshop.RESPAWN_DELAY + 1.6).timeout
+	check(ws.cars[0] != null and ws.cars[0] != car, "a new car arrives in the bay")
+	await _free(ws)
+
+
+func test_dual_tool() -> void:
+	var ws = await _workshop()
+	gs.add_cash(500)
+	gs.buy(&"dual_spanners")
+	var wheel: Part = ws.cars[1].parts[&"wheel_fl"]
+	var work: Array[Bolt] = ws.player.bolts_to_work(wheel.bolts[0])
+	check(work.size() == 2, "dual spanners work two bolts")
+	check(work[1].part == wheel, "second bolt is on the same part")
+	gs.equip(&"spanner")
+	check(ws.player.bolts_to_work(wheel.bolts[0]).size() == 1, "single spanner works one bolt")
+	await _free(ws)
+
+
+func test_blocked_parts() -> void:
+	var ws = await _workshop()
+	var car: Car = ws.cars[2]
+	var battery: Part = car.parts[&"battery"]
+	check(not battery.bolts[0].is_workable(), "battery is blocked by the bonnet")
+	check(battery.blocked_by() == ["Bonnet"], "blocked_by names the bonnet")
+	for b in car.parts[&"bonnet"].remaining_bolts():
+		b.work(1.0)
+	check(battery.bolts[0].is_workable(), "battery opens up once the bonnet is off")
+	# Partial progress is kept.
+	var lug: Bolt = car.parts[&"wheel_rl"].bolts[0]
+	lug.work(0.4)
+	lug.work(0.3)
+	check(is_equal_approx(lug.progress, 0.7) and not lug.removed, "bolt progress accumulates")
+	await _free(ws)
+
+
+func test_save_roundtrip() -> void:
+	var path := "user://test_save.json"
+	var ws = await _workshop()
+	var car: Car = ws.cars[1]
+	for id in [&"wheel_fl", &"front_bumper", &"bonnet"]:
+		for b in car.parts[id].remaining_bolts():
+			b.work(1.0)
+	gs.add_cash(123)
+	gs.owned[&"ratchet"] = true
+	await get_tree().physics_frame
+	check(gs.save_game(path), "save writes")
+	await _free(ws)
+	gs.reset()
+	var ws2 = load("res://scenes/main.tscn").instantiate()
+	ws2.save_path = path
+	get_tree().root.add_child(ws2)
+	get_tree().current_scene = ws2
+	await get_tree().physics_frame
+	check(gs.cash == 123, "cash restored (got %d)" % gs.cash)
+	check(gs.owns(&"ratchet"), "owned tools restored")
+	var car2: Car = ws2.cars[1]
+	check(not car2.has_part(&"wheel_fl") and not car2.has_part(&"bonnet"), "removed parts stay removed")
+	check(car2.has_part(&"wheel_fr"), "other parts are still on")
+	check(get_tree().get_nodes_in_group(&"loose_parts").size() == 3, "3 loose parts restored (got %d)" % get_tree().get_nodes_in_group(&"loose_parts").size())
+	await _free(ws2)
+	gs.delete_save(path)
+
+
+func test_chute_catches_parts() -> void:
+	var ws = await _workshop()
+	var car: CarDef = load("res://data/cars/hatchback.tres")
+	var p := Part.create(car.get_part(&"front_bumper"), Color.GRAY, car.id)
+	ws.add_child(p)
+	p.global_position = ws.chute.mouth.global_position + Vector3.UP * 1.0
+	p.make_loose()
+	await get_tree().create_timer(1.5).timeout
+	check(not is_instance_valid(p) or p.consumed, "a part dropped into the hopper is eaten")
+	check(gs.cash == 5, "dropping a bumper in pays $5 (got %d)" % gs.cash)
+	await _free(ws)
+
+
+func test_carry_rules() -> void:
+	var ws = await _workshop()
+	var car: Car = ws.cars[0]
+	_strip(car)
+	await get_tree().physics_frame
+	var pl: Player = ws.player
+	var bumpers: Array = [car.get_parent().get_node_or_null("front_bumper"), car.get_parent().get_node_or_null("rear_bumper")]
+	var wheel = car.get_parent().get_node_or_null("wheel_fl")
+	check(bumpers[0] != null and wheel != null, "detached parts live in the world")
+	check(pl.pick_up(bumpers[0]) and pl.pick_up(bumpers[1]), "two light parts fit in two hands")
+	check(not pl.pick_up(wheel), "no room for a wheel with both hands full")
+	pl.drop_one(false)
+	pl.drop_one(true)
+	check(pl.held.is_empty(), "drop and throw empty the hands")
+	check(pl.pick_up(wheel), "a wheel takes both hands")
+	pl.deposit_all(ws.chute)
+	await get_tree().create_timer(0.6).timeout
+	check(gs.get_stat(&"delivered.wheels") == 1, "feeding the Chute from your hands delivers")
+	await _free(ws)

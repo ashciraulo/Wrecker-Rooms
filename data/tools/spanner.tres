@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ToolDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/tool_def.gd" id="1_tool"]
+
+[resource]
+script = ExtResource("1_tool")
+id = &"spanner"
+display_name = "Spanner"
+tier = 1
+speed = 1.0
+bolts_at_once = 1
+price = 0
+description = "A gift from Prop. One bolt at a time, about two seconds each."
+color = Color(0.72, 0.72, 0.75, 1)

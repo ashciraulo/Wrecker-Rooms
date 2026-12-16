@@ -1,0 +1,309 @@
+extends Node
+## Global run state: cash, owned tools and upgrades, stats, quotas, and save/load.
+
+signal cash_changed(cash: int, delta: int)
+signal stats_changed
+signal item_bought(id: StringName)
+signal tool_equipped(tool: ToolDef)
+signal quotas_changed
+signal quota_set_completed(index: int)
+
+const BASE_BOLT_TIME := 2.0
+const SAVE_PATH := "user://save.json"
+const SAVE_VERSION := 1
+const AUTOSAVE_SECONDS := 120.0
+
+const TOOL_PATHS := [
+	"res://data/tools/spanner.tres",
+	"res://data/tools/dual_spanners.tres",
+	"res://data/tools/ratchet.tres",
+]
+const UPGRADE_PATHS := [
+	"res://data/upgrades/engine_hoist.tres",
+]
+const QUOTA_PATH := "res://data/quotas/workshop.json"
+
+var tools: Array[ToolDef] = []
+var upgrades: Array[UpgradeDef] = []
+var quota_sets: Array = []
+
+var cash: int = 0
+var owned: Dictionary = {}
+var equipped: StringName = &"spanner"
+var stats: Dictionary = {}
+var flags: Dictionary = {}
+var quota_index: int = 0
+var play_time: float = 0.0
+
+var _autosave_timer := 0.0
+
+
+func _ready() -> void:
+	_setup_input()
+	for p in TOOL_PATHS:
+		tools.append(load(p))
+	for p in UPGRADE_PATHS:
+		upgrades.append(load(p))
+	var f := FileAccess.open(QUOTA_PATH, FileAccess.READ)
+	quota_sets = JSON.parse_string(f.get_as_text()).sets
+	reset()
+
+
+func _setup_input() -> void:
+	var keys := {
+		&"move_forward": [KEY_W, KEY_UP], &"move_back": [KEY_S, KEY_DOWN],
+		&"move_left": [KEY_A, KEY_LEFT], &"move_right": [KEY_D, KEY_RIGHT],
+		&"sprint": [KEY_SHIFT], &"jump": [KEY_SPACE], &"interact": [KEY_E, KEY_F],
+		&"drop": [KEY_Q], &"pause": [KEY_ESCAPE, KEY_P],
+		&"tool_1": [KEY_1], &"tool_2": [KEY_2], &"tool_3": [KEY_3],
+	}
+	var mouse := {&"use": MOUSE_BUTTON_LEFT, &"throw": MOUSE_BUTTON_RIGHT,
+		&"tool_prev": MOUSE_BUTTON_WHEEL_UP, &"tool_next": MOUSE_BUTTON_WHEEL_DOWN}
+	var pad_buttons := {&"jump": JOY_BUTTON_A, &"interact": JOY_BUTTON_X, &"drop": JOY_BUTTON_B,
+		&"throw": JOY_BUTTON_RIGHT_SHOULDER, &"tool_next": JOY_BUTTON_DPAD_RIGHT,
+		&"tool_prev": JOY_BUTTON_DPAD_LEFT, &"pause": JOY_BUTTON_START, &"sprint": JOY_BUTTON_LEFT_STICK}
+	var pad_axes := {&"move_left": [JOY_AXIS_LEFT_X, -1.0], &"move_right": [JOY_AXIS_LEFT_X, 1.0],
+		&"move_forward": [JOY_AXIS_LEFT_Y, -1.0], &"move_back": [JOY_AXIS_LEFT_Y, 1.0],
+		&"look_left": [JOY_AXIS_RIGHT_X, -1.0], &"look_right": [JOY_AXIS_RIGHT_X, 1.0],
+		&"look_up": [JOY_AXIS_RIGHT_Y, -1.0], &"look_down": [JOY_AXIS_RIGHT_Y, 1.0],
+		&"use": [JOY_AXIS_TRIGGER_RIGHT, 1.0]}
+	for action in [&"move_forward", &"move_back", &"move_left", &"move_right", &"sprint", &"jump",
+			&"interact", &"drop", &"pause", &"tool_1", &"tool_2", &"tool_3", &"use", &"throw",
+			&"tool_prev", &"tool_next", &"look_left", &"look_right", &"look_up", &"look_down"]:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action, 0.2)
+		for k in keys.get(action, []):
+			var e := InputEventKey.new()
+			e.physical_keycode = k
+			InputMap.action_add_event(action, e)
+		if mouse.has(action):
+			var m := InputEventMouseButton.new()
+			m.button_index = mouse[action]
+			InputMap.action_add_event(action, m)
+		if pad_buttons.has(action):
+			var j := InputEventJoypadButton.new()
+			j.button_index = pad_buttons[action]
+			InputMap.action_add_event(action, j)
+		if pad_axes.has(action):
+			var a := InputEventJoypadMotion.new()
+			a.axis = pad_axes[action][0]
+			a.axis_value = pad_axes[action][1]
+			InputMap.action_add_event(action, a)
+
+
+func _process(delta: float) -> void:
+	play_time += delta
+	_autosave_timer += delta
+	if _autosave_timer >= AUTOSAVE_SECONDS:
+		_autosave_timer = 0.0
+		if get_tree().get_first_node_in_group(&"world"):
+			save_game()
+
+
+func reset() -> void:
+	cash = 0
+	owned = {&"spanner": true}
+	equipped = &"spanner"
+	stats = {}
+	flags = {}
+	quota_index = 0
+	play_time = 0.0
+
+
+# --- Cash and shop -----------------------------------------------------------
+
+func add_cash(amount: int) -> void:
+	cash += amount
+	if amount > 0:
+		bump_stat(&"earned", amount)
+	cash_changed.emit(cash, amount)
+
+
+func get_item(id: StringName) -> Resource:
+	for t in tools:
+		if t.id == id:
+			return t
+	for u in upgrades:
+		if u.id == id:
+			return u
+	return null
+
+
+func shop_items() -> Array[Resource]:
+	var items: Array[Resource] = []
+	for t in tools:
+		if t.price > 0:
+			items.append(t)
+	for u in upgrades:
+		items.append(u)
+	return items
+
+
+func owns(id: StringName) -> bool:
+	return owned.get(id, false)
+
+
+func can_buy(id: StringName) -> bool:
+	var item := get_item(id)
+	return item != null and not owns(id) and cash >= item.price
+
+
+func buy(id: StringName) -> bool:
+	if not can_buy(id):
+		return false
+	var item := get_item(id)
+	cash -= item.price
+	owned[id] = true
+	cash_changed.emit(cash, -item.price)
+	bump_stat(StringName("owned." + id), 1)
+	if item is ToolDef:
+		equip(id)
+	item_bought.emit(id)
+	Prop.event("bought_" + id)
+	return true
+
+
+# --- Tools ------------------------------------------------------------------
+
+func get_tool(id: StringName = equipped) -> ToolDef:
+	for t in tools:
+		if t.id == id:
+			return t
+	return tools[0]
+
+
+func owned_tools() -> Array[ToolDef]:
+	var list: Array[ToolDef] = []
+	for t in tools:
+		if owns(t.id):
+			list.append(t)
+	return list
+
+
+func equip(id: StringName) -> void:
+	if owns(id):
+		equipped = id
+		tool_equipped.emit(get_tool())
+
+
+func cycle_tool(step: int) -> void:
+	var list := owned_tools()
+	var i := list.find(get_tool())
+	equip(list[wrapi(i + step, 0, list.size())].id)
+
+
+## Seconds to remove one bolt with the given tool.
+func bolt_time(tool: ToolDef = get_tool()) -> float:
+	return BASE_BOLT_TIME / tool.speed
+
+
+# --- Stats and quotas -------------------------------------------------------
+
+func bump_stat(key: StringName, amount: int = 1) -> void:
+	stats[key] = stats.get(key, 0) + amount
+	stats_changed.emit()
+	check_quotas()
+
+
+func get_stat(key: StringName) -> int:
+	return stats.get(key, 0)
+
+
+func current_quota() -> Dictionary:
+	if quota_index < quota_sets.size():
+		return quota_sets[quota_index]
+	return {}
+
+
+func task_progress(task: Dictionary) -> int:
+	return mini(get_stat(StringName(task.stat)), int(task.target))
+
+
+func is_task_done(task: Dictionary) -> bool:
+	return task_progress(task) >= int(task.target)
+
+
+func check_quotas() -> void:
+	var q := current_quota()
+	if q.is_empty():
+		return
+	for t in q.tasks:
+		if not is_task_done(t):
+			quotas_changed.emit()
+			return
+	var done := quota_index
+	quota_index += 1
+	quota_set_completed.emit(done)
+	quotas_changed.emit()
+	Prop.event(q.done_event)
+
+
+func all_quotas_done() -> bool:
+	return quota_index >= quota_sets.size()
+
+
+# --- Saving -----------------------------------------------------------------
+
+func to_dict() -> Dictionary:
+	var d := {
+		"version": SAVE_VERSION,
+		"cash": cash,
+		"owned": owned.keys().map(func(k): return String(k)),
+		"equipped": String(equipped),
+		"stats": stats.duplicate(),
+		"flags": flags.duplicate(),
+		"quota_index": quota_index,
+		"play_time": play_time,
+	}
+	var world := get_tree().get_first_node_in_group(&"world") if is_inside_tree() else null
+	if world and world.has_method("get_save_state"):
+		d["world"] = world.get_save_state()
+	return d
+
+
+func from_dict(d: Dictionary) -> void:
+	reset()
+	cash = int(d.get("cash", 0))
+	for k in d.get("owned", []):
+		owned[StringName(k)] = true
+	equipped = StringName(d.get("equipped", "spanner"))
+	for k in d.get("stats", {}):
+		stats[StringName(k)] = int(d.stats[k])
+	flags = d.get("flags", {}).duplicate()
+	quota_index = int(d.get("quota_index", 0))
+	play_time = float(d.get("play_time", 0.0))
+	cash_changed.emit(cash, 0)
+	tool_equipped.emit(get_tool())
+	quotas_changed.emit()
+
+
+func save_game(path: String = SAVE_PATH) -> bool:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		push_error("Could not save to %s" % path)
+		return false
+	f.store_string(JSON.stringify(to_dict(), "\t"))
+	_autosave_timer = 0.0
+	return true
+
+
+func has_save(path: String = SAVE_PATH) -> bool:
+	return FileAccess.file_exists(path)
+
+
+## Loads the save into this node and returns it (including any "world" section), or {} if none.
+func load_game(path: String = SAVE_PATH) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(parsed) != TYPE_DICTIONARY:
+		push_warning("Save file is unreadable; starting fresh.")
+		return {}
+	from_dict(parsed)
+	return parsed
+
+
+func delete_save(path: String = SAVE_PATH) -> void:
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

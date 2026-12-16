@@ -1,0 +1,33 @@
+class_name CarDef
+extends Resource
+## A car body type: the fixed shell pieces plus the parts that unbolt from it.
+
+@export var id: StringName
+@export var display_name: String = ""
+@export var body_color: Color = Color(0.55, 0.2, 0.15)
+## Shell boxes as [center, size] pairs, flattened: center0, size0, center1, size1...
+@export var shell_boxes: PackedVector3Array = PackedVector3Array()
+@export var parts: Array[PartDef] = []
+## Cash paid for crushing the stripped shell.
+@export var shell_value: int = 15
+
+
+func get_part(part_id: StringName) -> PartDef:
+	for p in parts:
+		if p.id == part_id:
+			return p
+	return null
+
+
+func total_value() -> int:
+	var v := shell_value
+	for p in parts:
+		v += p.value
+	return v
+
+
+func total_bolts() -> int:
+	var n := 0
+	for p in parts:
+		n += p.bolts.size()
+	return n

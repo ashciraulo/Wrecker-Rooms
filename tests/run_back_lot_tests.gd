@@ -1,0 +1,352 @@
+extends Node
+## Headless tests for the Back Lot (area 2). Exits with code 1 if anything fails. Run:
+##   godot --headless res://tests/run_back_lot_tests.tscn
+
+const YARD_CARS := ["res://data/cars/saloon.tres", "res://data/cars/ute.tres"]
+
+var gs: Node
+var failures := 0
+var checks := 0
+var current := ""
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	gs = GameState
+	Prop.muted = true
+	for t in [&"test_yard_car_data", &"test_bolts_reachable", &"test_quota_sets", &"test_stretch_targets",
+			&"test_shop_gating", &"test_unlock_and_travel", &"test_yard_strip_and_deliver", &"test_crane_respawn",
+			&"test_fence_loop", &"test_yard_gofer", &"test_save_roundtrip"]:
+		current = t
+		gs.reset()
+		await call(t)
+	print("\n%d checks, %d failed" % [checks, failures])
+	get_tree().quit(1 if failures > 0 else 0)
+
+
+func check(cond: bool, msg: String) -> void:
+	checks += 1
+	if not cond:
+		failures += 1
+		printerr("FAIL [%s] %s" % [current, msg])
+
+
+func _workshop(save_path := "") -> Node:
+	var ws = load("res://scenes/main.tscn").instantiate()
+	ws.use_save = save_path != ""
+	if save_path != "":
+		ws.save_path = save_path
+	get_tree().root.add_child(ws)
+	get_tree().current_scene = ws
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	return ws
+
+
+func _free(ws: Node) -> void:
+	for p in get_tree().get_nodes_in_group(&"loose_parts"):
+		p.remove_from_group(&"loose_parts")
+	ws.queue_free()
+	await get_tree().process_frame
+
+
+func _unbolt(p: Part) -> void:
+	for b in p.remaining_bolts():
+		b.work(1.0)
+
+
+# --- Data ------------------------------------------------------------------------------
+
+func test_yard_car_data() -> void:
+	for path in YARD_CARS:
+		var car: CarDef = load(path)
+		check(car != null and not car.body.is_empty(), "%s loads with body dimensions" % path)
+		check(car.total_value() >= 700, "%s is worth at least $700 (got %d)" % [car.id, car.total_value()])
+		var ids := {}
+		for p in car.parts:
+			check(not ids.has(p.id), "%s: part id %s is unique" % [car.id, p.id])
+			ids[p.id] = true
+			check(p.bolts.size() > 0 and p.value > 0, "%s: %s has bolts and a value" % [car.id, p.id])
+		for p in car.parts:
+			for r in p.requires:
+				check(ids.has(StringName(r)), "%s: %s requires a real part (%s)" % [car.id, p.id, r])
+		check(ids.has(&"cat") and ids.has(&"alternator"), "%s has a catalytic converter and an alternator" % car.id)
+		var exhaust := car.get_part(&"exhaust")
+		check(exhaust.bolts.size() == 1, "%s: the exhaust has one bolt" % car.id)
+		# The bonnet stops short of the windscreen, so its hinge bolts are outside the cabin.
+		var bonnet := car.get_part(&"bonnet")
+		var rear_edge := bonnet.position.x - bonnet.size.x / 2
+		check(rear_edge > float(car.body.cabin_front), "%s: bonnet ends in front of the windscreen" % car.id)
+		var left := car.parts.duplicate()
+		var gone := {}
+		for _i in 30:
+			for p in left.duplicate():
+				if Array(p.requires).all(func(r): return gone.has(StringName(r))):
+					gone[p.id] = true
+					left.erase(p)
+		check(left.is_empty(), "%s: every part can be removed in some order" % car.id)
+
+
+## Every bolt can be seen from somewhere a player could stand, once the parts in front of it
+## are off: a ray from eye height hits the bolt before anything else.
+func test_bolts_reachable() -> void:
+	var ws = await _workshop()
+	for path in YARD_CARS:
+		var def: CarDef = load(path)
+		var car := Car.new()
+		ws.add_child(car)
+		car.global_position = Vector3(0, 0, 40)
+		car.build(def)
+		await get_tree().physics_frame
+		var order: Array = []
+		var left := def.parts.duplicate()
+		while not left.is_empty():
+			for p in left.duplicate():
+				if Array(p.requires).all(func(r): return not car.has_part(StringName(r))):
+					order.append(p.id)
+					left.erase(p)
+			# Remove this round's parts after checking them, so blockers come off in order.
+			for id in order:
+				if not car.has_part(id):
+					continue
+				var part: Part = car.parts[id]
+				for b in part.remaining_bolts():
+					check(_can_see(ws, b), "%s: a bolt on the %s can be reached" % [def.id, id])
+				_unbolt(part)
+				if is_instance_valid(part):
+					part.global_position += Vector3(0, -50, 0)
+					part.freeze = true
+				await get_tree().physics_frame
+		car.queue_free()
+	await _free(ws)
+
+
+func _can_see(ws: Node, b: Bolt) -> bool:
+	var space: PhysicsDirectSpaceState3D = ws.get_world_3d().direct_space_state
+	var target := b.global_position + b.global_basis.y * 0.02
+	for eye_h in [1.6, 1.1]:
+		for i in 24:
+			var a := TAU * i / 24.0
+			for r in [1.0, 1.6]:
+				var flat: Vector3 = Vector3(target.x, 0, target.z) + Vector3(cos(a), 0, sin(a)) * r
+				var eye: Vector3 = Vector3(flat.x, eye_h, flat.z)
+				# Standing spots must be outside the car's footprint.
+				var l: Vector3 = b.part.car.to_local(eye) if b.part.car else eye
+				var half: Dictionary = b.part.car.def.body if b.part.car else {}
+				if not half.is_empty() and absf(l.x) < float(half.length) / 2 + 0.25 and absf(l.z) < float(half.width) / 2 + 0.25:
+					continue
+				if eye.distance_to(target) > 2.4:
+					continue
+				var q := PhysicsRayQueryParameters3D.create(eye, target + (target - eye).normalized() * 0.1,
+					Greybox.LAYER_WORLD | Greybox.LAYER_LOOSE | Greybox.LAYER_BOLTS)
+				var hit := space.intersect_ray(q)
+				if not hit.is_empty() and hit.collider == b:
+					return true
+	return false
+
+
+# --- Quotas and shop ---------------------------------------------------------------------
+
+func test_quota_sets() -> void:
+	var areas := {}
+	for q in gs.quota_sets:
+		areas[q.area] = areas.get(q.area, 0) + 1
+	check(areas.get("workshop", 0) == 5 and areas.get("back_lot", 0) == 5, "5 Workshop and 5 Back Lot quota sets (got %s)" % areas)
+	gs.quota_index = 5
+	check(gs.current_area() == "back_lot", "set 6 is the Back Lot's")
+	check(gs.current_quota().tasks[0].stat == "owned.back_lot_key", "the first Back Lot task is opening it")
+	for q in gs.quota_sets:
+		check(Prop.lines.has(q.done_event), "Prop has lines for %s" % q.done_event)
+		for t in q.tasks:
+			if t.has("stretch"):
+				check(Prop.lines.has(t.get("stretch_event", "stretch")), "Prop has a stretch line for %s" % t.label)
+
+
+func test_stretch_targets() -> void:
+	gs.quota_index = 6
+	var task: Dictionary = gs.current_quota().tasks[3]
+	check(gs.task_target(task) == 7000, "earn target starts at 7,000")
+	check(gs.task_label(task) == "Earn $7,000 in the yard", "label shows the target (got %s)" % gs.task_label(task))
+	gs.owned[&"dual_ratchets"] = 1
+	gs.owned[&"yard_gofer"] = 1
+	gs.bump_stat(&"yard_crushed", 5)
+	gs.bump_stat(&"owned.dual_ratchets")
+	gs.bump_stat(&"owned.yard_gofer")
+	gs.bump_stat(&"yard_earned", 7000)
+	check(gs.quota_index == 6, "hitting 7,000 doesn't finish the set: the goalposts move")
+	check(gs.task_target(task) == 9000, "the target moved to 9,000")
+	gs.bump_stat(&"yard_earned", 2000)
+	check(gs.quota_index == 7, "the set finishes at the stretched target")
+
+
+func test_shop_gating() -> void:
+	var ids: Array = gs.shop_items().map(func(i): return i.id)
+	check(not ids.has(&"dual_ratchets") and not ids.has(&"back_lot_key"), "no Back Lot items at the start")
+	gs.quota_index = 5
+	ids = gs.shop_items().map(func(i): return i.id)
+	check(ids.has(&"back_lot_key"), "the key shows once the Workshop is done")
+	check(not ids.has(&"dual_ratchets") and not ids.has(&"yard_gofer"), "yard items wait for the key")
+	gs.owned[&"back_lot_key"] = 1
+	ids = gs.shop_items().map(func(i): return i.id)
+	check(ids.has(&"dual_ratchets") and ids.has(&"yard_gofer"), "yard items show once the key is owned")
+	gs.owned[&"sack_trolley"] = 1
+	gs.owned[&"flatbed_cart"] = 1
+	check(gs.carry_slots() == 6, "the flatbed carries six")
+
+
+# --- The area ----------------------------------------------------------------------------
+
+func test_unlock_and_travel() -> void:
+	var ws = await _workshop()
+	var bl: BackLot = ws.back_lot
+	var shelf: Node3D = ws.get_node("PartsShelf")
+	check(shelf.position == Vector3.ZERO, "the shelf covers the door at first")
+	gs.quota_index = 5
+	gs.add_cash(1200)
+	check(gs.buy(&"back_lot_key"), "can buy the key for $1,200")
+	await get_tree().create_timer(3.4).timeout
+	check(shelf.position.z > 3.0, "the shelf slid aside (z %.2f)" % shelf.position.z)
+	var door = ws.get_node("BackLotDoor")
+	check(door.get_prompt(ws.player).contains("Back Lot"), "the door offers the Back Lot")
+	door.interact(ws.player)
+	await get_tree().create_timer(1.3).timeout
+	check(bl.player_inside, "the player is in the Back Lot")
+	check(bl.owns_point(ws.player.global_position) or BackLot.is_back_lot_point(ws.player.global_position), "the player stands in the yard")
+	var we: WorldEnvironment = null
+	for c in ws.get_children():
+		if c is WorldEnvironment:
+			we = c
+	check(we.environment == bl.env, "the sky is the yard's")
+	check(ws.player.input_enabled, "control comes back after the door")
+	bl.travel(false)
+	await get_tree().create_timer(1.3).timeout
+	check(not bl.player_inside and we.environment != bl.env, "back in the Workshop with its own sky")
+	await _free(ws)
+
+
+func test_yard_strip_and_deliver() -> void:
+	var ws = await _workshop()
+	var bl: BackLot = ws.back_lot
+	gs.owned[&"engine_hoist"] = 1
+	var car: Car = bl.cars[0]
+	check(car != null and car.def.id in [&"saloon", &"ute"], "yard bays hold saloons and utes")
+	var removed := 0
+	for _i in 30:
+		for id in car.parts.keys():
+			var p: Part = car.parts[id]
+			if p.blocked_by().is_empty():
+				_unbolt(p)
+				removed += 1
+	check(car.is_stripped() and car.parts.is_empty(), "the car strips completely")
+	var cat := bl.get_node("cat") as Part
+	check(cat != null and not cat.attached, "the catalytic converter came off loose")
+	await get_tree().physics_frame
+	bl.chute.consume(cat)
+	check(gs.get_stat(&"yard.cats") == 1, "the yard Chute counts the cat")
+	check(gs.get_stat(&"yard_earned") == cat.def.value, "yard earnings count the cat's value")
+	await _free(ws)
+
+
+func test_crane_respawn() -> void:
+	var ws = await _workshop()
+	var bl: BackLot = ws.back_lot
+	gs.owned[&"yard_crane"] = 2
+	check(is_equal_approx(bl.respawn_delay(), BackLot.RESPAWN_DELAY / 4.0), "two levels of crane priority quarter the wait")
+	var car: Car = bl.cars[3]
+	for _i in 30:
+		for id in car.parts.keys():
+			var p: Part = car.parts[id]
+			if p.blocked_by().is_empty() and p.def.needs_upgrade == &"":
+				_unbolt(p)
+	car.crush()
+	await get_tree().create_timer(1.6).timeout
+	check(bl.cars[3] == null, "the bay is empty after crushing")
+	check(gs.get_stat(&"yard_crushed") == 1, "yard crush counted")
+	await get_tree().create_timer(bl.respawn_delay() + BackLot.DROP_TIME + 2.0).timeout
+	var fresh: Car = bl.cars[3]
+	check(fresh != null and fresh.visible, "the crane dropped a new car in")
+	check(fresh != null and is_equal_approx(fresh.position.y, 0.0), "it landed on the ground")
+	await _free(ws)
+
+
+func test_fence_loop() -> void:
+	var ws = await _workshop()
+	var bl: BackLot = ws.back_lot
+	bl.travel(true)
+	await get_tree().create_timer(1.3).timeout
+	var p: Player = ws.player
+	p.global_position = bl.to_global(Vector3(BackLot.GATE_X - BackLot.LOOP_REACH - 0.5, 0.1, BackLot.LANE_Z))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var l := bl.to_local(p.global_position)
+	check(absf(l.x - (BackLot.GATE_X - BackLot.LOOP_REACH - 0.5 + BackLot.LOOP_SHIFT)) < 0.5, "walking west past the reach puts you east of the gap (x %.1f)" % l.x)
+	check(bl.loops == 1, "one loop counted")
+	check(fmod(BackLot.LOOP_SHIFT, BackLot.PERIOD) == 0.0, "the loop shift is a whole number of pattern periods")
+	check(BackLot.LOOP_REACH > float(44.0), "the gap is out of sight (past the fog) when you loop")
+	# In the yard proper, nothing happens.
+	p.global_position = bl.to_global(Vector3(-20, 0.1, 0))
+	await get_tree().physics_frame
+	check(bl.loops == 1, "no looping inside the yard")
+	await _free(ws)
+
+
+func test_yard_gofer() -> void:
+	var ws = await _workshop()
+	var bl: BackLot = ws.back_lot
+	gs.owned[&"back_lot_key"] = 1
+	gs.owned[&"yard_gofer"] = 1
+	gs.owned[&"gofer_speed"] = 3
+	bl.sync_gofers()
+	check(bl.gofers.size() == 1, "one Yard Gofer per level")
+	var def: CarDef = load("res://data/cars/saloon.tres")
+	var near := Part.create(def.get_part(&"rear_bumper"), Color.GRAY, def.id)
+	ws.add_child(near)
+	near.global_position = bl.to_global(Vector3(9.0, 0.3, -6.0))  # in the north aisle
+	near.make_loose()
+	var bumper_value := near.def.value
+	# A part in the Workshop is not the Yard Gofer's job.
+	var far := Part.create(def.get_part(&"front_bumper"), Color.GRAY, def.id)
+	ws.add_child(far)
+	far.global_position = Vector3(3.0, 0.3, -2.0)
+	far.make_loose()
+	await get_tree().create_timer(16.0).timeout
+	check(gs.get_stat(&"gofer_deliveries") == 1, "the Yard Gofer delivered one part (got %d)" % gs.get_stat(&"gofer_deliveries"))
+	check(gs.get_stat(&"yard_earned") == bumper_value, "to the yard Chute (yard earnings %d)" % gs.get_stat(&"yard_earned"))
+	check(is_instance_valid(far) and not far.consumed, "it left the Workshop's part alone")
+	var r := bl.gofer_route(bl.to_global(Vector3(-13.5, 0, -12)), bl.gofer_drop_point())
+	var crosses_hub := false
+	for i in r.size() - 1:
+		var a := bl.to_local(r[i])
+		var b := bl.to_local(r[i + 1])
+		if (a.z < -5.0) != (b.z < -5.0) and absf((a.x + b.x) / 2.0) < BackLot.HUB_HALF_X:
+			crosses_hub = true
+	check(not crosses_hub, "routes from the north row go round the hub")
+	await _free(ws)
+
+
+func test_save_roundtrip() -> void:
+	var path := "user://test_back_lot_save.json"
+	GameState.delete_save(path)
+	var ws = await _workshop()
+	var bl: BackLot = ws.back_lot
+	gs.quota_index = 5
+	gs.owned[&"back_lot_key"] = 1
+	var car: Car = bl.cars[2]
+	var kind := car.def.id
+	_unbolt(car.parts[&"front_bumper"])
+	bl.travel(true)
+	await get_tree().create_timer(1.3).timeout
+	gs.save_game(path)
+	await _free(ws)
+	gs.reset()
+	var ws2 = await _workshop(path)
+	var bl2: BackLot = ws2.back_lot
+	check(bl2.cars[2].def.id == kind, "bay 3 keeps its car type")
+	check(not bl2.cars[2].has_part(&"front_bumper"), "removed parts stay removed")
+	check(bl2.player_inside, "loading a save made in the yard puts you back in the yard, with its sky")
+	check(ws2.get_node("PartsShelf").position.z > 3.0, "the shelf stays open")
+	await _free(ws2)
+	GameState.delete_save(path)

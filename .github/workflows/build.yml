@@ -45,6 +45,12 @@ jobs:
           ~/godot/godot --headless res://tests/run_audio_tests.tscn 2>&1 | tee audio-tests.log
           ! grep -E "SCRIPT ERROR" audio-tests.log
 
+      - name: Run Back Lot tests
+        run: |
+          set -o pipefail
+          ~/godot/godot --headless res://tests/run_back_lot_tests.tscn 2>&1 | tee back-lot-tests.log
+          ! grep -E "SCRIPT ERROR" back-lot-tests.log
+
       - name: Pacing simulator
         run: ~/godot/godot --headless -s res://tools/pacing_sim.gd 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
 

@@ -83,7 +83,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"tool_prev"):
 		GameState.cycle_tool(-1)
 	else:
-		for i in 3:
+		for i in 4:
 			if event.is_action_pressed(StringName("tool_%d" % (i + 1))):
 				var list := GameState.owned_tools()
 				if i < list.size():
@@ -128,7 +128,7 @@ func carry_speed_factor() -> float:
 		match p.def.weight:
 			PartDef.Weight.HEAVY: f = minf(f, 0.45)
 			PartDef.Weight.MEDIUM:
-				if not GameState.owns(&"sack_trolley"):
+				if not GameState.owns(&"sack_trolley") and not GameState.owns(&"flatbed_cart"):
 					f = minf(f, 0.85)
 	return f
 

@@ -4,7 +4,8 @@ extends Node
 signal line_started(text: String, duration: float)
 signal queue_finished
 
-const DIALOGUE_PATH := "res://data/dialogue/prop_workshop.json"
+## Prop's lines, one file per area. Later files add events (and win on clashes).
+const DIALOGUE_PATHS := ["res://data/dialogue/prop_workshop.json", "res://data/dialogue/prop_back_lot.json"]
 
 var lines: Dictionary = {}
 var muted := false
@@ -14,8 +15,9 @@ var _speaking := false
 
 
 func _ready() -> void:
-	var f := FileAccess.open(DIALOGUE_PATH, FileAccess.READ)
-	lines = JSON.parse_string(f.get_as_text())
+	for path in DIALOGUE_PATHS:
+		var f := FileAccess.open(path, FileAccess.READ)
+		lines.merge(JSON.parse_string(f.get_as_text()), true)
 
 
 ## Plays the lines for an event. once=true skips events Prop has already said this run.

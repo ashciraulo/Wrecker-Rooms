@@ -210,9 +210,10 @@ func _refresh_quota() -> void:
 	for t in q.tasks:
 		var mark := "x" if GameState.is_task_done(t) else " "
 		var prog := ""
-		if int(t.target) > 1:
-			prog = " %d/%d" % [GameState.task_progress(t), int(t.target)]
-		lines.append("%s%s [%s]" % [t.label, prog, mark])
+		var target := GameState.task_target(t)
+		if target > 1:
+			prog = " %d/%d" % [GameState.task_progress(t), target]
+		lines.append("%s%s [%s]" % [GameState.task_label(t), prog, mark])
 	quota_label.text = "\n".join(lines)
 
 

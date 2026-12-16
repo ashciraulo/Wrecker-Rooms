@@ -47,6 +47,8 @@ func _ready() -> void:
 			out_dir = a.substr(4)
 		elif a.begins_with("area="):
 			area = a.substr(5)
+		elif a == "wobble=off":
+			Art.set_wobble(false)
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	Prop.muted = true
 	_run.call_deferred()

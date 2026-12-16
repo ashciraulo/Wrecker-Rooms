@@ -66,7 +66,21 @@ func _workshop() -> Workshop:
 	return ws
 
 
+## Takes the real Wash Bay (and its horror) out of the tree, so the test area can stand in
+## its place. They are freed with the Workshop in _free().
+var _detached: Array[Node] = []
+
+
 func _with_area(ws: Workshop) -> TestArea:
+	var real := ws.get_area(&"wash_bay")
+	if real:
+		ws.areas.erase(real)
+		for n in ws.find_children("*", "AreaHorror", true, false):
+			if (n as AreaHorror).area == real:
+				n.get_parent().remove_child(n)
+				_detached.append(n)
+		real.get_parent().remove_child(real)
+		_detached.append(real)
 	var a := TestArea.new()
 	ws.add_area(a)
 	a.restore({})
@@ -79,6 +93,10 @@ func _free(ws: Node) -> void:
 		p.remove_from_group(&"loose_parts")
 	ws.queue_free()
 	await get_tree().process_frame
+	for n in _detached:
+		if is_instance_valid(n):
+			n.free()
+	_detached.clear()
 
 
 func test_area_lookup() -> void:

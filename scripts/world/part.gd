@@ -80,10 +80,15 @@ func attach_to(owner_car: Car) -> void:
 	collision_layer = Greybox.LAYER_WORLD
 	collision_mask = 0
 	position = def.position
-	for b in def.bolts:
+	var rust: float = owner_car.def.rust if owner_car.def else 0.0
+	for i in def.bolts.size():
 		var bolt := Bolt.new()
 		add_child(bolt)
-		bolt.setup(self, b, def.bolt_normal)
+		bolt.setup(self, def.bolts[i], def.bolt_normal)
+		# Which bolts are rusted is fixed by the car's colour and the bolt, so a saved car
+		# comes back with the same ones.
+		if rust > 0.0 and posmod(hash("%s|%s|%d" % [owner_car.body_color.to_html(false), def.id, i]), 1000) < int(rust * 1000.0):
+			bolt.set_rusted(true)
 		bolts.append(bolt)
 
 

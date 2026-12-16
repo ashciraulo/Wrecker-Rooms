@@ -36,6 +36,7 @@ var last_work_time := 0.0
 ## Interactables with get_hold_time() > 0 need the interact button held (e.g. scrapping a shell).
 var _hold_target: Object
 var _hold_t := 0.0
+var _hold_sound: AudioStreamPlayer3D
 
 
 func _ready() -> void:
@@ -268,7 +269,7 @@ func _update_work(delta: float) -> void:
 	var step := 0.25 if tool.speed < 2.0 else 0.06
 	if _tick_accum >= step:
 		_tick_accum = 0.0
-		Sfx.play_3d(&"creak" if tool.speed < 2.0 else &"tick", working[0].global_position, -12.0, 1.0, 0.15)
+		Sfx.play_3d(&"spanner_turn" if tool.speed < 2.0 else &"ratchet_click", working[0].global_position, -12.0, 1.0, 0.15)
 	var primary := working[0]
 	for b in working:
 		if b.work(amount):
@@ -323,6 +324,7 @@ func _interact() -> void:
 		if _target.has_method(&"get_hold_time") and _target.get_hold_time() > 0.0:
 			_hold_target = _target
 			_hold_t = 0.0
+			_hold_sound = Sfx.play_3d(&"scrap_charge", _target.global_position + Vector3.UP, -8.0, 1.0 / _target.get_hold_time(), 0.0)
 		else:
 			_target.interact(self)
 
@@ -334,6 +336,9 @@ func _update_hold(delta: float) -> bool:
 	if not is_instance_valid(_hold_target) or _target != _hold_target or not Input.is_action_pressed(&"interact") or not input_enabled:
 		_hold_target = null
 		work_progress.emit(0.0, false)
+		if is_instance_valid(_hold_sound):
+			_hold_sound.stop()
+			_hold_sound.queue_free()
 		return false
 	var need: float = _hold_target.get_hold_time()
 	if need <= 0.0:
@@ -403,6 +408,7 @@ func drop_one(throw: bool) -> void:
 	p.linear_velocity = velocity + forward * speed + Vector3.UP * (1.5 if throw else 0.0)
 	if throw:
 		p.angular_velocity = Vector3(randf_range(-3, 3), randf_range(-3, 3), randf_range(-3, 3))
+		Sfx.play_3d(&"throw", p.global_position, -10.0, 1.1 - p.def.weight * 0.1)
 	_layout_held(true)
 	hands_changed.emit()
 

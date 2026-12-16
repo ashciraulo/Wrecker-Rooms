@@ -64,7 +64,7 @@ func consume(part: Part) -> void:
 		GameState.bump_stat(StringName("delivered." + part.def.category))
 	GameState.bump_stat(&"delivered")
 	display.text = "+$%d" % value
-	Sfx.play_3d(&"clunk", mouth.global_position, -6.0, 0.7)
+	Sfx.play_3d(&"chute_swallow", mouth.global_position, -6.0, 1.0)
 	Sfx.play_3d(&"cash", mouth.global_position, -6.0, 1.0, 0.03)
 	Greybox.float_text(get_parent(), "+$%d" % value, mouth.global_position + global_basis * Vector3(0, 0.3, 0.8))
 	Prop.event("first_deposit")

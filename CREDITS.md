@@ -8,4 +8,4 @@ Every third-party asset gets a line here with its licence, checked before releas
 
 ## Assets
 
-None yet. All geometry, textures and sounds in the prototype are generated in code.
+None yet. All geometry, textures and sounds in the prototype are generated in code (sounds by `tools/audio/render_audio.py`, including the radio's hold music).

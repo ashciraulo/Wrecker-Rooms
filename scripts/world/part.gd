@@ -141,7 +141,7 @@ func detach() -> void:
 	_go_physical()
 	apply_central_impulse((out * 1.2 + Vector3.UP * 0.6) * mass * 0.6)
 	apply_torque_impulse(Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * mass * 0.1)
-	Sfx.play_3d(&"clunk", global_position, -2.0, 1.4 - def.weight * 0.25)
+	Sfx.play_3d(&"part_detach", global_position, -2.0, 1.25 - def.weight * 0.15)
 	if owner_car:
 		owner_car.on_part_detached(self)
 	if def.category != &"":
@@ -173,5 +173,5 @@ func _on_body_entered(_body: Node) -> void:
 	var speed := linear_velocity.length()
 	if speed > 1.2:
 		_clunk_cooldown = 0.25
-		var id := &"clang" if def.category in [&"doors", &"panels"] else &"clunk"
+		var id := &"clang" if def.category in [&"doors", &"panels"] else (&"thump" if def.category in [&"wheels", &"seats"] else &"clunk")
 		Sfx.play_3d(id, global_position, clampf(-14.0 + speed * 3.0, -14.0, 0.0), 1.3 - def.weight * 0.25)

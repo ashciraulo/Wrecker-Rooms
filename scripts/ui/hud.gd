@@ -74,7 +74,7 @@ func _ready() -> void:
 	_build_shop(root)
 	_build_pause(root)
 
-	GameState.cash_changed.connect(func(_c, d): if d > 0: Sfx.play_2d(&"tick", -18.0, 1.5))
+	GameState.cash_changed.connect(func(_c, d): if d > 0: Sfx.play_2d(&"cash_tick", -16.0))
 	GameState.tool_equipped.connect(func(_t): _refresh_tool())
 	GameState.quotas_changed.connect(_refresh_quota)
 	GameState.stats_changed.connect(_refresh_quota)
@@ -261,7 +261,7 @@ func _rebuild_shop() -> void:
 		var id: StringName = item.id
 		b.pressed.connect(func():
 			if GameState.buy(id):
-				Sfx.play_2d(&"cash", -4.0, 0.8)
+				Sfx.play_2d(&"purchase", -4.0)
 				_rebuild_shop()
 			else:
 				Sfx.play_2d(&"deny", -8.0))
@@ -309,7 +309,7 @@ func close_shop() -> void:
 
 func _build_pause(root: Control) -> void:
 	pause = PanelContainer.new()
-	_place(pause, Vector2(0.5, 0.5), Rect2(-130, -120, 260, 240))
+	_place(pause, Vector2(0.5, 0.5), Rect2(-140, -200, 280, 400))
 	pause.visible = false
 	pause.process_mode = Node.PROCESS_MODE_ALWAYS
 	root.add_child(pause)
@@ -327,6 +327,7 @@ func _build_pause(root: Control) -> void:
 	sens.value = 0.0025
 	sens.value_changed.connect(func(x): if player: player.mouse_sensitivity = x)
 	v.add_child(sens)
+	v.add_child(AudioSettings.new())
 	for entry in [["Resume", toggle_pause], ["Save", func(): GameState.save_game(); toggle_pause()],
 			["New game (wipes save)", func(): toggle_pause(); new_game_requested.emit()],
 			["Save and quit", func(): GameState.save_game(); get_tree().quit()]]:

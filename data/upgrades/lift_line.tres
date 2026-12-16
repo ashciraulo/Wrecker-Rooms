@@ -6,9 +6,9 @@
 script = ExtResource("1_up")
 id = &"lift_line"
 display_name = "Car lift line"
-price = 4000
+price = 300000
 description = "The car lifts bring a fresh car up into an empty bay faster. Each level halves the wait."
 max_level = 2
 price_growth = 2.0
 requires = &"undercroft_key"
-min_quota = 99
+min_quota = 10

@@ -66,7 +66,7 @@ func attach(p_player: Node3D) -> void:
 	beam.name = "TorchBeam"
 	beam.light_color = Color(1.0, 0.95, 0.82)
 	beam.light_energy = BEAM_ENERGY
-	beam.spot_range = 16.0
+	beam.spot_range = 18.0
 	beam.spot_angle = 24.0
 	beam.spot_angle_attenuation = 1.6
 	beam.spot_attenuation = 0.9
@@ -106,7 +106,7 @@ func _process(delta: float) -> void:
 	if player == null:
 		return
 	var dark := in_dark()
-	var at_charger := in_area() and not dark and area.charger_near(player.global_position)
+	var at_charger: bool = in_area() and not dark and area.charger_near(player.global_position)
 	if at_charger != charging:
 		charging = at_charger
 		charging_changed.emit(charging)

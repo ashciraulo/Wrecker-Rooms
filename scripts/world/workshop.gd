@@ -5,6 +5,7 @@ extends Node3D
 
 const CAR_PATHS := {&"hatchback": "res://data/cars/hatchback.tres", &"saloon": "res://data/cars/saloon.tres",
 	&"ute": "res://data/cars/ute.tres",
+	&"old_saloon": "res://data/cars/old_saloon.tres", &"old_ute": "res://data/cars/old_ute.tres",
 	&"line_saloon": "res://data/cars/line_saloon.tres", &"line_ute": "res://data/cars/line_ute.tres"}
 const BAYS := [Vector3(-6, 0, -3), Vector3(0, 0, -3), Vector3(6, 0, -3)]
 const RESPAWN_DELAY := 4.0
@@ -264,7 +265,7 @@ func _add_areas() -> void:
 	# Area 3, the Wash Bay:
 
 	# Area 4, the Undercroft:
-
+	add_area(Undercroft.new())
 	# Area 5, the Assembly:
 	add_area(Assembly.new())
 	pass
@@ -274,7 +275,7 @@ func _add_area_horror() -> void:
 	# Area 3, the Wash Bay:
 
 	# Area 4, the Undercroft:
-
+	add_child(UndercroftHorror.new(self, get_area(&"undercroft")))
 	# Area 5, the Assembly:
 	add_child(AssemblyHorror.new(self, get_area(&"assembly")))
 	pass

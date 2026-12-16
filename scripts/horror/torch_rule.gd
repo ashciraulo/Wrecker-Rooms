@@ -46,7 +46,8 @@ func setup(p_undercroft: Node, p_torch: UndercroftTorch, p_player: Node3D) -> vo
 	torch.rescued.connect(_on_rescued)
 	torch.low_battery.connect(func():
 		if not Prop.is_speaking() and torch.in_area():
-			Prop.event("torch_low_first") or Prop.event_random("torch_low"))
+			if not Prop.event("torch_low_first"):
+				Prop.event_random("torch_low"))
 
 
 func _count_for_day(day: int) -> int:

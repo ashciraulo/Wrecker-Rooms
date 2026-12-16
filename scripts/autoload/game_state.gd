@@ -45,6 +45,10 @@ const UPGRADE_PATHS := [
 	"res://data/upgrades/overdrive.tres",
 	"res://data/upgrades/overdrive_duration.tres",
 	"res://data/upgrades/overdrive_strength.tres",
+	"res://data/upgrades/undercroft_key.tres",
+	"res://data/upgrades/torch_battery.tres",
+	"res://data/upgrades/under_gofer.tres",
+	"res://data/upgrades/lift_line.tres",
 	"res://data/upgrades/assembly_key.tres",
 	"res://data/upgrades/line_arm.tres",
 	"res://data/upgrades/line_gofer.tres",
@@ -56,6 +60,7 @@ const POWERUP_PATHS := [
 ## Quota files in play order; their sets are joined into one list. Each set is tagged with
 ## the area its file belongs to.
 const QUOTA_PATHS := {"workshop": "res://data/quotas/workshop.json", "back_lot": "res://data/quotas/back_lot.json",
+	"undercroft": "res://data/quotas/undercroft.json",
 	"assembly": "res://data/quotas/assembly.json"}
 
 var tools: Array[ToolDef] = []

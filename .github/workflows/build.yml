@@ -64,6 +64,12 @@ jobs:
           ~/godot/godot --headless res://tests/run_horror_tests.tscn 2>&1 | tee horror-tests.log
           ! grep -E "SCRIPT ERROR" horror-tests.log
 
+      - name: Run Undercroft tests
+        run: |
+          set -o pipefail
+          ~/godot/godot --headless res://tests/run_undercroft_tests.tscn 2>&1 | tee undercroft-tests.log
+          ! grep -E "SCRIPT ERROR" undercroft-tests.log
+
       - name: Run Assembly tests
         run: |
           set -o pipefail
@@ -72,6 +78,9 @@ jobs:
 
       - name: Pacing simulator
         run: ~/godot/godot --headless -s res://tools/pacing_sim.gd 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Undercroft pacing simulator
+        run: ~/godot/godot --headless -s res://tools/pacing_sim_undercroft.gd 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Assembly pacing simulator
         run: ~/godot/godot --headless -s res://tools/pacing_sim_assembly.gd 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"

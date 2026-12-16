@@ -1,8 +1,8 @@
 class_name Undercroft
-extends Node3D
+extends WreckArea
 ## Area 4: the Undercroft. An underground car park that keeps going, under sodium lights
-## that fail in sections. Reached by the stairs under the Wash Bay's drain grate once the
-## Undercroft key is bought. See UndercroftLayout for the plan.
+## that fail in sections. Reached by the stairs under the Wash Bay once the Undercroft key is
+## bought. See UndercroftLayout for the plan.
 ##
 ## What's special here:
 ##   - light: every point is lit or dark (is_dark_point). The hub never fails; section A's
@@ -13,46 +13,219 @@ extends Node3D
 ##   - the payslip: at clock-out Prop docks your breaks (time at chargers) and the parts the
 ##     Auditor scattered, capped at PAYSLIP_CAP of what you earned down here that shift
 
-signal player_entered
-signal player_left
-
 const ORIGIN := Vector3(300, 0, 0)
-const BAYS_PER_ROW := 6
-const RESPAWN_DELAY := 10.0
-## Cars down here, with weights, per section: the dark end gets more utes (worth more).
+## Cars down here, with weights. The dark end gets more utes (worth more).
 const CAR_MIX_LIT := {&"old_saloon": 0.7, &"old_ute": 0.3}
 const CAR_MIX_DARK := {&"old_saloon": 0.4, &"old_ute": 0.6}
 const CAR_COLORS := [Color(0.36, 0.3, 0.22), Color(0.45, 0.42, 0.3), Color(0.3, 0.33, 0.3), Color(0.5, 0.44, 0.36),
 	Color(0.28, 0.24, 0.26), Color(0.55, 0.5, 0.4), Color(0.22, 0.26, 0.32), Color(0.48, 0.2, 0.14)]
-## Payslip: dollars docked per second of charging, and per scattered part, as a fraction of
-## an average part's value; never more than PAYSLIP_CAP of the shift's Undercroft earnings.
-const BREAK_RATE := 60.0
-const SCATTER_FINE := 900.0
+## Payslip: dollars docked per second of charging and per scattered part; never more than
+## PAYSLIP_CAP of the shift's Undercroft earnings.
+const BREAK_RATE := 1000.0
+const SCATTER_FINE := 5000.0
 const PAYSLIP_CAP := 0.08
+## Where the entry door stands when the Wash Bay doesn't offer a spot (Workshop space): a
+## temporary hook until the Wash Bay is in. See _build_entry_door.
+const FALLBACK_DOOR := Vector3(9.97, 0, -5.5)
+## Grade: crush the colour towards sodium orange and black.
+const GRADE := {"shadow_tone": Vector3(0.75, 0.62, 0.5), "highlight_tone": Vector3(1.05, 0.9, 0.7),
+	"saturation": 0.8, "contrast": 1.12}
 
 var layout: UndercroftLayout
 var torch: UndercroftTorch
-var player: Node3D
-var cars: Array = []
-var env: Environment
-var player_inside := false
+var entry_door: AreaDoor
 var ramp_loops := 0
 var _section_tweens: Dictionary = {}
 var _shift_earned_start := 0
-var _rng := RandomNumberGenerator.new()
 
 
-func _build_undercroft() -> void:
-	_rng.seed = 9031
+func _init() -> void:
+	area_id = &"undercroft"
+	display_name = "Undercroft"
+	stat_prefix = "under"
+	origin = ORIGIN
+	extent = UndercroftLayout.HALF
+	key_id = &"undercroft_key"
+	car_mix = CAR_MIX_LIT
+	car_colors = CAR_COLORS
+	respawn_delay_base = 10.0
+	respawn_upgrade = &"lift_line"
+	gofer_upgrade = &"under_gofer"
+	arrive_pos = UndercroftLayout.ARRIVE
+	arrive_yaw = PI
+	grade = GRADE
+	for sz in [-1.0, 1.0]:
+		for x in UndercroftLayout.BAY_X:
+			bays.append({"pos": Vector3(x, 0, sz * UndercroftLayout.ROW_Z), "yaw": -sz * PI / 2})
+
+
+func _make_environment() -> Environment:
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.0, 0.0, 0.0)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.55, 0.42, 0.3)
+	e.ambient_light_energy = 0.06
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.tonemap_exposure = 1.1
+	e.fog_enabled = true
+	e.fog_mode = Environment.FOG_MODE_DEPTH
+	e.fog_light_color = Color(0.0, 0.0, 0.0)
+	e.fog_density = 1.0
+	e.fog_depth_begin = 6.0
+	e.fog_depth_end = 30.0
+	e.fog_depth_curve = 1.4
+	return e
+
+
+func _build() -> void:
 	layout = UndercroftLayout.new(self)
 	layout.build()
 	layout.number_ramp(2)
-	cars.resize(2 * BAYS_PER_ROW)
+	add_hub(UndercroftLayout.HUB_CHUTE, 0.0)
+	_light_hub_props()
 	torch = UndercroftTorch.new()
 	torch.area = self
 	add_child(torch)
 	GameState.shift_started.connect(func(_d): _shift_earned_start = GameState.get_stat(&"under_earned"))
 	GameState.clocked_out.connect(_on_clocked_out)
+	_late_setup.call_deferred()
+
+
+## Things that need the player and the other areas, which exist only once the Workshop has
+## finished building.
+func _late_setup() -> void:
+	if workshop and workshop.player:
+		torch.attach(workshop.player)
+	_build_entry_door()
+
+
+func _physics_process(_delta: float) -> void:
+	if player_inside:
+		_update_ramp()
+		_reset_ramp_signs()
+
+
+func _light_hub_props() -> void:
+	# The catalogue and clock sit under the hub lamps; a sign over the Chute.
+	Greybox.label(self, "STAFF  P1", UndercroftLayout.HUB_CHUTE + Vector3(0, 2.75, -0.6), 0.008, Color(0.95, 0.6, 0.2), 64)
+
+
+## The door down to the car park. It belongs in the Wash Bay (under the drain grate); until
+## the Wash Bay is in, it stands in the Workshop's east wall. To rewire: the Wash Bay area
+## implements undercroft_door_spot() -> Transform3D (area space, door facing +Z).
+func _build_entry_door() -> void:
+	if entry_door:
+		return
+	var host: Node3D = workshop
+	var xf := Transform3D(Basis(Vector3.UP, -PI / 2), FALLBACK_DOOR)
+	var wash := workshop.get_area(&"wash_bay")
+	if wash and wash.has_method(&"undercroft_door_spot"):
+		host = wash
+		xf = wash.undercroft_door_spot()
+	entry_door = AreaDoor.new()
+	entry_door.name = "UndercroftDoor"
+	entry_door.workshop = workshop
+	entry_door.key_id = key_id
+	entry_door.label_text = "STAIRS  P1"
+	entry_door.prompt_text = "[E] Down to the Undercroft"
+	entry_door.locked_text = "Locked. STAFF ONLY."
+	entry_door.leaf_color = Color(0.5, 0.42, 0.3)
+	entry_door.arrive_event = "enter_undercroft"
+	entry_door.target_pos = to_global(arrive_pos)
+	entry_door.target_yaw = arrive_yaw
+	host.add_child(entry_door)
+	entry_door.transform = xf
+	# The way back up: a door at the foot of the stairwell, to just in front of the entry door.
+	var back := AreaDoor.new()
+	back.name = "StairsUp"
+	back.workshop = workshop
+	back.label_text = "STAIRS  UP"
+	back.prompt_text = "[E] Back up the stairs"
+	back.leaf_color = Color(0.5, 0.42, 0.3)
+	back.target_pos = entry_door.global_transform * Vector3(0, 0.05, 1.2)
+	back.target_yaw = entry_door.global_rotation.y
+	add_child(back)
+	back.position = UndercroftLayout.STAIRS + Vector3(0, 0, -1.2)
+
+
+## New cars come up on the bay's lift: the floor plate rises with the car.
+func _arrive(car: Car, bay: int) -> void:
+	var y := car.position.y
+	car.position.y = y - 1.8
+	var tw := car.create_tween()
+	tw.tween_interval(0.4)
+	tw.tween_property(car, "position:y", y, 2.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	Sfx.play_3d(&"car_rise", car.global_position, -4.0, 0.75, 0.05)
+	Sfx.play_3d(&"building_creak", car.global_position + Vector3.UP, -8.0, 0.6, 0.1)
+	if player_inside and not GameState.flags.get("said.first_under_car", false):
+		Prop.event("first_under_car")
+
+
+## Bays in the dark get more of the older utes.
+func spawn_car(bay: int, kind: StringName = &"", removed: Array = [], color: Variant = null, animate: bool = true) -> Car:
+	if kind == &"":
+		car_mix = CAR_MIX_DARK if bays[bay].pos.x > 3.75 else CAR_MIX_LIT
+	return super(bay, kind, removed, color, animate)
+
+
+func _on_player_inside(inside: bool) -> void:
+	# Between shifts nothing is at stake: leaving tops the torch up.
+	if not inside and not GameState.shift_active:
+		torch.refill()
+
+
+func _on_part_consumed(part: Part, value: int) -> void:
+	super(part, value)
+	if part.def.category == &"belongings":
+		Prop.event("first_belongings")
+
+
+## Routing in the car park: out of the bay row to the aisle's centre line (between the
+## pillars), along it, then into the destination's row.
+func gofer_route(from: Vector3, dest: Vector3) -> Array[Vector3]:
+	var a := to_local(from)
+	var d := to_local(dest)
+	var pts: Array[Vector3] = []
+	if absf(a.z) > 5.5:
+		var ax := _lane_x(a.x)
+		if absf(ax - a.x) > 0.3:
+			pts.append(Vector3(ax, 0, a.z))
+		pts.append(Vector3(ax, 0, 0))
+	elif absf(a.z) > 1.5:
+		pts.append(Vector3(a.x, 0, 0))
+	if absf(d.z) > 5.5:
+		var dx := _lane_x(d.x)
+		pts.append(Vector3(dx, 0, 0))
+		pts.append(Vector3(dx, 0, d.z))
+	elif absf(d.z) > 1.5:
+		pts.append(Vector3(d.x, 0, 0))
+	pts.append(Vector3(d.x, 0, d.z))
+	var out: Array[Vector3] = []
+	for p in pts:
+		out.append(to_global(p) * Vector3(1, 0, 1))
+	return out
+
+
+## An x on the line through the nearest gap between pillars, so a Gofer never clips one.
+func _lane_x(x: float) -> float:
+	var best: float = UndercroftLayout.BAY_X[0]
+	for bx in UndercroftLayout.BAY_X + [-22.5]:
+		if absf(bx - x) < absf(best - x):
+			best = bx
+	return clampf(x, best - 2.6, best + 2.6)
+
+
+func _save_extra() -> Dictionary:
+	return {"ramp_loops": int(GameState.get_stat(&"ramp_loops"))}
+
+
+## Index of this area's first quota set in GameState.quota_sets (or -1).
+func first_quota_index() -> int:
+	for i in GameState.quota_sets.size():
+		if GameState.quota_sets[i].get("area", "") == "undercroft":
+			return i
+	return -1
 
 
 # --- Where things are -----------------------------------------------------------------------
@@ -222,6 +395,7 @@ func _kill_section_tween(id: String) -> void:
 ## Past LOOP_AT on the ramp, the player is moved back up a whole number of periods: the
 ## corridor looks the same, but the level signs now count further down.
 func _update_ramp() -> void:
+	var player := workshop.player
 	if player == null:
 		return
 	var l := to_local(player.global_position)
@@ -240,6 +414,7 @@ func _update_ramp() -> void:
 
 ## Back at the top, the signs go back to normal (so the next walk down starts at P2 again).
 func _reset_ramp_signs() -> void:
+	var player := workshop.player
 	if ramp_loops > 0 and player and to_local(player.global_position).x < UndercroftLayout.HALF.x - 2.0:
 		ramp_loops = 0
 		layout.number_ramp(2)

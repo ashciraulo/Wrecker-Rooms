@@ -1,5 +1,5 @@
 class_name UndercroftHorror
-extends Node3D
+extends AreaHorror
 ## The Undercroft's horror, on top of the shared director, blackout and Overtime. Adds:
 ##   - the area's rule, TorchRule: never let your torch die in an unlit section
 ##   - the Overtime down here: it comes up the ramp or out of the dark rows
@@ -8,66 +8,55 @@ extends Node3D
 ##     part dragged off into the dark (Prop charges you for it on the payslip), a knock in
 ##     the pipes
 ##   - the story scare when the third quota set is done: every light goes, Prop talks
-## Added by the Workshop after the other areas' horror.
+## Added by the Workshop in _add_area_horror().
 
 ## Where the Overtime comes from down here (Undercroft space).
-const ENTRIES := [Vector3(29.0, 0, 0), Vector3(27.0, 0, -12.0), Vector3(27.0, 0, 12.0), Vector3(-22.5, 0, -13.5)]
+const ENTRIES := [Vector3(29.0, 0, 0), Vector3(27.0, 0, -12.0), Vector3(27.0, 0, 12.0)]
 const BLACKOUT_SET := 2  # index within the Undercroft's quota sets (the third set)
 const BLACKOUT_TIME := 14.0
 
-var workshop: Node3D
-var undercroft: Node3D
-var director: HorrorDirector
-var overtime: OvertimeThreat
+var undercroft: Undercroft
 var rule: TorchRule
 ## Parts dragged off this shift (Prop deducts for them).
 var scattered := 0
-var _rng := RandomNumberGenerator.new()
 var _follow_steps := 0.0
 var _follow_left := 0
 var _was_moving := false
 var _blackout_running := false
 
 
-func _init(p_workshop: Node3D = null, p_undercroft: Node3D = null) -> void:
-	workshop = p_workshop
-	undercroft = p_undercroft
+func _setup() -> void:
 	name = "UndercroftHorror"
-
-
-func _ready() -> void:
-	_rng.randomize()
-	if workshop == null:
-		workshop = get_parent()
-	var wh := workshop.get_node_or_null("Horror")
-	director = wh.director if wh else HorrorDirector.find(get_tree())
-	overtime = wh.overtime if wh else null
-
+	undercroft = area as Undercroft
+	dusk_bg = Color(0, 0, 0)
+	dusk_ambient = 0.01
 	rule = TorchRule.new()
 	add_child(rule)
 	rule.setup(undercroft, undercroft.torch, workshop.player)
-
+	for e in ENTRIES:
+		add_entry(e)
+	_rule_sign()
 	GameState.shift_started.connect(func(_d): scattered = 0)
 	GameState.quota_set_completed.connect(_on_quota_set_completed)
-
 	if director:
 		for m in get_tree().get_nodes_in_group(&"glimpse_spots"):
 			if undercroft.is_ancestor_of(m):
 				director.register_spot(&"under_glimpse", m.global_position)
-		director.register_event(&"under_glimpse", _beam_glimpse, 1.2, 1, 200.0)
-		director.register_event(&"sodium_stutter", _sodium_stutter, 0.9, 1)
-		director.register_event(&"headlights", _headlights, 0.8, 1)
-		director.register_event(&"follow_steps", _start_follow_steps, 1.0, 1)
-		director.register_event(&"part_dragged", _part_dragged, 0.8, 1, 120.0)
-		director.register_event(&"pipe_knock", _pipe_knock, 0.7, 1)
+	register(&"under_glimpse", _beam_glimpse, 1.2, 1, 200.0)
+	register(&"sodium_stutter", _sodium_stutter, 0.9, 1)
+	register(&"headlights", _headlights, 0.8, 1)
+	register(&"follow_steps", _start_follow_steps, 1.0, 1)
+	register(&"part_dragged", _part_dragged, 0.8, 1, 120.0)
+	register(&"pipe_knock", _pipe_knock, 0.7, 1)
 
 
-## Overtime entries for when the player is down here.
-func overtime_entries() -> Array[Vector3]:
-	var out: Array[Vector3] = []
-	for e in ENTRIES:
-		out.append(undercroft.to_global(e))
-	return out
+## The house rule, stencilled on the hub wall by the stairs.
+func _rule_sign() -> void:
+	var base := Vector3(-27.0, 2.1, -16.95)
+	var lines := [["CAR PARK RULE", 0.0028, Color(0.75, 0.12, 0.08), 0.12], ["NEVER LET YOUR TORCH", 0.0024, Color(0.9, 0.88, 0.8), 0.0],
+		["DIE IN THE DARK", 0.0024, Color(0.9, 0.88, 0.8), -0.12]]
+	for line in lines:
+		Greybox.label(undercroft, line[0], base + Vector3(0, line[3], 0), line[1], line[2], 48)
 
 
 func _player() -> Node3D:
@@ -80,11 +69,7 @@ func _in_area() -> bool:
 
 
 func _view_dot(pos: Vector3) -> float:
-	var p := _player()
-	if p == null or not ("camera" in p) or p.camera == null:
-		return 0.0
-	var cam: Camera3D = p.camera
-	return (-cam.global_basis.z).dot((pos - cam.global_position).normalized())
+	return view_dot(pos)
 
 
 func _process(delta: float) -> void:
@@ -283,15 +268,13 @@ func _pipe_knock() -> bool:
 func _on_quota_set_completed(index: int) -> void:
 	if index != undercroft.first_quota_index() + BLACKOUT_SET or not _in_area():
 		return
-	var wh := workshop.get_node_or_null("Horror")
-	if wh == null or wh.blackout == null:
-		return
-	run_blackout(wh.blackout)
+	if blackout:
+		run_blackout(blackout)
 
 
 ## Every light in the car park goes at once. The torch is topped up first: this one is a
 ## scare, not a failure.
-func run_blackout(blackout: Blackout) -> void:
+func run_blackout(bo: Blackout) -> void:
 	if _blackout_running:
 		return
 	_blackout_running = true
@@ -301,12 +284,12 @@ func run_blackout(blackout: Blackout) -> void:
 	var tw := create_tween()
 	tw.tween_interval(2.5)
 	tw.tween_callback(func():
-		blackout.all_off()
+		bo.all_off()
 		Prop.clear()
 		Prop.event("uc_blackout"))
 	tw.tween_interval(BLACKOUT_TIME)
 	tw.tween_callback(func():
-		blackout.restore()
+		bo.restore()
 		_blackout_running = false
 		if director:
 			director.end_threat(&"uc_blackout")

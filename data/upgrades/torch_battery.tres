@@ -6,9 +6,9 @@
 script = ExtResource("1_up")
 id = &"torch_battery"
 display_name = "Torch battery"
-price = 3000
+price = 80000
 description = "A bigger cell for the torch: 35 more seconds of light in the dark. Fewer breaks."
 max_level = 3
 price_growth = 2.2
 requires = &"undercroft_key"
-min_quota = 99
+min_quota = 10

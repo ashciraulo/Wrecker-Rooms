@@ -57,6 +57,8 @@ const LOOP_SHIFT := 24.0
 
 ## Where the stairs from the Wash Bay come down (north-west corner) and where you arrive.
 const STAIRS := Vector3(-22.5, 0, -14.6)
+## The Chute, in the hub, facing south (board, clock and catalogue line up beside it).
+const HUB_CHUTE := Vector3(-20.0, 0, -4.0)
 const ARRIVE := Vector3(-22.5, 0.05, -11.0)
 
 var root: Node3D
@@ -236,9 +238,9 @@ func _lamp(section: String, pos: Vector3) -> void:
 	var light := OmniLight3D.new()
 	light.name = "Sodium_%s_%d" % [section, section_nodes[section].lights.size()]
 	light.light_color = SODIUM
-	light.light_energy = 1.5 if section.begins_with("pillar") else 1.25
-	light.omni_range = 4.6 if section.begins_with("pillar") else 7.5
-	light.omni_attenuation = 1.2
+	light.light_energy = 2.6 if section.begins_with("pillar") else 3.2
+	light.omni_range = 5.0 if section.begins_with("pillar") else 9.5
+	light.omni_attenuation = 0.9
 	light.shadow_enabled = false
 	light.position = pos + Vector3(0, -0.3, 0)
 	light.add_to_group(&"area_lights")

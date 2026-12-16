@@ -21,8 +21,7 @@ class TimeClock extends Node3D:
 
 	func interact(_player) -> void:
 		GameState.save_game()
-		Sfx.play_3d(&"clunk", global_position, -4.0, 1.6)
-		Sfx.play_3d(&"tick", global_position, 0.0, 0.8)
+		Sfx.play_3d(&"clock_punch", global_position, -2.0, 1.0, 0.03)
 		Greybox.float_text(get_parent(), "Saved", global_position + Vector3(0, 0.5, 0.3), Color(0.7, 1.0, 0.7))
 		if not Prop.is_speaking():
 			Prop.event("clock", false)
@@ -46,7 +45,7 @@ class ShopTerminal extends Node3D:
 		return "[E] Parts & tools catalogue"
 
 	func interact(_player) -> void:
-		Sfx.play_3d(&"tick", global_position, -4.0)
+		Sfx.play_3d(&"terminal_beep", global_position, -8.0, 1.0, 0.0)
 		opened.emit()
 
 

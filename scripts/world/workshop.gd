@@ -52,11 +52,9 @@ func _ready() -> void:
 	rect.material = sm
 	post.add_child(rect)
 	add_child(post)
-	var hum := AudioStreamPlayer.new()
-	hum.stream = Sfx.sounds[&"hum"]
-	hum.volume_db = -30.0
-	hum.autoplay = true
-	add_child(hum)
+	var ambience := WorkshopAmbience.new()
+	ambience.name = "Ambience"
+	add_child(ambience)
 
 	GameState.item_bought.connect(func(_id): sync_gofers())
 	var save := GameState.load_game(save_path) if use_save else {}
@@ -103,7 +101,7 @@ func spawn_car(bay: int, removed: Array = [], color: Variant = null, rise: bool 
 		car.position.y = -1.6
 		var tw := car.create_tween()
 		tw.tween_property(car, "position:y", 0.0, 2.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		Sfx.play_3d(&"crush", BAYS[bay], -10.0, 0.6)
+		Sfx.play_3d(&"car_rise", BAYS[bay], -6.0, 1.0, 0.05)
 	return car
 
 

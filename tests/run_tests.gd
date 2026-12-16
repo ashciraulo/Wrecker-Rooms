@@ -458,109 +458,102 @@ func test_failure_reload() -> void:
 	gs.delete_save(path)
 
 
-## Every body's shell (with its visual dressing) closes the sides, arches, B-pillar and rear,
-## so stripping parts never leaves holes that aren't meant to be there. Checks mesh bounds,
-## not pixels. tools/capture_cars.tscn renders the same bodies for a visual check.
+## Every body closes its sides, has open wheel cutouts with arch lips, a B-pillar down to the
+## sill and a closed rear, so stripping parts never shows holes that aren't meant to be there.
+## Casts rays at the visible shell meshes (glass excluded). tools/capture_cars.tscn renders
+## the same bodies for a visual check.
 func test_car_shells() -> void:
 	var dir := DirAccess.open("res://data/cars")
 	for f in dir.get_files():
 		if not f.ends_with(".tres"):
 			continue
 		var def: CarDef = load("res://data/cars/" + f)
+		check(not def.body.is_empty(), "%s has body dimensions" % def.id)
+		if def.body.is_empty():
+			continue
 		var car := Car.new()
 		get_tree().root.add_child(car)
 		car.build(def, [], def.body_color)
-		var boxes: Array[AABB] = []
-		_collect_aabbs(car.shell, boxes)
-		var floor_top := def.shell_boxes[0].y + def.shell_boxes[1].y / 2.0
-		var hw := def.shell_boxes[1].z / 2.0
-		var x_min := INF
-		var x_max := -INF
-		for b in boxes:
-			x_min = minf(x_min, b.position.x)
-			x_max = maxf(x_max, b.end.x)
-		var belt := INF
-		var doors: Array[Vector2] = []
-		var wheels: Array = []
-		var has_tailgate := false
-		for pd in def.parts:
-			if pd.category == &"doors":
-				belt = minf(belt, pd.position.y + pd.size.y / 2.0)
-				doors.append(Vector2(pd.position.x - pd.size.x / 2.0, pd.position.x + pd.size.x / 2.0))
-			elif pd.shape == "wheel":
-				wheels.append([pd.position.x, pd.size.x / 2.0, signf(pd.position.z)])
-			elif pd.id == &"tailgate":
-				has_tailgate = true
+		var tris := PackedVector3Array()
+		_collect_tris(car.shell, tris)
+		var d := CarBody.dims(def)
 		var name := String(def.id)
-		var cov := func(p: Vector3, zlo: float, zhi: float) -> bool:
-			for b in boxes:
-				if p.x >= b.position.x - 0.01 and p.x <= b.end.x + 0.01 and p.y >= b.position.y - 0.01 and p.y <= b.end.y + 0.01 \
-						and b.end.z >= zlo and b.position.z <= zhi:
-					return true
-			return false
-		# Sides: everything that isn't a door or a wheel is body panel.
+		var sz := d.side_z
+		# First hit of a ray along `dir` from `from`, or null.
+		var hit := func(from: Vector3, dir: Vector3) -> Variant:
+			var best: Variant = null
+			var best_t := INF
+			for i in range(0, tris.size(), 3):
+				var h = Geometry3D.ray_intersects_triangle(from, dir, tris[i], tris[i + 1], tris[i + 2])
+				if h != null and (h - from).length() < best_t:
+					best_t = (h - from).length()
+					best = h
+			return best
+		# Side at (x, y) on `side` is closed if a ray from outside hits within the body band.
+		var side_closed := func(x: float, y: float, side: float, depth: float) -> bool:
+			var h = hit.call(Vector3(x, y, side * 4.0), Vector3(0, 0, -side))
+			return h != null and absf(h.z) >= sz - depth
+		# Sides: everything that isn't a door or a wheel cutout is body panel.
 		var holes := 0
 		for side in [-1.0, 1.0]:
-			var zlo: float = (hw - 0.12) if side > 0 else -(hw + 0.06)
-			var zhi: float = (hw + 0.06) if side > 0 else -(hw - 0.12)
-			var x := x_min + 0.2
-			while x < x_max - 0.2:
+			var x := d.tail + 0.05
+			while x < d.nose - 0.05:
 				var skip := false
-				for d in doors:
-					if x > d.x - 0.03 and x < d.y + 0.03:
+				for dr in d.doors:
+					if x > dr.x - 0.03 and x < dr.y + 0.03:
 						skip = true
-				for w in wheels:
-					if absf(x - w[0]) < w[1] + 0.12:
+				for wx in [d.wb, -d.wb]:
+					if absf(x - wx) < d.arch_r + 0.08:
 						skip = true
 				if not skip:
-					var y := floor_top + 0.06
-					while y < belt - 0.2:
-						if not cov.call(Vector3(x, y, 0), zlo, zhi):
+					var y := d.sill_y + 0.04
+					var top := d.belt - (0.15 if d.style == "ute" else 0.04)
+					while y < top:
+						if not side_closed.call(x, y, side, 0.1):
 							holes += 1
-						y += 0.1
-				x += 0.1
+						y += 0.08
+				x += 0.08
 		check(holes == 0, "%s: no holes in the side panels (%d open points)" % [name, holes])
-		# Arches: something over every wheel, at the side.
-		var arches := 0
-		for w in wheels:
-			# Must stand proud of the body side, where it reads as an arch over the tyre.
-			var z0: float = w[2] * (hw + 0.03)
-			var z1: float = w[2] * (hw + 0.1)
-			if cov.call(Vector3(w[0], 2.0 * w[1] + 0.04, 0), minf(z0, z1), maxf(z0, z1)):
-				arches += 1
-		check(arches == wheels.size(), "%s: an arch over every wheel (%d of %d)" % [name, arches, wheels.size()])
-		# B-pillar: runs from the sill to the roof between front and rear doors.
-		if doors.size() >= 4:
-			var seam := INF
-			for a in doors:
-				for b in doors:
-					if a.x > b.y - 0.1 and a.x < b.y + 0.1 and a != b:
-						seam = (a.x + b.y) / 2.0
+		# Wheel cutouts: open at the body side around the tyre, with a lip proud of the panel above.
+		var shut := 0
+		var lips := 0
+		for wx in [d.wb, -d.wb]:
 			for side in [-1.0, 1.0]:
-				var z: float = side * (hw - 0.04)
-				check(cov.call(Vector3(seam, floor_top + 0.15, 0), z - 0.05, z + 0.05) and cov.call(Vector3(seam, belt - 0.1, 0), z - 0.05, z + 0.05),
-					"%s: B-pillar reaches down to the sill" % name)
-		# Rear: closed between the floor and the boot once the bumper is off (a ute's tray is open).
-		if not has_tailgate:
-			var rear_holes := 0
-			var z := -hw + 0.25
-			while z < hw - 0.25:
-				var y := floor_top + 0.03
-				while y < belt - 0.1:
-					var hit := false
-					for b in boxes:
-						if b.position.x <= x_min + 0.3 and b.position.y <= y and b.end.y >= y and b.position.z <= z and b.end.z >= z:
-							hit = true
-					if not hit:
-						rear_holes += 1
-					y += 0.05
-				z += 0.2
-			check(rear_holes == 0, "%s: rear panel closes the gap above the floor (%d open points)" % [name, rear_holes])
+				# Points inside the cutout above the floor pan (the floor's edge runs through the hubs).
+				var fy := d.floor_top + 0.04
+				for p in [Vector2(wx, maxf(d.wr * 1.4, fy)), Vector2(wx - d.wr * 0.75, fy), Vector2(wx + d.wr * 0.75, fy), Vector2(wx, d.wr * 1.9)]:
+					if side_closed.call(p.x, p.y, side, 0.12):
+						shut += 1
+				var h = hit.call(Vector3(wx, d.wr + d.arch_r + 0.02, side * 4.0), Vector3(0, 0, -side))
+				if h != null and absf(h.z) > sz + 0.01:
+					lips += 1
+		check(shut == 0, "%s: wheel cutouts are open, no panel over the tyres (%d closed points)" % [name, shut])
+		check(lips == 4, "%s: an arch lip over every wheel (%d of 4)" % [name, lips])
+		# B-pillar from the sill to the roof between two doors.
+		if d.doors.size() >= 2:
+			var seam: float = (d.doors[0].x + d.doors[1].y) / 2
+			for side in [-1.0, 1.0]:
+				check(side_closed.call(seam, d.floor_top + 0.1, side, 0.1) and side_closed.call(seam, d.belt + 0.2, side, 0.1),
+					"%s: B-pillar runs from the sill to the roof" % name)
+		# Rear: closed from the floor up, below any hatch or tailgate opening.
+		var rear_holes := 0
+		var z := -sz + 0.2
+		while z < sz - 0.2:
+			var y := d.sill_y + 0.04
+			while y < minf(d.belt - 0.05, d.rear_open_y - 0.02):
+				var h = hit.call(Vector3(d.tail - 3.0, y, z), Vector3.RIGHT)
+				if h == null or h.x > d.tail + 0.3:
+					rear_holes += 1
+				y += 0.06
+			z += 0.2
+		check(rear_holes == 0, "%s: rear panel is closed above the floor (%d open points)" % [name, rear_holes])
 		car.free()
 
 
-func _collect_aabbs(n: Node, out: Array[AABB]) -> void:
+func _collect_tris(n: Node, out: PackedVector3Array) -> void:
 	for c in n.get_children():
 		if c is MeshInstance3D and c.mesh != null and not (c.material_override is StandardMaterial3D):
-			out.append(c.global_transform * c.get_aabb())
-		_collect_aabbs(c, out)
+			var xf: Transform3D = c.global_transform
+			for v in c.mesh.get_faces():
+				out.append(xf * v)
+		_collect_tris(c, out)

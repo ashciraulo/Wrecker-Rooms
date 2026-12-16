@@ -213,3 +213,43 @@ static func wedge(parent: Node3D, base_center: Vector3, size_x: float, size_z: f
 ## Floor-standing label with the house font settings.
 static func sign_text(parent: Node3D, text: String, pos: Vector3, pixel_size: float, color: Color, font_size := 32) -> Label3D:
 	return Greybox.label(parent, text, pos, pixel_size, color, font_size)
+
+
+## A flat polygon (in the XY plane, any winding, may be concave) extruded along Z from z0 to z1.
+## Used for car panels with wheel cutouts and sloped pillars.
+static func extrude(parent: Node3D, poly: PackedVector2Array, z0: float, z1: float, material: Material) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if Geometry2D.is_polygon_clockwise(poly):
+		poly.reverse()
+	var tris := Geometry2D.triangulate_polygon(poly)
+	# Caps: +Z face counter-clockwise seen from +Z, -Z face the other way round.
+	for i in range(0, tris.size(), 3):
+		for k in [0, 1, 2]:
+			var p := poly[tris[i + k]]
+			st.set_normal(Vector3.BACK)
+			st.set_uv(p)
+			st.add_vertex(Vector3(p.x, p.y, z1))
+		for k in [2, 1, 0]:
+			var p := poly[tris[i + k]]
+			st.set_normal(Vector3.FORWARD)
+			st.set_uv(p)
+			st.add_vertex(Vector3(p.x, p.y, z0))
+	# Walls.
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var e := b - a
+		if e.length() < 0.0001:
+			continue
+		var n := Vector3(e.y, -e.x, 0).normalized()
+		var quad := [Vector3(a.x, a.y, z0), Vector3(b.x, b.y, z0), Vector3(b.x, b.y, z1), Vector3(a.x, a.y, z1)]
+		for idx in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(n)
+			st.set_uv(Vector2(quad[idx].z, quad[idx].y))
+			st.add_vertex(quad[idx])
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = material
+	parent.add_child(mi)
+	return mi

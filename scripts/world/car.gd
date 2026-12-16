@@ -26,7 +26,8 @@ func build(car_def: CarDef, already_removed: Array = [], color: Variant = null) 
 	for i in range(0, def.shell_boxes.size(), 2):
 		var c := def.shell_boxes[i]
 		var s := def.shell_boxes[i + 1]
-		Art.box(shell, c, s, PartLook.shell_material(i / 2, c, s, body_color))
+		if not PartLook.drawn_by_body(def, c, s):
+			Art.box(shell, c, s, PartLook.shell_material(i / 2, c, s, body_color))
 		Greybox.box_shape(shell, c, s)
 	PartLook.dress_shell(shell, def, body_color)
 	for pd in def.parts:

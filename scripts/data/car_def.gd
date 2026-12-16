@@ -12,7 +12,7 @@ extends Resource
 @export var shell_value: int = 15
 ## Body dimensions for bodies made by tools/make_cars.gd (length, width, cabin_front,
 ## cabin_rear, floor_y, belt_y, roof_y, style). PartLook uses them to dress the shell.
-## Empty for hand-made bodies like the hatchback.
+## Body dimensions and style for CarBody (scripts/visual/car_body.gd), which draws the visible body.
 @export var body: Dictionary = {}
 
 

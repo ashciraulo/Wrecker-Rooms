@@ -25,7 +25,7 @@ First-person incremental horror. Strip cars for parts in a workshop that slowly 
 
 ## What's in the prototype
 
-- **Wrecking:** look at a bolt and hold the button; progress is kept if you let go. Parts come off in order (bonnet before battery, bumper and bonnet before radiator, door before seat). Each car has 18 parts and 61 bolts.
+- **Wrecking:** look at a bolt and hold the button; progress is kept if you let go. Parts come off in order (bonnet before battery, bumper and bonnet before radiator, door before seat). Each car has 18 parts and 59 bolts.
 - **Carrying:** two hands. A light part takes one hand, a wheel or door takes both. Engines need the engine hoist and slow you right down.
 - **The Chute:** feed it from your hands or throw parts in. Hold E on a stripped shell to send it to the crusher, and a new car rises out of the floor.
 - **Shop:** dual spanners ($120), engine hoist ($250), ratchet ($450), then the sack trolley (carry four), Gofers (up to three) and Gofer motors (+30% speed a level). Items appear as quotas unlock them; repeatable upgrades get pricier each level.

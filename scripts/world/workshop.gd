@@ -229,10 +229,10 @@ func _build_room() -> void:
 	for w in [[Vector3(0, H / 2, -D - 0.1), Vector3(W * 2, H, 0.2)], [Vector3(0, H / 2, D + 0.1), Vector3(W * 2, H, 0.2)],
 			[Vector3(-W - 0.1, H / 2, 0), Vector3(0.2, H, D * 2)], [Vector3(W + 0.1, H / 2, 0), Vector3(0.2, H, D * 2)]]:
 		Art.solid(self, w[0], w[1], wall)
-		var band_size: Vector3 = w[1] + Vector3(0.02, 0, 0.02)
+		var band_size: Vector3 = w[1] + Vector3(0.08, 0, 0.08)
 		band_size.y = 1.3
 		Art.box(self, Vector3(w[0].x, 0.65, w[0].z), band_size, wall_lower)
-		var trim_size: Vector3 = w[1] + Vector3(0.05, 0, 0.05)
+		var trim_size: Vector3 = w[1] + Vector3(0.12, 0, 0.12)
 		trim_size.y = 0.05
 		Art.box(self, Vector3(w[0].x, 1.3, w[0].z), trim_size, trim)
 	_build_roof(W, D, H)
@@ -397,7 +397,7 @@ func _build_props() -> void:
 		Art.box(self, Vector3(-W + 0.4, 0.43 + (i % 3) * 0.8 + h / 2, -5.4 + i * 0.4), Vector3(0.45, h, 0.32), card)
 	Art.cylinder(self, Vector3(-W + 0.4, 2.98, -3.0), 0.12, 0.3, Art.paint(Color(0.15, 0.3, 0.6), "painted_metal"), 8)  # oil can
 	_bench(Vector3(-W + 0.5, 0.45, 3.0), Vector3(0.9, 0.9, 3.0))
-	Art.box(self, Vector3(-W + 0.02, 1.8, 3.0), Vector3(0.02, 1.2, 2.6), Art.surface("pegboard"))
+	Art.box(self, Vector3(-W + 0.05, 1.8, 3.0), Vector3(0.02, 1.2, 2.6), Art.surface("pegboard"))
 	var steel := Art.surface("steel")
 	for i in 6:
 		# Spanners on the pegboard, smallest to largest.

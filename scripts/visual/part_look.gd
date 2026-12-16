@@ -73,6 +73,10 @@ static func add_details(part: Node3D, def: PartDef, color: Color) -> void:
 		for i in 4:
 			Art.box(part, Vector3(-s.x * 0.3 + i * s.x * 0.2, s.y * 0.3, s.z * 0.5 + 0.03), Vector3(0.06, 0.06, 0.06), Art.surface("steel"))
 		Art.cylinder(part, Vector3(s.x * 0.5 + 0.03, -s.y * 0.15, 0), 0.08, 0.04, Art.surface("steel_dark"), 10, Vector3(0, 0, PI / 2))
+	elif id.contains("exhaust"):
+		# Rubber hanger up to the floor pan, and a tailpipe tip.
+		Art.box(part, Vector3(s.x * 0.25, s.y * 0.5 + 0.04, 0), Vector3(0.03, 0.09, 0.03), Art.surface("rubber"))
+		Art.cylinder(part, Vector3(-s.x * 0.5 - 0.03, 0, 0), s.y * 0.6, 0.08, Art.surface("steel"), 8, Vector3(0, 0, PI / 2))
 	elif id.contains("radiator"):
 		Art.cylinder(part, Vector3(0, s.y * 0.5 + 0.03, s.z * 0.3), 0.025, 0.05, Art.surface("steel"), 6)
 
@@ -98,6 +102,8 @@ static func dress_shell(shell: Node3D, def: CarDef, body_color: Color) -> void:
 	ws.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var rs := Art.box(shell, Vector3(-1.02, 1.2, 0), Vector3(0.02, 0.44, 1.62), g)
 	rs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Scuttle panel between the bonnet's back edge and the windscreen.
+	Art.box(shell, Vector3(0.97, 0.985, 0), Vector3(0.08, 0.03, 1.62), Art.surface("plastic_dark"))
 	# Headlights between the radiator and the wings; indicators below.
 	for z in [-0.71, 0.71]:
 		Art.box(shell, Vector3(1.99, 0.82, z), Vector3(0.04, 0.14, 0.2), Art.surface("headlight"))

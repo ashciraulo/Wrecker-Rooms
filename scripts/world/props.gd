@@ -12,8 +12,8 @@ class TimeClock extends Node3D:
 		Art.box(self, Vector3(0, 0.1, 0.245), Vector3(0.3, 0.16, 0.01), Greybox.mat(Color(0.05, 0.04, 0.03), 0.0, false))
 		Art.box(self, Vector3(0, 0.3, 0.14), Vector3(0.44, 0.05, 0.28), Art.paint(Color(0.3, 0.27, 0.2), "painted_metal", 5.0))
 		Art.box(self, Vector3(0, -0.2, 0.25), Vector3(0.12, 0.02, 0.01), Greybox.mat(Color(0.02, 0.02, 0.02), 0.0, false))  # card slot
-		face = Greybox.label(self, "7:58", Vector3(0, 0.1, 0.252), 0.006, Color(1.0, 0.4, 0.25), 32)
-		Greybox.label(self, "TIME CLOCK", Vector3(0, -0.12, 0.242), 0.004, Color(0.1, 0.1, 0.1), 24)
+		face = Greybox.label(self, "7:58", Vector3(0, 0.1, 0.252), 0.006, Color(1.0, 0.4, 0.25), 32, 0.27)
+		Greybox.label(self, "TIME CLOCK", Vector3(0, -0.12, 0.242), 0.004, Color(0.1, 0.1, 0.1), 24, 0.36)
 		Greybox.box_mesh(self, Vector3(0.14, -0.2, 0.25), Vector3(0.06, 0.06, 0.03), Color(0.7, 0.15, 0.1))
 
 	func get_prompt(_player) -> String:
@@ -36,7 +36,7 @@ class ShopTerminal extends Node3D:
 		body.set_meta(&"interact_target", self)
 		Art.box(self, Vector3(0, 0.25, -0.3), Vector3(0.36, 0.34, 0.2), beige)  # CRT back
 		Art.box(self, Vector3(0, 0.27, 0.226), Vector3(0.38, 0.3, 0.01), Greybox.mat(Color(0.25, 0.9, 0.45), 1.5))
-		Greybox.label(self, "CATALOGUE", Vector3(0, 0.27, 0.233), 0.0035, Color(0.02, 0.15, 0.05), 32)
+		Greybox.label(self, "CATALOGUE", Vector3(0, 0.27, 0.233), 0.0035, Color(0.02, 0.15, 0.05), 32, 0.32)
 		Art.box(self, Vector3(0, 0.02, 0.35), Vector3(0.45, 0.04, 0.18), beige)
 		for i in 3:
 			Art.box(self, Vector3(0, 0.045, 0.3 + i * 0.045), Vector3(0.4, 0.01, 0.03), Greybox.mat(Color(0.35, 0.33, 0.3)))
@@ -63,9 +63,9 @@ class QuotaBoard extends Node3D:
 		for sx in [-1.0, 1.0]:
 			Art.box(self, Vector3(sx * 1.22, 0, 0.04), Vector3(0.06, 1.6, 0.08), frame)
 		Art.box(self, Vector3(0.6, -0.72, 0.08), Vector3(0.12, 0.03, 0.03), Greybox.mat(Color(0.9, 0.9, 0.85)))  # chalk
-		header = Greybox.label(self, "GOALS", Vector3(0, 0.5, 0.065), 0.008, Color(1.0, 0.85, 0.4), 48)
+		header = Greybox.label(self, "GOALS", Vector3(0, 0.5, 0.065), 0.008, Color(1.0, 0.85, 0.4), 48, 2.1)
 		for i in 5:
-			var l := Greybox.label(self, "", Vector3(-1.05, 0.18 - i * 0.2, 0.065), 0.0045, Color(0.9, 0.92, 0.85), 40)
+			var l := Greybox.label(self, "", Vector3(-1.05, 0.18 - i * 0.2, 0.065), 0.0045, Color(0.9, 0.92, 0.85), 40, 2.1)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			rows.append(l)
 		GameState.quotas_changed.connect(refresh)

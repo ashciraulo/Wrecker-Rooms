@@ -12,6 +12,11 @@ const SHOTS := [
 	["back_wall", Vector3(4.0, 0.05, 2.0), 140.0, 2.0],
 	["left_wall", Vector3(-4.5, 0.05, 1.0), 70.0, -4.0],
 	["wheel", Vector3(0.9, 0.05, -1.0), 15.0, -38.0],
+	["board", Vector3(-1.5, 0.05, 5.6), 180.0, 12.0],
+	["terminal", Vector3(6.5, 0.05, 6.3), 180.0, -28.0],
+	["car_front", Vector3(0.9, 0.05, -6.7), 165.0, -28.0],
+	["chute_display", Vector3(-6.5, 0.05, 6.2), 180.0, 8.0],
+	["exhaust", Vector3(0.45, 0.05, 0.4), 0.0, -40.0],
 ]
 
 var out_dir := "/tmp/shots"
@@ -45,4 +50,10 @@ func _run() -> void:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png("%s/shot_%s.png" % [out_dir, s[0]])
 		print("saved ", s[0])
+	# The catalogue, with the HUD on.
+	ws.hud.visible = true
+	ws.hud.open_shop()
+	for i in 6:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png("%s/shot_zz_shop.png" % out_dir)
 	get_tree().quit()

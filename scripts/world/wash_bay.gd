@@ -397,6 +397,9 @@ func _build_decor() -> void:
 		var lp := Vector3(-14.0 + i * 0.62, 1.0, HALL.y - 0.32)
 		Art.solid(self, lp, Vector3(0.6, 2.0, 0.5), Art.paint(Color(0.35, 0.45, 0.42), "painted_metal", 3.0))
 		Art.box(self, lp + Vector3(0, 0.6, -0.26), Vector3(0.3, 0.06, 0.01), Greybox.mat(Color(0.9, 0.88, 0.8), 0.0, false))
+	# The Auditor's time card, taped to the last locker.
+	AuditorClue.place(self, "wash_bay", "Every name on these lockers is taped over. Mine too, soon. The water doesn't wash anything off. It only makes it shine for the next one. R.",
+		Vector3(-12.14, 1.15, HALL.y - 0.58), PI)
 	# Glimpse spots for the horror director: the far ends of the walkways and the pool.
 	for p in [Vector3(-5.5, 0, -16.5), Vector3(5.5, 0, -16.5), Vector3(18.5, 0, -14.0), Vector3(-17.0, 0, -16.8)]:
 		var m := Marker3D.new()

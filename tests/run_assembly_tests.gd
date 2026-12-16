@@ -305,6 +305,7 @@ func test_area_built() -> void:
 	check(a.chute != null and a.clock != null and a.board != null and a.shop_terminal != null, "the island has the hub")
 	check(a.finale != null and a.finale.screen != null, "the endings are set up")
 	check(get_tree().get_nodes_in_group(&"auditor_clues").size() >= 3, "time cards in the Workshop, the Back Lot and the Assembly")
+	check(get_tree().get_nodes_in_group(&"auditor_clues").size() >= 4, "the Wash Bay has its time card too")
 	var h := ws.get_node_or_null("AssemblyHorror") as AssemblyHorror
 	check(h != null and h.rule != null, "the Assembly's horror and its rule are set up")
 	check(get_tree().get_nodes_in_group(&"overtime_entries").filter(func(m): return a.is_ancestor_of(m)).size() == 4, "four Overtime entries")

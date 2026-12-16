@@ -69,7 +69,10 @@ func _ready() -> void:
 			spawn_car(i, [], colors[i], false)
 		if use_save:
 			get_tree().create_timer(1.2).timeout.connect(func(): Prop.event("intro"))
+			GameState.save_game(save_path)  # day 1, before the first shift: what a failure reloads
 	sync_gofers()
+	GameState.shift_started.connect(_on_shift_started)
+	GameState.clocked_out.connect(_on_clocked_out)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -77,9 +80,20 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	# Prop checks in if you stand around.
 	_idle_cooldown -= delta
-	if _idle_cooldown <= 0.0 and GameState.play_time - player.last_work_time > 90.0 and not Prop.is_speaking():
+	if _idle_cooldown <= 0.0 and GameState.shift_active and GameState.play_time - player.last_work_time > 90.0 and not Prop.is_speaking():
 		_idle_cooldown = 150.0
 		Prop.event_random("idle")
+
+
+func _on_shift_started(_day: int) -> void:
+	player.last_work_time = GameState.play_time
+	if not Prop.is_speaking():
+		Prop.event("clock", false)
+
+
+func _on_clocked_out(_day: int, _summary: Dictionary) -> void:
+	if not Prop.is_speaking():
+		Prop.event_random("clocked_out")
 
 
 # --- Cars -------------------------------------------------------------------------

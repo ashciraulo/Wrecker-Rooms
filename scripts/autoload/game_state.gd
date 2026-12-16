@@ -7,11 +7,20 @@ signal item_bought(id: StringName)
 signal tool_equipped(tool: ToolDef)
 signal quotas_changed
 signal quota_set_completed(index: int)
+## Shifts. The horror thread hooks these; see docs in the "Shifts" section below.
+signal shift_started(day: int)
+signal shift_time_up(day: int)
+signal clocked_out(day: int, summary: Dictionary)
+signal shift_failed(day: int, reason: String)
+signal powerup_used(id: StringName)
+signal powerup_ended(id: StringName)
 
 const BASE_BOLT_TIME := 2.0
 const SAVE_PATH := "user://save.json"
 const SAVE_VERSION := 2
-const AUTOSAVE_SECONDS := 120.0
+## Base shift length in seconds; each "Longer shifts" level adds SHIFT_PER_LEVEL.
+const BASE_SHIFT := 240.0
+const SHIFT_PER_LEVEL := 60.0
 
 const TOOL_PATHS := [
 	"res://data/tools/spanner.tres",
@@ -23,11 +32,23 @@ const UPGRADE_PATHS := [
 	"res://data/upgrades/sack_trolley.tres",
 	"res://data/upgrades/gofer.tres",
 	"res://data/upgrades/gofer_speed.tres",
+	"res://data/upgrades/longer_shifts.tres",
+	"res://data/upgrades/coffee.tres",
+	"res://data/upgrades/coffee_duration.tres",
+	"res://data/upgrades/coffee_strength.tres",
+	"res://data/upgrades/overdrive.tres",
+	"res://data/upgrades/overdrive_duration.tres",
+	"res://data/upgrades/overdrive_strength.tres",
+]
+const POWERUP_PATHS := [
+	"res://data/powerups/coffee.tres",
+	"res://data/powerups/overdrive.tres",
 ]
 const QUOTA_PATH := "res://data/quotas/workshop.json"
 
 var tools: Array[ToolDef] = []
 var upgrades: Array[UpgradeDef] = []
+var powerups: Array[PowerupDef] = []
 var quota_sets: Array = []
 
 var cash: int = 0
@@ -39,7 +60,25 @@ var flags: Dictionary = {}
 var quota_index: int = 0
 var play_time: float = 0.0
 
-var _autosave_timer := 0.0
+## The day you're on, or about to start when between shifts. Starts at 1.
+var day: int = 1
+## True from clock-in until clock_out() or fail_shift(), including overtime.
+var shift_active := false
+## Seconds left on the shift timer (0 once it runs out).
+var shift_time_left := 0.0
+## Seconds since the timer hit zero without clocking out.
+var overtime := 0.0
+## Powerup id -> seconds left while active.
+var powerup_time: Dictionary = {}
+## Powerups already used this shift.
+var powerups_used: Dictionary = {}
+## Seconds between fail_shift() and the automatic reload. Negative: the caller
+## shows its own failure screen and calls reload_after_failure() itself.
+var failure_reload_delay := 3.0
+## Tests turn this off so they never write the real save file.
+var autosave_enabled := true
+var _time_up_fired := false
+var _shift_start_stats: Dictionary = {}
 
 
 func _ready() -> void:
@@ -49,6 +88,8 @@ func _ready() -> void:
 		tools.append(load(p))
 	for p in UPGRADE_PATHS:
 		upgrades.append(load(p))
+	for p in POWERUP_PATHS:
+		powerups.append(load(p))
 	var f := FileAccess.open(QUOTA_PATH, FileAccess.READ)
 	quota_sets = JSON.parse_string(f.get_as_text()).sets
 	reset()
@@ -99,12 +140,14 @@ func _setup_input() -> void:
 		&"drop": [KEY_Q], &"pause": [KEY_ESCAPE, KEY_P],
 		&"tool_1": [KEY_1], &"tool_2": [KEY_2], &"tool_3": [KEY_3],
 		&"toggle_fullscreen": [KEY_F11],
+		&"powerup_1": [KEY_R], &"powerup_2": [KEY_T],
 	}
 	var mouse := {&"use": MOUSE_BUTTON_LEFT, &"throw": MOUSE_BUTTON_RIGHT,
 		&"tool_prev": MOUSE_BUTTON_WHEEL_UP, &"tool_next": MOUSE_BUTTON_WHEEL_DOWN}
 	var pad_buttons := {&"jump": JOY_BUTTON_A, &"interact": JOY_BUTTON_X, &"drop": JOY_BUTTON_B,
 		&"throw": JOY_BUTTON_RIGHT_SHOULDER, &"tool_next": JOY_BUTTON_DPAD_RIGHT,
-		&"tool_prev": JOY_BUTTON_DPAD_LEFT, &"pause": JOY_BUTTON_START, &"sprint": JOY_BUTTON_LEFT_STICK}
+		&"tool_prev": JOY_BUTTON_DPAD_LEFT, &"pause": JOY_BUTTON_START, &"sprint": JOY_BUTTON_LEFT_STICK,
+		&"powerup_1": JOY_BUTTON_Y, &"powerup_2": JOY_BUTTON_LEFT_SHOULDER}
 	var pad_axes := {&"move_left": [JOY_AXIS_LEFT_X, -1.0], &"move_right": [JOY_AXIS_LEFT_X, 1.0],
 		&"move_forward": [JOY_AXIS_LEFT_Y, -1.0], &"move_back": [JOY_AXIS_LEFT_Y, 1.0],
 		&"look_left": [JOY_AXIS_RIGHT_X, -1.0], &"look_right": [JOY_AXIS_RIGHT_X, 1.0],
@@ -113,7 +156,7 @@ func _setup_input() -> void:
 	for action in [&"move_forward", &"move_back", &"move_left", &"move_right", &"sprint", &"jump",
 			&"interact", &"drop", &"pause", &"tool_1", &"tool_2", &"tool_3", &"use", &"throw",
 			&"tool_prev", &"tool_next", &"look_left", &"look_right", &"look_up", &"look_down",
-			&"toggle_fullscreen"]:
+			&"toggle_fullscreen", &"powerup_1", &"powerup_2"]:
 		if InputMap.has_action(action):
 			continue
 		InputMap.add_action(action, 0.2)
@@ -138,11 +181,7 @@ func _setup_input() -> void:
 
 func _process(delta: float) -> void:
 	play_time += delta
-	_autosave_timer += delta
-	if _autosave_timer >= AUTOSAVE_SECONDS:
-		_autosave_timer = 0.0
-		if get_tree().get_first_node_in_group(&"world"):
-			save_game()
+	tick_shift(delta)
 
 
 func reset() -> void:
@@ -153,6 +192,13 @@ func reset() -> void:
 	flags = {}
 	quota_index = 0
 	play_time = 0.0
+	day = 1
+	shift_active = false
+	shift_time_left = 0.0
+	overtime = 0.0
+	powerup_time = {}
+	powerups_used = {}
+	_time_up_fired = false
 
 
 # --- Cash and shop -----------------------------------------------------------
@@ -266,9 +312,9 @@ func cycle_tool(step: int) -> void:
 	equip(list[wrapi(i + step, 0, list.size())].id)
 
 
-## Seconds to remove one bolt with the given tool.
+## Seconds to remove one bolt with the given tool (Coffee speeds it up).
 func bolt_time(tool: ToolDef = get_tool()) -> float:
-	return BASE_BOLT_TIME / tool.speed
+	return BASE_BOLT_TIME / tool.speed / powerup_multiplier(&"coffee")
 
 
 # --- Stats and quotas -------------------------------------------------------
@@ -316,6 +362,145 @@ func all_quotas_done() -> bool:
 	return quota_index >= quota_sets.size()
 
 
+# --- Shifts -------------------------------------------------------------------------
+# A day is one shift. Clock in at the time clock to start it; the timer counts down
+# from shift_length(); when it hits zero shift_time_up fires once and overtime starts
+# counting, but the shift stays active until clock_out() or fail_shift(). The save file
+# is only written between shifts (at clock-out and clock-in), so it always holds the
+# end of the previous shift. Failure reloads it and adds a day.
+
+func shift_length() -> float:
+	return BASE_SHIFT + SHIFT_PER_LEVEL * level(&"longer_shifts")
+
+
+func start_shift() -> void:
+	if shift_active:
+		return
+	if autosave_enabled:
+		save_game()  # purchases made between shifts are kept even if this shift fails
+	shift_active = true
+	shift_time_left = shift_length()
+	overtime = 0.0
+	_time_up_fired = false
+	powerups_used.clear()
+	powerup_time.clear()
+	_shift_start_stats = {"earned": get_stat(&"earned"), "delivered": get_stat(&"delivered"),
+		"crushed": get_stat(&"crushed")}
+	shift_started.emit(day)
+
+
+## Advances the shift clock and powerups. Called from _process; tests call it directly.
+func tick_shift(delta: float) -> void:
+	if not shift_active:
+		return
+	for id in powerup_time.keys():
+		powerup_time[id] -= delta
+		if powerup_time[id] <= 0.0:
+			powerup_time.erase(id)
+			powerup_ended.emit(id)
+	if shift_time_left > 0.0:
+		shift_time_left = maxf(shift_time_left - delta, 0.0)
+	else:
+		overtime += delta
+	if shift_time_left <= 0.0 and not _time_up_fired:
+		_time_up_fired = true
+		shift_time_up.emit(day)
+		Prop.event_random("time_up")
+
+
+func is_time_up() -> bool:
+	return shift_active and shift_time_left <= 0.0
+
+
+## Ends the shift (on time, early, or in overtime), counts the day and saves.
+func clock_out() -> Dictionary:
+	if not shift_active:
+		return {}
+	shift_active = false
+	powerup_time.clear()
+	var summary := {
+		"day": day,
+		"earned": get_stat(&"earned") - int(_shift_start_stats.get("earned", 0)),
+		"delivered": get_stat(&"delivered") - int(_shift_start_stats.get("delivered", 0)),
+		"crushed": get_stat(&"crushed") - int(_shift_start_stats.get("crushed", 0)),
+		"overtime": overtime,
+		"early": shift_time_left > 0.0,
+	}
+	var finished := day
+	day += 1
+	bump_stat(&"days_worked")
+	clocked_out.emit(finished, summary)
+	if autosave_enabled:
+		save_game()
+	return summary
+
+
+## Fails the current shift: nothing is saved, and after failure_reload_delay seconds the
+## game reloads the end-of-previous-shift save with one more day on the counter.
+func fail_shift(reason: String) -> void:
+	if not shift_active:
+		return
+	shift_active = false
+	powerup_time.clear()
+	shift_failed.emit(day, reason)
+	if failure_reload_delay >= 0.0:
+		get_tree().create_timer(failure_reload_delay).timeout.connect(reload_after_failure)
+
+
+## Rewrites the save's day counter (+1 for the lost day) and reloads the scene from it.
+func reload_after_failure(path: String = SAVE_PATH) -> void:
+	var lost_day := day
+	var d := {}
+	if FileAccess.file_exists(path):
+		var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if typeof(parsed) == TYPE_DICTIONARY:
+			d = parsed
+	d["day"] = maxi(int(d.get("day", 1)), lost_day) + 1
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(d, "\t"))
+		f.close()
+	Prop.clear()
+	if is_inside_tree() and get_tree().current_scene and get_tree().current_scene.is_in_group(&"world"):
+		get_tree().reload_current_scene()
+
+
+# --- Powerups ---------------------------------------------------------------------
+
+func get_powerup(id: StringName) -> PowerupDef:
+	for p in powerups:
+		if p.id == id:
+			return p
+	return null
+
+
+func powerup_duration(id: StringName) -> float:
+	return get_powerup(id).duration(level(StringName(String(id) + "_duration")))
+
+
+func powerup_strength(id: StringName) -> float:
+	return get_powerup(id).strength(level(StringName(String(id) + "_strength")))
+
+
+## Multiplier for an effect: the powerup's strength while active, else 1.
+func powerup_multiplier(id: StringName) -> float:
+	return powerup_strength(id) if powerup_time.has(id) else 1.0
+
+
+func can_use_powerup(id: StringName) -> bool:
+	return shift_active and owns(id) and not powerups_used.has(id) and get_powerup(id) != null
+
+
+func use_powerup(id: StringName) -> bool:
+	if not can_use_powerup(id):
+		return false
+	powerups_used[id] = true
+	powerup_time[id] = powerup_duration(id)
+	powerup_used.emit(id)
+	Prop.event("used_" + id)
+	return true
+
+
 # --- Saving -----------------------------------------------------------------
 
 func to_dict() -> Dictionary:
@@ -328,6 +513,7 @@ func to_dict() -> Dictionary:
 		"flags": flags.duplicate(),
 		"quota_index": quota_index,
 		"play_time": play_time,
+		"day": day,
 	}
 	var world := get_tree().get_first_node_in_group(&"world") if is_inside_tree() else null
 	if world and world.has_method("get_save_state"):
@@ -351,6 +537,7 @@ func from_dict(d: Dictionary) -> void:
 	flags = d.get("flags", {}).duplicate()
 	quota_index = int(d.get("quota_index", 0))
 	play_time = float(d.get("play_time", 0.0))
+	day = int(d.get("day", 1))
 	cash_changed.emit(cash, 0)
 	tool_equipped.emit(get_tool())
 	quotas_changed.emit()
@@ -364,12 +551,14 @@ func _string_keys(d: Dictionary) -> Dictionary:
 
 
 func save_game(path: String = SAVE_PATH) -> bool:
+	if shift_active and path == SAVE_PATH:
+		push_warning("Not saving mid-shift: the save always holds the end of the last shift.")
+		return false
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		push_error("Could not save to %s" % path)
 		return false
 	f.store_string(JSON.stringify(to_dict(), "\t"))
-	_autosave_timer = 0.0
 	return true
 
 

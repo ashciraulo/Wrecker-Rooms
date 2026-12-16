@@ -16,15 +16,32 @@ class TimeClock extends Node3D:
 		Greybox.label(self, "TIME CLOCK", Vector3(0, -0.12, 0.242), 0.004, Color(0.1, 0.1, 0.1), 24, 0.36)
 		Greybox.box_mesh(self, Vector3(0.14, -0.2, 0.25), Vector3(0.06, 0.06, 0.03), Color(0.7, 0.15, 0.1))
 
+	func _process(_delta: float) -> void:
+		if GameState.shift_active:
+			var t := GameState.shift_time_left
+			face.text = "%d:%02d" % [int(t) / 60, int(t) % 60] if t > 0.0 else "OUT"
+		else:
+			face.text = "IN"
+
 	func get_prompt(_player) -> String:
-		return "[E] Punch the clock  (save)"
+		if not GameState.shift_active:
+			return "[E] Clock in  (start day %d)" % GameState.day
+		if GameState.is_time_up():
+			return "[E] Clock out"
+		return "[Hold E] Clock out early"
+
+	## Clocking out early needs a hold, so you can't end a shift by accident.
+	func get_hold_time() -> float:
+		return 1.0 if GameState.shift_active and not GameState.is_time_up() else 0.0
 
 	func interact(_player) -> void:
-		GameState.save_game()
 		Sfx.play_3d(&"clock_punch", global_position, -2.0, 1.0, 0.03)
-		Greybox.float_text(get_parent(), "Saved", global_position + Vector3(0, 0.5, 0.3), Color(0.7, 1.0, 0.7))
-		if not Prop.is_speaking():
-			Prop.event("clock", false)
+		if GameState.shift_active:
+			var summary := GameState.clock_out()
+			Greybox.float_text(get_parent(), "Day %d done" % summary.get("day", 0), global_position + Vector3(0, 0.5, 0.3), Color(0.7, 1.0, 0.7))
+		else:
+			GameState.start_shift()
+			Greybox.float_text(get_parent(), "Day %d" % GameState.day, global_position + Vector3(0, 0.5, 0.3), Color(1.0, 0.85, 0.4))
 
 
 class ShopTerminal extends Node3D:
@@ -42,9 +59,14 @@ class ShopTerminal extends Node3D:
 			Art.box(self, Vector3(0, 0.045, 0.3 + i * 0.045), Vector3(0.4, 0.01, 0.03), Greybox.mat(Color(0.35, 0.33, 0.3)))
 
 	func get_prompt(_player) -> String:
+		if GameState.shift_active:
+			return "Catalogue  (open between shifts)"
 		return "[E] Parts & tools catalogue"
 
 	func interact(_player) -> void:
+		if GameState.shift_active:
+			Sfx.play_2d(&"deny", -10.0)
+			return
 		Sfx.play_3d(&"terminal_beep", global_position, -8.0, 1.0, 0.0)
 		opened.emit()
 

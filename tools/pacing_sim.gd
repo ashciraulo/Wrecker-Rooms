@@ -14,7 +14,12 @@ const PICKUP_DEPOSIT := 1.5      # picking up and feeding the Chute, per trip
 const SHOP_TRIP := 8.0           # walking to the catalogue and buying
 const HOLD_TO_SCRAP := 1.0
 ## Buy greedily in this order whenever the shop offers it and there's cash.
-const BUY_ORDER := [&"dual_spanners", &"engine_hoist", &"ratchet", &"sack_trolley", &"gofer", &"gofer_speed"]
+## Shopping happens between shifts only. The sim buys in this priority order and saves
+## up for the first thing it can't afford yet, rather than frittering cash on cheap items.
+const BUY_ORDER := [&"dual_spanners", &"engine_hoist", &"ratchet", &"coffee", &"sack_trolley", &"gofer",
+	&"longer_shifts", &"gofer", &"gofer_speed", &"coffee_strength", &"overdrive", &"longer_shifts",
+	&"coffee_duration", &"gofer", &"gofer_speed", &"overdrive_strength", &"overdrive_duration"]
+const CLOCK_TRIP := 12.0         # walking to the time clock and back to the cars
 ## Gofers: a round trip is out and back plus handling. The player leaves a part to the
 ## Gofers if one will be free within this many seconds, otherwise carries it.
 const GOFER_TRIP_DISTANCE := 2.0 * 11.0
@@ -38,6 +43,9 @@ func _run() -> void:
 	gs = root.get_node("GameState")
 	root.get_node("Prop").muted = true
 	gs.reset()
+	gs.autosave_enabled = false
+	gs.start_shift()
+	_use_powerups()
 	var car: CarDef = load("res://data/cars/hatchback.tres")
 	print("Car: %s, %d parts, %d bolts, $%d total" % [car.display_name, car.parts.size(), car.total_bolts(), car.total_value()])
 	var done_sets := 0
@@ -48,7 +56,7 @@ func _run() -> void:
 		while gs.quota_index > done_sets:
 			done_sets += 1
 			_log("Quota set %d done (car %d)" % [done_sets, cars])
-	_log("Finished: %d cars stripped, $%d earned, %d by Gofers, quotas %s" % [cars, gs.get_stat(&"earned"),
+	_log("Finished on day %d: %d cars stripped, $%d earned, %d by Gofers, quotas %s" % [gs.day, cars, gs.get_stat(&"earned"),
 		gs.get_stat(&"gofer_deliveries"), "all done" if gs.all_quotas_done() else "NOT done"])
 	print("\n".join(log_lines))
 	quit()
@@ -60,13 +68,15 @@ func _log(msg: String) -> void:
 
 func _advance(seconds: float) -> void:
 	t += seconds
+	gs.tick_shift(seconds)
+	if gs.is_time_up():
+		_end_shift()
 	# Pay out Gofer deliveries that have landed.
 	pending.sort_custom(func(a, b): return a[0] < b[0])
 	while not pending.is_empty() and pending[0][0] <= t:
 		var p: PartDef = pending.pop_front()[1]
 		_pay(p)
 		gs.bump_stat(&"gofer_deliveries")
-		_shop()
 
 
 func _pay(p: PartDef) -> void:
@@ -110,7 +120,6 @@ func _strip_car(car: CarDef) -> void:
 	_advance(AIM_PER_PART + HOLD_TO_SCRAP)
 	gs.add_cash(car.shell_value)
 	gs.bump_stat(&"crushed")
-	_shop()
 
 
 func _hand_to_gofer(p: PartDef) -> bool:
@@ -123,7 +132,7 @@ func _hand_to_gofer(p: PartDef) -> bool:
 	if gofer_free[best] > t + GOFER_WAIT:
 		return false
 	var start := maxf(t, gofer_free[best])
-	var speed: float = 2.2 * (1.0 + 0.3 * gs.level(&"gofer_speed"))
+	var speed: float = 2.2 * (1.0 + 0.3 * gs.level(&"gofer_speed")) * gs.powerup_multiplier(&"overdrive")
 	gofer_free[best] = start + GOFER_TRIP_DISTANCE / speed + GOFER_HANDLING
 	pending.append([gofer_free[best], p])
 	return true
@@ -149,18 +158,33 @@ func _deliver(carry: Array[PartDef]) -> void:
 	for p in carry:
 		_pay(p)
 	carry.clear()
+
+
+## Walk to the clock, clock out, shop, clock back in, use powerups.
+func _end_shift() -> void:
+	t += CLOCK_TRIP
+	gs.clock_out()
 	_shop()
+	gs.start_shift()
+	_use_powerups()
+
+
+func _use_powerups() -> void:
+	for pw in gs.powerups:
+		gs.use_powerup(pw.id)
 
 
 func _shop() -> void:
 	var offered: Array = gs.shop_items().map(func(i): return i.id)
 	for id in BUY_ORDER:
-		while id in offered and gs.can_buy(id):
+		if id in offered and not gs.is_maxed(id) and not gs.can_buy(id):
+			break  # save up for this one
+		if id in offered and gs.can_buy(id):
 			var price: int = gs.price_of(id)
-			t += SHOP_TRIP
 			gs.buy(id)
 			var lv: int = gs.level(id)
 			_log("Bought %s%s for $%d" % [gs.get_item(id).display_name, " %d" % lv if gs.max_level(id) > 1 else "", price])
 			if id == &"gofer":
 				gofer_free.append(t)
 			offered = gs.shop_items().map(func(i): return i.id)
+	t += SHOP_TRIP

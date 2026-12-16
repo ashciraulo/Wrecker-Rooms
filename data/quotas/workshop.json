@@ -116,8 +116,8 @@
 				},
 				{
 					"stat": "earned",
-					"target": 4000,
-					"label": "Earn $4,000 in total"
+					"target": 3500,
+					"label": "Earn $3,500 in total"
 				}
 			]
 		}

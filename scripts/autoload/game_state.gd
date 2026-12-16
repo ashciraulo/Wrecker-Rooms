@@ -27,6 +27,7 @@ const TOOL_PATHS := [
 	"res://data/tools/dual_spanners.tres",
 	"res://data/tools/ratchet.tres",
 	"res://data/tools/dual_ratchets.tres",
+	"res://data/tools/dual_rattle_guns.tres",
 ]
 const UPGRADE_PATHS := [
 	"res://data/upgrades/engine_hoist.tres",
@@ -44,6 +45,9 @@ const UPGRADE_PATHS := [
 	"res://data/upgrades/overdrive.tres",
 	"res://data/upgrades/overdrive_duration.tres",
 	"res://data/upgrades/overdrive_strength.tres",
+	"res://data/upgrades/assembly_key.tres",
+	"res://data/upgrades/line_arm.tres",
+	"res://data/upgrades/line_gofer.tres",
 ]
 const POWERUP_PATHS := [
 	"res://data/powerups/coffee.tres",
@@ -51,7 +55,8 @@ const POWERUP_PATHS := [
 ]
 ## Quota files in play order; their sets are joined into one list. Each set is tagged with
 ## the area its file belongs to.
-const QUOTA_PATHS := {"workshop": "res://data/quotas/workshop.json", "back_lot": "res://data/quotas/back_lot.json"}
+const QUOTA_PATHS := {"workshop": "res://data/quotas/workshop.json", "back_lot": "res://data/quotas/back_lot.json",
+	"assembly": "res://data/quotas/assembly.json"}
 
 var tools: Array[ToolDef] = []
 var upgrades: Array[UpgradeDef] = []

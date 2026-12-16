@@ -71,7 +71,7 @@
 				},
 				{
 					"stat": "wash_earned",
-					"target": 100000,
+					"target": 125000,
 					"label": "Earn ${target} in the Wash Bay"
 				}
 			]
@@ -82,8 +82,8 @@
 			"tasks": [
 				{
 					"stat": "owned.wash_arm",
-					"target": 3,
-					"label": "Run three wrecker arms"
+					"target": 4,
+					"label": "Run four wrecker arms"
 				},
 				{
 					"stat": "wash.cats",
@@ -92,8 +92,8 @@
 				},
 				{
 					"stat": "wash_earned",
-					"target": 170000,
-					"stretch": 200000,
+					"target": 220000,
+					"stretch": 260000,
 					"stretch_event": "wash_stretch_2",
 					"label": "Earn ${target} in the Wash Bay"
 				}
@@ -105,17 +105,17 @@
 			"tasks": [
 				{
 					"stat": "wash_crushed",
-					"target": 60,
-					"label": "Crush 60 Wash Bay shells"
+					"target": 85,
+					"label": "Crush 85 Wash Bay shells"
 				},
 				{
 					"stat": "arm_bolts",
-					"target": 800,
-					"label": "Arms remove 800 bolts"
+					"target": 1500,
+					"label": "Arms remove 1,500 bolts"
 				},
 				{
 					"stat": "wash_earned",
-					"target": 300000,
+					"target": 450000,
 					"label": "Earn ${target} in the Wash Bay"
 				}
 			]

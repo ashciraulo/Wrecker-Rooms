@@ -11,7 +11,10 @@ const REACH := 0.45
 
 enum State { IDLE, FETCH, DELIVER }
 
-var workshop: Workshop
+## The area this Gofer works: the Workshop or the Back Lot. It provides chute,
+## gofer_drop_point() and is_inside_car_footprint(pos), and optionally owns_point(pos)
+## (parts it may fetch) and gofer_route(from, dest) (its own aisle routing).
+var workshop: Node3D
 var home: Vector3
 var state := State.IDLE
 var target: Part
@@ -110,6 +113,8 @@ func can_fetch(p: Part) -> bool:
 		return false
 	if p.linear_velocity.length() > 0.2 or p.global_position.y > 0.8:
 		return false
+	if workshop != null and workshop.has_method(&"owns_point") and not workshop.owns_point(p.global_position):
+		return false
 	return workshop == null or not workshop.is_inside_car_footprint(p.global_position)
 
 
@@ -134,6 +139,9 @@ func _set_path(dest: Vector3) -> void:
 	_path.clear()
 	var from := global_position
 	dest.y = 0.0
+	if workshop != null and workshop.has_method(&"gofer_route"):
+		_path.assign(workshop.gofer_route(from, dest))
+		return
 	if from.z < AISLE_Z - 0.3 and absf(from.x - dest.x) > 0.5:
 		_path.append(Vector3(from.x, 0, AISLE_Z))
 	if dest.z < AISLE_Z - 0.3 and absf(from.x - dest.x) > 0.5:

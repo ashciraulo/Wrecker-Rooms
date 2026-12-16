@@ -3,7 +3,8 @@ extends Node3D
 ## Area 1: the Workshop. Builds the grey-box room, the bays, the Chute and the props,
 ## and owns saving/restoring the world.
 
-const CAR_PATHS := {&"hatchback": "res://data/cars/hatchback.tres"}
+const CAR_PATHS := {&"hatchback": "res://data/cars/hatchback.tres", &"saloon": "res://data/cars/saloon.tres",
+	&"ute": "res://data/cars/ute.tres"}
 const BAYS := [Vector3(-6, 0, -3), Vector3(0, 0, -3), Vector3(6, 0, -3)]
 const RESPAWN_DELAY := 4.0
 const CAR_COLORS := [Color(0.55, 0.22, 0.16), Color(0.25, 0.33, 0.45), Color(0.62, 0.5, 0.2),
@@ -25,6 +26,8 @@ var chute: Chute
 var shop_terminal: WorkshopProps.ShopTerminal
 var cars: Array = [null, null, null]
 var gofers: Array[Gofer] = []
+## Area 2, built far off and reached through the door behind the parts shelf.
+var back_lot: BackLot
 var _idle_cooldown := 0.0
 
 
@@ -33,6 +36,10 @@ func _ready() -> void:
 	_build_environment()
 	_build_room()
 	_build_props()
+	back_lot = BackLot.new()
+	back_lot.workshop = self
+	add_child(back_lot)
+	back_lot.build_workshop_door()
 	player = Player.new()
 	player.name = "Player"
 	add_child(player)
@@ -42,6 +49,7 @@ func _ready() -> void:
 	hud.bind_player(player)
 	hud.new_game_requested.connect(new_game)
 	shop_terminal.opened.connect(hud.open_shop)
+	back_lot.shop_terminal.opened.connect(hud.open_shop)
 	var post := CanvasLayer.new()
 	post.layer = 1
 	var rect := ColorRect.new()
@@ -70,7 +78,9 @@ func _ready() -> void:
 			spawn_car(i, [], colors[i], false)
 		if use_save:
 			get_tree().create_timer(1.2).timeout.connect(func(): Prop.event("intro"))
-			GameState.save_game(save_path)  # day 1, before the first shift: what a failure reloads
+	back_lot.restore(save.world.get("back_lot", {}) if save.has("world") else {})
+	if use_save and not save.has("world"):
+		GameState.save_game(save_path)  # day 1, before the first shift: what a failure reloads
 	sync_gofers()
 	GameState.shift_started.connect(_on_shift_started)
 	GameState.clocked_out.connect(_on_clocked_out)
@@ -147,6 +157,12 @@ func gofer_drop_point() -> Vector3:
 	return chute.global_position + chute.global_basis * Vector3(0, 0, 1.75)
 
 
+## True if a position is inside the Workshop's walls (Workshop Gofers only fetch from here).
+func owns_point(pos: Vector3) -> bool:
+	var l := to_local(pos)
+	return absf(l.x) <= 10.0 and absf(l.z) <= 8.0
+
+
 ## True if a floor position is under one of the bay cars, where a Gofer can't reach.
 func is_inside_car_footprint(pos: Vector3) -> bool:
 	for i in BAYS.size():
@@ -174,7 +190,7 @@ func get_save_state() -> Dictionary:
 			pos = player.global_position + Vector3(0, 1.0, 0)
 		loose.append({"car": String(p.car_def_id), "part": String(p.def.id),
 			"pos": [pos.x, pos.y, pos.z], "rot": [q.x, q.y, q.z, q.w]})
-	return {"player": player.get_save_state(), "bays": bays, "loose": loose}
+	return {"player": player.get_save_state(), "bays": bays, "loose": loose, "back_lot": back_lot.get_save_state()}
 
 
 func _restore_world(w: Dictionary) -> void:
@@ -400,17 +416,20 @@ func _build_props() -> void:
 	for i in 3:
 		Art.cylinder(self, Vector3(W - 0.4, 0.95, 2.4 + i * 0.15), 0.04, 0.1, Greybox.mat([Color(0.7, 0.2, 0.2), Color(0.9, 0.9, 0.85), Color(0.2, 0.4, 0.6)][i]), 8)
 	Art.quad(self, Vector3(W - 0.02, 2.2, 2.5), Vector2(0.6, 0.9), Art.surface("calendar"), Vector3(0, -PI / 2, 0))
-	# Left wall: the parts shelf (where the next area's door will be) and a workbench.
+	# Left wall: the parts shelf (it slides aside for the Back Lot door) and a workbench.
+	var parts_shelf := Node3D.new()
+	parts_shelf.name = "PartsShelf"
+	add_child(parts_shelf)
 	var shelf := Art.paint(Color(0.24, 0.36, 0.52), "painted_metal", 3.0)
 	for y in [0.4, 1.2, 2.0, 2.8]:
-		Art.solid(self, Vector3(-W + 0.4, y, -4.0), Vector3(0.7, 0.06, 3.6), shelf)
+		Art.solid(parts_shelf, Vector3(-W + 0.4, y, -4.0), Vector3(0.7, 0.06, 3.6), shelf)
 	for z in [-5.8, -2.2]:
-		Art.solid(self, Vector3(-W + 0.4, 1.5, z), Vector3(0.7, 3.0, 0.08), shelf)
+		Art.solid(parts_shelf, Vector3(-W + 0.4, 1.5, z), Vector3(0.7, 3.0, 0.08), shelf)
 	var card := Art.surface("cardboard")
 	for i in 9:
 		var h := 0.22 + (i * 37 % 7) * 0.02
-		Art.box(self, Vector3(-W + 0.4, 0.43 + (i % 3) * 0.8 + h / 2, -5.4 + i * 0.4), Vector3(0.45, h, 0.32), card)
-	Art.cylinder(self, Vector3(-W + 0.4, 2.98, -3.0), 0.12, 0.3, Art.paint(Color(0.15, 0.3, 0.6), "painted_metal"), 8)  # oil can
+		Art.box(parts_shelf, Vector3(-W + 0.4, 0.43 + (i % 3) * 0.8 + h / 2, -5.4 + i * 0.4), Vector3(0.45, h, 0.32), card)
+	Art.cylinder(parts_shelf, Vector3(-W + 0.4, 2.98, -3.0), 0.12, 0.3, Art.paint(Color(0.15, 0.3, 0.6), "painted_metal"), 8)  # oil can
 	_bench(Vector3(-W + 0.5, 0.45, 3.0), Vector3(0.9, 0.9, 3.0))
 	Art.box(self, Vector3(-W + 0.05, 1.8, 3.0), Vector3(0.02, 1.2, 2.6), Art.surface("pegboard"))
 	var steel := Art.surface("steel")

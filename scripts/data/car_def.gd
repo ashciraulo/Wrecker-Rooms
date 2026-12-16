@@ -10,6 +10,10 @@ extends Resource
 @export var parts: Array[PartDef] = []
 ## Cash paid for crushing the stripped shell.
 @export var shell_value: int = 15
+## Body dimensions for bodies made by tools/make_cars.gd (length, width, cabin_front,
+## cabin_rear, floor_y, belt_y, roof_y, style). PartLook uses them to dress the shell.
+## Empty for hand-made bodies like the hatchback.
+@export var body: Dictionary = {}
 
 
 func get_part(part_id: StringName) -> PartDef:

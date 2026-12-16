@@ -2,6 +2,7 @@ extends Node
 ## Renders a fixed set of camera views of the Workshop to PNG, for art review.
 ## Needs a display (use xvfb-run in the cloud):
 ##   godot --rendering-driver opengl3 --audio-driver Dummy res://tools/capture_shots.tscn -- out=/tmp/shots
+## Add area=back_lot for the Back Lot's views (positions there are in the Back Lot's space).
 ## Writes shot_<name>.png at the window size.
 
 const SHOTS := [
@@ -18,14 +19,34 @@ const SHOTS := [
 	["chute_display", Vector3(-6.5, 0.05, 6.2), 180.0, 8.0],
 	["exhaust", Vector3(0.45, 0.05, 0.4), 0.0, -40.0],
 ]
+const YARD_SHOTS := [
+	["yard_arrive", Vector3(17.0, 0.1, 1.5), 90.0, -4.0],
+	["yard_hub", Vector3(0.0, 0.1, 9.0), 0.0, 8.0],
+	["yard_bays", Vector3(9.0, 0.1, -5.5), 30.0, -12.0],
+	["yard_saloon", Vector3(4.5, 0.1, -6.4), 0.0, -28.0],
+	["yard_ute", Vector3(-10.0, 0.1, 6.0), -60.0, -20.0],
+	["yard_gap", Vector3(-6.0, 0.1, -12.0), 0.0, 4.0],
+	["yard_lane", Vector3(-6.0, 0.1, -22.6), 90.0, 0.0],
+	["yard_shelter", Vector3(12.0, 0.1, 8.5), -40.0, 0.0],
+	["yard_office", Vector3(20.0, 0.1, 0.5), -100.0, -6.0],
+	["yard_car_n", Vector3(8.2, 0.1, -9.2), 80.0, -14.0],
+	["yard_car_s", Vector3(-9.8, 0.1, 9.2), -80.0, -14.0],
+	["yard_car_s2", Vector3(0.8, 0.1, 9.6), 100.0, -14.0],
+]
+const WORKSHOP_DOOR_SHOTS := [
+	["shelf_door", Vector3(-6.0, 0.05, -1.0), 60.0, -4.0],
+]
 
 var out_dir := "/tmp/shots"
+var area := "workshop"
 
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("out="):
 			out_dir = a.substr(4)
+		elif a.begins_with("area="):
+			area = a.substr(5)
 		elif a == "wobble=off":
 			Art.set_wobble(false)
 	DirAccess.make_dir_recursive_absolute(out_dir)
@@ -41,9 +62,15 @@ func _run() -> void:
 	for i in 30:
 		await get_tree().process_frame
 	ws.hud.visible = false
-	for s in SHOTS:
+	var shots := SHOTS
+	if area == "back_lot":
+		GameState.owned[&"back_lot_key"] = 1
+		ws.back_lot.open_shelf(false)
+		shots = WORKSHOP_DOOR_SHOTS + YARD_SHOTS
+	for s in shots:
 		var p: Player = ws.player
-		p.global_position = s[1]
+		p.global_position = ws.back_lot.to_global(s[1]) if String(s[0]).begins_with("yard") else s[1]
+		ws.back_lot.sync_player_area()
 		p.rotation.y = deg_to_rad(s[2])
 		p.camera.rotation.x = deg_to_rad(s[3])
 		p.velocity = Vector3.ZERO

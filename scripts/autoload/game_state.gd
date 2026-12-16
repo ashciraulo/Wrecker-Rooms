@@ -26,12 +26,17 @@ const TOOL_PATHS := [
 	"res://data/tools/spanner.tres",
 	"res://data/tools/dual_spanners.tres",
 	"res://data/tools/ratchet.tres",
+	"res://data/tools/dual_ratchets.tres",
 ]
 const UPGRADE_PATHS := [
 	"res://data/upgrades/engine_hoist.tres",
 	"res://data/upgrades/sack_trolley.tres",
 	"res://data/upgrades/gofer.tres",
 	"res://data/upgrades/gofer_speed.tres",
+	"res://data/upgrades/back_lot_key.tres",
+	"res://data/upgrades/yard_gofer.tres",
+	"res://data/upgrades/flatbed_cart.tres",
+	"res://data/upgrades/yard_crane.tres",
 	"res://data/upgrades/longer_shifts.tres",
 	"res://data/upgrades/coffee.tres",
 	"res://data/upgrades/coffee_duration.tres",
@@ -44,7 +49,9 @@ const POWERUP_PATHS := [
 	"res://data/powerups/coffee.tres",
 	"res://data/powerups/overdrive.tres",
 ]
-const QUOTA_PATH := "res://data/quotas/workshop.json"
+## Quota files in play order; their sets are joined into one list. Each set is tagged with
+## the area its file belongs to.
+const QUOTA_PATHS := {"workshop": "res://data/quotas/workshop.json", "back_lot": "res://data/quotas/back_lot.json"}
 
 var tools: Array[ToolDef] = []
 var upgrades: Array[UpgradeDef] = []
@@ -90,8 +97,11 @@ func _ready() -> void:
 		upgrades.append(load(p))
 	for p in POWERUP_PATHS:
 		powerups.append(load(p))
-	var f := FileAccess.open(QUOTA_PATH, FileAccess.READ)
-	quota_sets = JSON.parse_string(f.get_as_text()).sets
+	for area in QUOTA_PATHS:
+		var f := FileAccess.open(QUOTA_PATHS[area], FileAccess.READ)
+		for q in JSON.parse_string(f.get_as_text()).sets:
+			q["area"] = area
+			quota_sets.append(q)
 	reset()
 
 
@@ -138,7 +148,7 @@ func _setup_input() -> void:
 		&"move_left": [KEY_A, KEY_LEFT], &"move_right": [KEY_D, KEY_RIGHT],
 		&"sprint": [KEY_SHIFT], &"jump": [KEY_SPACE], &"interact": [KEY_E, KEY_F],
 		&"drop": [KEY_Q], &"pause": [KEY_ESCAPE, KEY_P],
-		&"tool_1": [KEY_1], &"tool_2": [KEY_2], &"tool_3": [KEY_3],
+		&"tool_1": [KEY_1], &"tool_2": [KEY_2], &"tool_3": [KEY_3], &"tool_4": [KEY_4],
 		&"toggle_fullscreen": [KEY_F11],
 		&"powerup_1": [KEY_R], &"powerup_2": [KEY_T],
 	}
@@ -154,7 +164,7 @@ func _setup_input() -> void:
 		&"look_up": [JOY_AXIS_RIGHT_Y, -1.0], &"look_down": [JOY_AXIS_RIGHT_Y, 1.0],
 		&"use": [JOY_AXIS_TRIGGER_RIGHT, 1.0]}
 	for action in [&"move_forward", &"move_back", &"move_left", &"move_right", &"sprint", &"jump",
-			&"interact", &"drop", &"pause", &"tool_1", &"tool_2", &"tool_3", &"use", &"throw",
+			&"interact", &"drop", &"pause", &"tool_1", &"tool_2", &"tool_3", &"tool_4", &"use", &"throw",
 			&"tool_prev", &"tool_next", &"look_left", &"look_right", &"look_up", &"look_down",
 			&"toggle_fullscreen", &"powerup_1", &"powerup_2"]:
 		if InputMap.has_action(action):
@@ -224,7 +234,7 @@ func get_item(id: StringName) -> Resource:
 func shop_items() -> Array[Resource]:
 	var items: Array[Resource] = []
 	for t in tools:
-		if t.price > 0:
+		if t.price > 0 and quota_index >= t.min_quota and (t.requires == &"" or owns(t.requires)):
 			items.append(t)
 	for u in upgrades:
 		if quota_index >= u.min_quota and (u.requires == &"" or owns(u.requires)):
@@ -278,8 +288,11 @@ func buy(id: StringName) -> bool:
 	return true
 
 
-## How many parts-slots the player can carry: two hands, four with the sack trolley.
+## How many parts-slots the player can carry: two hands, four with the sack trolley, six with
+## the flatbed cart.
 func carry_slots() -> int:
+	if owns(&"flatbed_cart"):
+		return 6
 	return 4 if owns(&"sack_trolley") else 2
 
 
@@ -335,18 +348,53 @@ func current_quota() -> Dictionary:
 	return {}
 
 
+## A task's current target. Tasks with a "stretch" value move to it the first time the
+## original target is reached (Prop's moving goalposts).
+func task_target(task: Dictionary) -> int:
+	if task.has("stretch") and flags.get(_stretch_key(task), false):
+		return int(task.stretch)
+	return int(task.target)
+
+
+## The task's label with {target} filled in, e.g. "Earn $6,000 in the yard".
+func task_label(task: Dictionary) -> String:
+	return String(task.label).replace("{target}", _thousands(task_target(task)))
+
+
 func task_progress(task: Dictionary) -> int:
-	return mini(get_stat(StringName(task.stat)), int(task.target))
+	return mini(get_stat(StringName(task.stat)), task_target(task))
 
 
 func is_task_done(task: Dictionary) -> bool:
-	return task_progress(task) >= int(task.target)
+	return task_progress(task) >= task_target(task)
+
+
+func _stretch_key(task: Dictionary) -> String:
+	return "stretched.%s.%s" % [task.stat, int(task.target)]
+
+
+func _thousands(n: int) -> String:
+	var s := str(n)
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.right(3) + out
+		s = s.left(s.length() - 3)
+	return s + out
+
+
+## Area id ("workshop", "back_lot") the current quota set belongs to, or "" when all are done.
+func current_area() -> String:
+	return String(current_quota().get("area", ""))
 
 
 func check_quotas() -> void:
 	var q := current_quota()
 	if q.is_empty():
 		return
+	for t in q.tasks:
+		if t.has("stretch") and not flags.get(_stretch_key(t), false) and get_stat(StringName(t.stat)) >= int(t.target):
+			flags[_stretch_key(t)] = true
+			Prop.event(String(t.get("stretch_event", "stretch")), false)
 	for t in q.tasks:
 		if not is_task_done(t):
 			quotas_changed.emit()

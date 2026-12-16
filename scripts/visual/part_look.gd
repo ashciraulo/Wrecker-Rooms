@@ -36,6 +36,12 @@ static func material_for(def: PartDef, color: Color, painted: bool) -> Material:
 		return Art.paint(Color(0.5, 0.45, 0.4), "painted_metal", 4.0)
 	if id.contains("battery"):
 		return Art.surface("plastic_dark")
+	if id == "cat":
+		return Art.paint(Color(0.6, 0.58, 0.54), "steel", 3.0)
+	if id.contains("alternator"):
+		return Art.surface("steel")
+	if id.contains("bull_bar") or id.contains("toolbox"):
+		return Art.surface("diamond_plate") if id.contains("toolbox") else Art.surface("steel")
 	return Greybox.mat(color)
 
 
@@ -79,6 +85,22 @@ static func add_details(part: Node3D, def: PartDef, color: Color) -> void:
 		Art.cylinder(part, Vector3(-s.x * 0.5 - 0.03, 0, 0), s.y * 0.6, 0.08, Art.surface("steel"), 8, Vector3(0, 0, PI / 2))
 	elif id.contains("radiator"):
 		Art.cylinder(part, Vector3(0, s.y * 0.5 + 0.03, s.z * 0.3), 0.025, 0.05, Art.surface("steel"), 6)
+	elif id == "cat":
+		# Heat shield ribs and the flanges at each end.
+		for x in [-s.x * 0.25, 0.0, s.x * 0.25]:
+			Art.cylinder(part, Vector3(x, 0, 0), s.y * 0.53, 0.02, Art.surface("steel"), 10, Vector3(0, 0, PI / 2))
+		for x in [-s.x * 0.5, s.x * 0.5]:
+			Art.cylinder(part, Vector3(x, 0, 0), s.y * 0.3, 0.05, Art.surface("steel_dark"), 8, Vector3(0, 0, PI / 2))
+	elif id.contains("alternator"):
+		Art.cylinder(part, Vector3(s.x * 0.5 + 0.02, 0, 0), 0.05, 0.03, Art.surface("steel_dark"), 8, Vector3(0, 0, PI / 2))
+	elif id.contains("bull_bar"):
+		# Hoops rather than a plate: two uprights and a top rail standing proud.
+		for z in [-s.z * 0.3, s.z * 0.3]:
+			Art.box(part, Vector3(0.04, 0.1, z), Vector3(0.05, s.y * 0.9, 0.06), Art.surface("steel"))
+		Art.box(part, Vector3(0.04, s.y * 0.5, 0), Vector3(0.06, 0.06, s.z), Art.surface("steel"))
+	elif id.contains("toolbox"):
+		Art.box(part, Vector3(0.0, s.y * 0.5 + 0.01, 0), Vector3(s.x + 0.01, 0.02, s.z * 0.98), Art.surface("steel"))
+		Art.box(part, Vector3(-s.x * 0.5 - 0.01, s.y * 0.2, 0), Vector3(0.02, 0.06, 0.2), Art.surface("plastic_dark"))
 
 
 ## Shell piece materials. Index follows CarDef.shell_boxes order; the floor and the dash are dark.
@@ -93,6 +115,9 @@ static func shell_material(index: int, center: Vector3, size: Vector3, body_colo
 ## Visual-only shell extras for the hatchback body: windscreens, lights, a rear panel and plate,
 ## a steering wheel. Placed from the hatchback's known dimensions; other bodies get none yet.
 static func dress_shell(shell: Node3D, def: CarDef, body_color: Color) -> void:
+	if not def.body.is_empty():
+		_dress_body(shell, def.body, body_color)
+		return
 	if def.id != &"hatchback":
 		return
 	var g := glass()
@@ -120,3 +145,54 @@ static func dress_shell(shell: Node3D, def: CarDef, body_color: Color) -> void:
 	for x in [1.3, -1.3]:
 		for z in [-0.8, 0.8]:
 			Art.box(shell, Vector3(x, 0.72, z * 0.98), Vector3(0.8, 0.1, 0.1), Art.surface("rubber"))
+
+
+## Dresses a body made by tools/make_cars.gd from its dimensions: raked screens, lights, a
+## rear panel (or the ute's tray), steering wheel and arch shadows. Visual only.
+static func _dress_body(shell: Node3D, b: Dictionary, body_color: Color) -> void:
+	var g := glass()
+	var L: float = b.length
+	var W: float = b.width
+	var cf: float = b.cabin_front
+	var cr: float = b.cabin_rear
+	var fy: float = b.floor_y
+	var by: float = b.belt_y
+	var ry: float = b.roof_y
+	var ute: bool = b.style == "ute"
+	var paint := Art.paint(body_color.darkened(0.08))
+	# Windscreen from the scuttle up to the roof's front edge.
+	var roof_front := cf - (0.08 if ute else 0.28)
+	var rise := ry - by
+	var run := cf - roof_front
+	var ws := Art.box(shell, Vector3((cf + roof_front) / 2, (by + ry) / 2, 0), Vector3(0.02, sqrt(rise * rise + run * run), W - 0.16), g)
+	ws.rotation.z = atan2(run, rise)
+	ws.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if ute:
+		# Small rear window in the cab back; the tray floor gets a ribbed liner.
+		var rw := Art.box(shell, Vector3(cr - 0.035, by + rise * 0.5, 0), Vector3(0.01, rise * 0.6, W * 0.6), g)
+		rw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Art.box(shell, Vector3((cr - L / 2) / 2, fy + 0.055, 0), Vector3(-L / 2 - cr + 0.25, 0.01, W - 0.2), Art.surface("diamond_plate"))
+	else:
+		var roof_back := cr + 0.3
+		var rrun := roof_back - cr
+		var rs := Art.box(shell, Vector3((cr + roof_back) / 2, (by + ry) / 2, 0), Vector3(0.02, sqrt(rise * rise + rrun * rrun), W - 0.16), g)
+		rs.rotation.z = -atan2(rrun, rise)
+		rs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Rear panel under the boot lid, with the tail lights (no collision).
+		Art.box(shell, Vector3(-L / 2 + 0.12, (fy + by) / 2 + 0.05, 0), Vector3(0.04, by - fy - 0.1, W - 0.2), paint)
+	for z in [-(W / 2 - 0.2), W / 2 - 0.2]:
+		Art.box(shell, Vector3(L / 2 - 0.1, by - 0.12, z), Vector3(0.04, 0.14, 0.24), Art.surface("headlight"))
+		Art.box(shell, Vector3(-L / 2 + 0.09, by - 0.15 - (0.1 if ute else 0.0), z), Vector3(0.03, 0.14, 0.2), Art.surface("taillight"))
+	# Front panel between the headlights, behind where the grille sits.
+	Art.box(shell, Vector3(L / 2 - 0.11, by - 0.06, 0), Vector3(0.03, 0.1, W - 0.7), Art.surface("plastic_dark"))
+	# Steering wheel and column on the driver's side.
+	var sx := cf - 0.25
+	var col := Art.cylinder(shell, Vector3(sx + 0.1, by, -0.4), 0.02, 0.3, Art.surface("plastic_dark"), 6, Vector3(0, 0, deg_to_rad(60)))
+	col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Art.cylinder(shell, Vector3(sx, by + 0.07, -0.4), 0.17, 0.03, Art.surface("plastic_dark"), 10, Vector3(0, 0, deg_to_rad(60)))
+	# Arch shadows over each wheel.
+	var wb: float = b.wheelbase
+	var wr: float = b.wheel_r
+	for x in [wb, -wb]:
+		for z in [-(W / 2 - 0.05), W / 2 - 0.05]:
+			Art.box(shell, Vector3(x, 2.0 * wr + 0.04, z), Vector3(2.0 * wr + 0.15, 0.05, 0.08), Art.surface("rubber"))

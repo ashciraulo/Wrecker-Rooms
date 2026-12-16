@@ -12,7 +12,6 @@ const SPRINT := 6.5
 const ACCEL := 12.0
 const JUMP := 4.6
 const EYE := 1.6
-const HAND_SLOTS := 2
 
 var mouse_sensitivity := 0.0025
 var pad_sensitivity := 3.0
@@ -127,7 +126,9 @@ func carry_speed_factor() -> float:
 	for p in held:
 		match p.def.weight:
 			PartDef.Weight.HEAVY: f = minf(f, 0.45)
-			PartDef.Weight.MEDIUM: f = minf(f, 0.85)
+			PartDef.Weight.MEDIUM:
+				if not GameState.owns(&"sack_trolley"):
+					f = minf(f, 0.85)
 	return f
 
 
@@ -312,7 +313,7 @@ func slots_free() -> int:
 	var used := 0
 	for p in held:
 		used += p.def.hand_slots()
-	return HAND_SLOTS - used
+	return GameState.carry_slots() - used
 
 
 func _interact() -> void:
@@ -370,12 +371,13 @@ func _layout_held(animate: bool) -> void:
 	for i in held.size():
 		var p := held[i]
 		var offset := Vector3.ZERO
-		if held.size() == 2:
-			offset.x = -0.3 if i == 0 else 0.3
+		if held.size() >= 2:
+			offset.x = -0.3 if i % 2 == 0 else 0.3
 		var size := p.def.size
 		# Push big parts further out and lower so they don't fill the screen.
+		# With the trolley, the second pair stacks on top of the first.
 		offset.z = -maxf(size.z, size.x) * 0.25
-		offset.y = -size.y * 0.2
+		offset.y = -size.y * 0.2 + (i / 2) * 0.28
 		var basis_target := Basis(Vector3.UP, 0.25 if offset.x < 0 else (-0.25 if offset.x > 0 else 0.0))
 		if animate:
 			var tw := p.create_tween().set_parallel(true)

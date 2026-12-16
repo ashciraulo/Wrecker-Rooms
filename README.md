@@ -27,9 +27,10 @@ First-person incremental horror. Strip cars for parts in a workshop that slowly 
 
 - **Wrecking:** look at a bolt and hold the button; progress is kept if you let go. Parts come off in order (bonnet before battery, bumper and bonnet before radiator, door before seat). Each car has 18 parts and 61 bolts.
 - **Carrying:** two hands. A light part takes one hand, a wheel or door takes both. Engines need the engine hoist and slow you right down.
-- **The Chute:** feed it from your hands or throw parts in. Stripped shells go to the crusher, and a new car rises out of the floor.
-- **Shop:** dual spanners ($120), engine hoist ($250), ratchet ($450), from the catalogue terminal.
-- **Prop and quotas:** three quota sets on the board, with Prop's text lines on the PA. Finishing them ends the prototype.
+- **The Chute:** feed it from your hands or throw parts in. Hold E on a stripped shell to send it to the crusher, and a new car rises out of the floor.
+- **Shop:** dual spanners ($120), engine hoist ($250), ratchet ($450), then the sack trolley (carry four), Gofers (up to three) and Gofer motors (+30% speed a level). Items appear as quotas unlock them; repeatable upgrades get pricier each level.
+- **Gofers:** little robots that ferry loose parts (not engines) to the Chute along the aisle.
+- **Prop and quotas:** five quota sets on the board, with Prop's text lines on the PA. Finishing them ends the Workshop.
 - **Saving:** punch the time clock, or it autosaves every 2 minutes. *Esc → New game* wipes the save.
 - **Look:** 854x480 render scaled up, colour banding with ordered dithering, fog and warm fluorescent light.
 
@@ -53,8 +54,8 @@ Balancing lives in `data/`: part values and bolt positions in `data/cars/hatchba
 
 ```sh
 godot --headless --import                       # first run only
-godot --headless res://tests/run_tests.tscn     # 123 checks, exits 1 on failure
+godot --headless res://tests/run_tests.tscn     # 150 checks, exits 1 on failure
 godot --headless -s res://tools/pacing_sim.gd   # time to each purchase and quota
 ```
 
-Current pacing (simulated average player): dual spanners at 4 min, engine hoist at 10 min, ratchet at 19 min, all Workshop quotas done at about 23 min after 7 cars.
+Current pacing (simulated average player): dual spanners at 4 min, hoist at 10, ratchet at 19, trolley at 26, first Gofer at 36, all five quota sets done at about 66 min after 27 cars. The plan's target for the Workshop is 50 to 70 minutes.

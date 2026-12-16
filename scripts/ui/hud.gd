@@ -220,7 +220,7 @@ func _refresh_quota() -> void:
 
 func _build_shop(root: Control) -> void:
 	shop = PanelContainer.new()
-	_place(shop, Vector2(0.5, 0.5), Rect2(-240, -170, 480, 340))
+	_place(shop, Vector2(0.5, 0.5), Rect2(-240, -200, 480, 400))
 	shop.visible = false
 	root.add_child(shop)
 	var v := VBoxContainer.new()
@@ -233,6 +233,16 @@ func _build_shop(root: Control) -> void:
 	shop_list = VBoxContainer.new()
 	shop_list.add_theme_constant_override("separation", 6)
 	v.add_child(shop_list)
+	var close := Button.new()
+	close.text = "Close  [E]"
+	close.pressed.connect(close_shop)
+	v.add_child(close)
+
+
+## Rebuilds the catalogue rows; items appear as quotas unlock them.
+func _rebuild_shop() -> void:
+	for row in shop_list.get_children():
+		row.queue_free()
 	for item in GameState.shop_items():
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
@@ -240,42 +250,47 @@ func _build_shop(root: Control) -> void:
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(info)
-		_label(info, item.display_name, 13, PAPER)
+		var title := _label(info, item.display_name, 13, PAPER)
+		title.set_meta(&"base", item.display_name)
 		var d := _label(info, item.description, 10, Color(0.7, 0.7, 0.65))
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d.custom_minimum_size = Vector2(320, 0)
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(80, 28)
 		b.set_meta(&"item", item.id)
+		var id: StringName = item.id
 		b.pressed.connect(func():
-			if GameState.buy(item.id):
+			if GameState.buy(id):
 				Sfx.play_2d(&"cash", -4.0, 0.8)
+				_rebuild_shop()
 			else:
 				Sfx.play_2d(&"deny", -8.0))
 		row.add_child(b)
-	var close := Button.new()
-	close.text = "Close  [E]"
-	close.pressed.connect(close_shop)
-	v.add_child(close)
+	_refresh_shop_buttons()
 
 
 func _refresh_shop_buttons() -> void:
 	shop_cash.text = "You have $%d" % GameState.cash
 	for row in shop_list.get_children():
+		if row.is_queued_for_deletion():
+			continue
 		var b: Button = row.get_child(1)
 		var id: StringName = b.get_meta(&"item")
-		var item := GameState.get_item(id)
-		if GameState.owns(id):
-			b.text = "Owned"
+		var title: Label = row.get_child(0).get_child(0)
+		var max_lv := GameState.max_level(id)
+		if max_lv > 1:
+			title.text = "%s  (%d/%d)" % [title.get_meta(&"base"), GameState.level(id), max_lv]
+		if GameState.is_maxed(id):
+			b.text = "Owned" if max_lv == 1 else "Maxed"
 			b.disabled = true
 		else:
-			b.text = "$%d" % item.price
-			b.disabled = GameState.cash < item.price
+			b.text = "$%d" % GameState.price_of(id)
+			b.disabled = GameState.cash < GameState.price_of(id)
 
 
 func open_shop() -> void:
 	shop.visible = true
-	_refresh_shop_buttons()
+	_rebuild_shop()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	prompt.visible = false
 	if player:

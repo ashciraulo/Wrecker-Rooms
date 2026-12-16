@@ -3,20 +3,30 @@ extends SceneTree
 ## and prints when each purchase and quota set lands. Run:
 ##   godot --headless -s res://tools/pacing_sim.gd
 ## Tune the player model below, or the prices in data/, then re-run.
+## It uses the real GameState (prices, shop unlocks, quotas), so balance changes show up here.
 
-# --- Player model (seconds) ---
+# --- Player model (seconds, metres) ---
 const AIM_PER_BOLT := 0.5        # finding and aiming at the next bolt
 const AIM_PER_PART := 1.5        # walking around the car to the next part
-const WALK_TO_CHUTE := 10.0      # metres from an average bay to the Chute
-const RUN_SPEED := 6.0           # metres per second, empty-handed
+const WALK_TO_CHUTE := 10.0      # from an average bay to the Chute
+const RUN_SPEED := 6.0           # empty-handed
 const PICKUP_DEPOSIT := 1.5      # picking up and feeding the Chute, per trip
 const SHOP_TRIP := 8.0           # walking to the catalogue and buying
-const BUY_ORDER := [&"dual_spanners", &"engine_hoist", &"ratchet"]
-const MAX_MINUTES := 120.0
+const HOLD_TO_SCRAP := 1.0
+## Buy greedily in this order whenever the shop offers it and there's cash.
+const BUY_ORDER := [&"dual_spanners", &"engine_hoist", &"ratchet", &"sack_trolley", &"gofer", &"gofer_speed"]
+## Gofers: a round trip is out and back plus handling. The player leaves a part to the
+## Gofers if one will be free within this many seconds, otherwise carries it.
+const GOFER_TRIP_DISTANCE := 2.0 * 11.0
+const GOFER_HANDLING := 1.0
+const GOFER_WAIT := 25.0
+const MAX_MINUTES := 150.0
 
 var gs: Node
 var t := 0.0
 var log_lines: PackedStringArray = []
+var gofer_free: Array[float] = []
+var pending: Array = []  # [time, PartDef] deliveries by Gofers
 
 
 func _initialize() -> void:
@@ -38,13 +48,30 @@ func _run() -> void:
 		while gs.quota_index > done_sets:
 			done_sets += 1
 			_log("Quota set %d done (car %d)" % [done_sets, cars])
-	_log("Finished: %d cars stripped, $%d earned, quotas %s" % [cars, gs.get_stat(&"earned"), "all done" if gs.all_quotas_done() else "NOT done"])
+	_log("Finished: %d cars stripped, $%d earned, %d by Gofers, quotas %s" % [cars, gs.get_stat(&"earned"),
+		gs.get_stat(&"gofer_deliveries"), "all done" if gs.all_quotas_done() else "NOT done"])
 	print("\n".join(log_lines))
 	quit()
 
 
 func _log(msg: String) -> void:
 	log_lines.append("%6s  %s" % ["%d:%02d" % [int(t) / 60, int(t) % 60], msg])
+
+
+func _advance(seconds: float) -> void:
+	t += seconds
+	# Pay out Gofer deliveries that have landed.
+	pending.sort_custom(func(a, b): return a[0] < b[0])
+	while not pending.is_empty() and pending[0][0] <= t:
+		var p: PartDef = pending.pop_front()[1]
+		_pay(p)
+		gs.bump_stat(&"gofer_deliveries")
+		_shop()
+
+
+func _pay(p: PartDef) -> void:
+	gs.add_cash(p.value)
+	gs.bump_stat(StringName("delivered." + p.category))
 
 
 func _strip_car(car: CarDef) -> void:
@@ -66,23 +93,40 @@ func _strip_car(car: CarDef) -> void:
 				continue
 			var tool: ToolDef = gs.get_tool()
 			var passes := ceili(float(p.bolts.size()) / tool.bolts_at_once)
-			t += AIM_PER_PART + passes * (gs.bolt_time(tool) + AIM_PER_BOLT)
+			_advance(AIM_PER_PART + passes * (gs.bolt_time(tool) + AIM_PER_BOLT))
 			removed[p.id] = true
 			remaining.erase(p)
 			gs.bump_stat(&"bolts", p.bolts.size())
 			gs.bump_stat(StringName("removed." + p.category))
-			carry.append(p)
 			progress = true
-			if _slots(carry) >= 2:
-				_deliver(carry)
+			if not _hand_to_gofer(p):
+				carry.append(p)
+				if _slots(carry) >= gs.carry_slots():
+					_deliver(carry)
 		if not progress:
 			push_error("Car has an unremovable part order")
 			return
 	_deliver(carry)
-	t += AIM_PER_PART
+	_advance(AIM_PER_PART + HOLD_TO_SCRAP)
 	gs.add_cash(car.shell_value)
 	gs.bump_stat(&"crushed")
 	_shop()
+
+
+func _hand_to_gofer(p: PartDef) -> bool:
+	if p.weight == PartDef.Weight.HEAVY or gofer_free.is_empty():
+		return false
+	var best := 0
+	for i in gofer_free.size():
+		if gofer_free[i] < gofer_free[best]:
+			best = i
+	if gofer_free[best] > t + GOFER_WAIT:
+		return false
+	var start := maxf(t, gofer_free[best])
+	var speed: float = 2.2 * (1.0 + 0.3 * gs.level(&"gofer_speed"))
+	gofer_free[best] = start + GOFER_TRIP_DISTANCE / speed + GOFER_HANDLING
+	pending.append([gofer_free[best], p])
+	return true
 
 
 func _slots(carry: Array[PartDef]) -> int:
@@ -99,19 +143,24 @@ func _deliver(carry: Array[PartDef]) -> void:
 	for p in carry:
 		if p.weight == PartDef.Weight.HEAVY:
 			speed = minf(speed, RUN_SPEED * 0.45)
-		elif p.weight == PartDef.Weight.MEDIUM:
+		elif p.weight == PartDef.Weight.MEDIUM and not gs.owns(&"sack_trolley"):
 			speed = minf(speed, RUN_SPEED * 0.85)
-	t += WALK_TO_CHUTE / speed + WALK_TO_CHUTE / RUN_SPEED + PICKUP_DEPOSIT
+	_advance(WALK_TO_CHUTE / speed + WALK_TO_CHUTE / RUN_SPEED + PICKUP_DEPOSIT)
 	for p in carry:
-		gs.add_cash(p.value)
-		gs.bump_stat(StringName("delivered." + p.category))
+		_pay(p)
 	carry.clear()
 	_shop()
 
 
 func _shop() -> void:
+	var offered: Array = gs.shop_items().map(func(i): return i.id)
 	for id in BUY_ORDER:
-		if gs.can_buy(id):
+		while id in offered and gs.can_buy(id):
+			var price: int = gs.price_of(id)
 			t += SHOP_TRIP
 			gs.buy(id)
-			_log("Bought %s" % gs.get_item(id).display_name)
+			var lv: int = gs.level(id)
+			_log("Bought %s%s for $%d" % [gs.get_item(id).display_name, " %d" % lv if gs.max_level(id) > 1 else "", price])
+			if id == &"gofer":
+				gofer_free.append(t)
+			offered = gs.shop_items().map(func(i): return i.id)

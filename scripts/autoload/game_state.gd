@@ -10,7 +10,7 @@ signal quota_set_completed(index: int)
 
 const BASE_BOLT_TIME := 2.0
 const SAVE_PATH := "user://save.json"
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 const AUTOSAVE_SECONDS := 120.0
 
 const TOOL_PATHS := [
@@ -20,6 +20,9 @@ const TOOL_PATHS := [
 ]
 const UPGRADE_PATHS := [
 	"res://data/upgrades/engine_hoist.tres",
+	"res://data/upgrades/sack_trolley.tres",
+	"res://data/upgrades/gofer.tres",
+	"res://data/upgrades/gofer_speed.tres",
 ]
 const QUOTA_PATH := "res://data/quotas/workshop.json"
 
@@ -28,6 +31,7 @@ var upgrades: Array[UpgradeDef] = []
 var quota_sets: Array = []
 
 var cash: int = 0
+## Item id -> level owned. Tools and one-off upgrades are level 1.
 var owned: Dictionary = {}
 var equipped: StringName = &"spanner"
 var stats: Dictionary = {}
@@ -103,7 +107,7 @@ func _process(delta: float) -> void:
 
 func reset() -> void:
 	cash = 0
-	owned = {&"spanner": true}
+	owned = {&"spanner": 1}
 	equipped = &"spanner"
 	stats = {}
 	flags = {}
@@ -130,38 +134,67 @@ func get_item(id: StringName) -> Resource:
 	return null
 
 
+## Items the shop shows right now: unlocked by quota progress and prerequisites.
 func shop_items() -> Array[Resource]:
 	var items: Array[Resource] = []
 	for t in tools:
 		if t.price > 0:
 			items.append(t)
 	for u in upgrades:
-		items.append(u)
+		if quota_index >= u.min_quota and (u.requires == &"" or owns(u.requires)):
+			items.append(u)
 	return items
 
 
+func level(id: StringName) -> int:
+	return int(owned.get(id, 0))
+
+
 func owns(id: StringName) -> bool:
-	return owned.get(id, false)
+	return level(id) >= 1
+
+
+func max_level(id: StringName) -> int:
+	var item := get_item(id)
+	return item.max_level if item is UpgradeDef else 1
+
+
+func is_maxed(id: StringName) -> bool:
+	return level(id) >= max_level(id)
+
+
+## Price of the next level of an item.
+func price_of(id: StringName) -> int:
+	var item := get_item(id)
+	if item is UpgradeDef:
+		return item.price_at(level(id))
+	return item.price
 
 
 func can_buy(id: StringName) -> bool:
 	var item := get_item(id)
-	return item != null and not owns(id) and cash >= item.price
+	return item != null and not is_maxed(id) and cash >= price_of(id)
 
 
 func buy(id: StringName) -> bool:
 	if not can_buy(id):
 		return false
 	var item := get_item(id)
-	cash -= item.price
-	owned[id] = true
-	cash_changed.emit(cash, -item.price)
+	var cost := price_of(id)
+	cash -= cost
+	owned[id] = level(id) + 1
+	cash_changed.emit(cash, -cost)
 	bump_stat(StringName("owned." + id), 1)
 	if item is ToolDef:
 		equip(id)
 	item_bought.emit(id)
 	Prop.event("bought_" + id)
 	return true
+
+
+## How many parts-slots the player can carry: two hands, four with the sack trolley.
+func carry_slots() -> int:
+	return 4 if owns(&"sack_trolley") else 2
 
 
 # --- Tools ------------------------------------------------------------------
@@ -249,7 +282,7 @@ func to_dict() -> Dictionary:
 	var d := {
 		"version": SAVE_VERSION,
 		"cash": cash,
-		"owned": owned.keys().map(func(k): return String(k)),
+		"owned": _string_keys(owned),
 		"equipped": String(equipped),
 		"stats": stats.duplicate(),
 		"flags": flags.duplicate(),
@@ -265,8 +298,13 @@ func to_dict() -> Dictionary:
 func from_dict(d: Dictionary) -> void:
 	reset()
 	cash = int(d.get("cash", 0))
-	for k in d.get("owned", []):
-		owned[StringName(k)] = true
+	var o = d.get("owned", [])
+	if o is Array:  # save version 1 stored a list of ids
+		for k in o:
+			owned[StringName(k)] = 1
+	else:
+		for k in o:
+			owned[StringName(k)] = int(o[k])
 	equipped = StringName(d.get("equipped", "spanner"))
 	for k in d.get("stats", {}):
 		stats[StringName(k)] = int(d.stats[k])
@@ -276,6 +314,13 @@ func from_dict(d: Dictionary) -> void:
 	cash_changed.emit(cash, 0)
 	tool_equipped.emit(get_tool())
 	quotas_changed.emit()
+
+
+func _string_keys(d: Dictionary) -> Dictionary:
+	var out := {}
+	for k in d:
+		out[String(k)] = d[k]
+	return out
 
 
 func save_game(path: String = SAVE_PATH) -> bool:

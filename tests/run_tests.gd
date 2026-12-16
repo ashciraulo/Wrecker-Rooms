@@ -17,7 +17,7 @@ func _run() -> void:
 	gs = GameState
 	Prop.muted = true
 	for t in [&"test_car_data", &"test_tools", &"test_economy", &"test_quotas",
-			&"test_strip_and_deliver", &"test_dual_tool", &"test_blocked_parts", &"test_chute_catches_parts", &"test_carry_rules", &"test_hold_to_scrap", &"test_save_roundtrip"]:
+			&"test_strip_and_deliver", &"test_dual_tool", &"test_blocked_parts", &"test_chute_catches_parts", &"test_carry_rules", &"test_hold_to_scrap", &"test_repeatable_upgrades", &"test_trolley", &"test_gofer_delivers", &"test_old_save_format", &"test_save_roundtrip"]:
 		current = t
 		gs.reset()
 		await call(t)
@@ -183,7 +183,7 @@ func test_save_roundtrip() -> void:
 		for b in car.parts[id].remaining_bolts():
 			b.work(1.0)
 	gs.add_cash(123)
-	gs.owned[&"ratchet"] = true
+	gs.owned[&"ratchet"] = 1
 	await get_tree().physics_frame
 	check(gs.save_game(path), "save writes")
 	await _free(ws)
@@ -266,3 +266,69 @@ func test_hold_to_scrap() -> void:
 	check(car.is_crushed, "holding for a second scraps it")
 	await get_tree().create_timer(1.6).timeout
 	await _free(ws)
+
+
+func test_repeatable_upgrades() -> void:
+	var ids: Array = gs.shop_items().map(func(i): return i.id)
+	check(not ids.has(&"gofer"), "Gofers aren't in the shop at the start")
+	check(not ids.has(&"engine_hoist"), "the hoist unlocks after the first quota")
+	gs.quota_index = 3
+	ids = gs.shop_items().map(func(i): return i.id)
+	check(ids.has(&"gofer") and ids.has(&"sack_trolley"), "Gofers and the trolley unlock at quota set 4")
+	check(not ids.has(&"gofer_speed"), "Gofer motors need a Gofer first")
+	gs.add_cash(100000)
+	var p1: int = gs.price_of(&"gofer")
+	check(gs.buy(&"gofer"), "buy a Gofer")
+	var p2: int = gs.price_of(&"gofer")
+	check(p2 > p1, "the second Gofer costs more ($%d > $%d)" % [p2, p1])
+	check(gs.level(&"gofer") == 1 and gs.shop_items().map(func(i): return i.id).has(&"gofer_speed"), "motors unlock once you own a Gofer")
+	gs.buy(&"gofer")
+	gs.buy(&"gofer")
+	check(gs.level(&"gofer") == 3 and gs.is_maxed(&"gofer"), "Gofers max out at 3")
+	check(not gs.buy(&"gofer"), "can't buy past the max")
+	check(gs.get_stat(&"owned.gofer") == 3, "owned stat counts levels")
+
+
+func test_trolley() -> void:
+	check(gs.carry_slots() == 2, "two hands to start")
+	gs.owned[&"sack_trolley"] = 1
+	check(gs.carry_slots() == 4, "the trolley carries four")
+	var ws = await _workshop()
+	var car: Car = ws.cars[0]
+	_strip(car)
+	await get_tree().physics_frame
+	var w := ws.get_node("wheel_fl") as Part
+	var d := ws.get_node("front_door_l") as Part
+	check(ws.player.pick_up(w) and ws.player.pick_up(d), "a wheel and a door fit on the trolley")
+	check(ws.player.carry_speed_factor() == 1.0, "medium parts don't slow you with the trolley")
+	check(ws.player.slots_free() == 0, "trolley is full")
+	await _free(ws)
+
+
+func test_gofer_delivers() -> void:
+	var ws = await _workshop()
+	gs.owned[&"gofer"] = 1
+	gs.owned[&"gofer_speed"] = 3
+	ws.sync_gofers()
+	check(ws.gofers.size() == 1, "one Gofer per level")
+	var car: CarDef = load("res://data/cars/hatchback.tres")
+	var p := Part.create(car.get_part(&"rear_bumper"), Color.GRAY, car.id)
+	ws.add_child(p)
+	p.global_position = Vector3(3.0, 0.3, -2.0)  # between bays
+	p.make_loose()
+	var engine := Part.create(car.get_part(&"engine"), Color.GRAY, car.id)
+	ws.add_child(engine)
+	engine.global_position = Vector3(-3.0, 0.4, 2.0)
+	engine.make_loose()
+	await get_tree().create_timer(14.0).timeout
+	check(gs.get_stat(&"gofer_deliveries") == 1, "the Gofer delivered the bumper (got %d)" % gs.get_stat(&"gofer_deliveries"))
+	check(gs.cash == 5, "bumper paid $5 (got %d)" % gs.cash)
+	check(is_instance_valid(engine) and not engine.consumed, "Gofers leave engines alone")
+	await _free(ws)
+
+
+func test_old_save_format() -> void:
+	gs.from_dict({"version": 1, "cash": 50, "owned": ["spanner", "ratchet"], "equipped": "ratchet"})
+	check(gs.level(&"ratchet") == 1 and gs.cash == 50, "version 1 saves (owned as a list) still load")
+	var d: Dictionary = gs.to_dict()
+	check(d.owned is Dictionary and d.owned.get("ratchet") == 1, "new saves store levels")

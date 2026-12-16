@@ -135,6 +135,16 @@ func _register_events() -> void:
 	director.register_event(&"prop_wrong_channel", _prop_wrong_channel, 0.6, 2, 600.0)
 	director.register_event(&"wall_clock", _wall_clock, 0.6, 3, 400.0)
 	director.register_event(&"window_glimpse", _window_glimpse, 0.7, 3, 300.0)
+	# These all happen in the Workshop: skip them while the player is out in the Back Lot
+	# (BackLotHorror registers the yard's own).
+	for id in director.events:
+		var fn: Callable = director.events[id].fn
+		director.events[id].fn = func() -> bool: return _player_in_workshop() and fn.call()
+
+
+func _player_in_workshop() -> bool:
+	var p := _player()
+	return p != null and not BackLot.is_back_lot_point(p.global_position)
 
 
 func _player() -> Node3D:

@@ -8,6 +8,7 @@ var gs: Node
 var failures := 0
 var checks := 0
 var current := ""
+var failed_reasons: Array[String] = []
 
 
 func _ready() -> void:
@@ -17,11 +18,14 @@ func _ready() -> void:
 func _run() -> void:
 	gs = GameState
 	Prop.muted = true
+	GameState.shift_failed.connect(func(_d, r): failed_reasons.append(r))
 	for t in [&"test_yard_car_data", &"test_bolts_reachable", &"test_quota_sets", &"test_stretch_targets",
 			&"test_shop_gating", &"test_unlock_and_travel", &"test_yard_strip_and_deliver", &"test_crane_respawn",
-			&"test_fence_loop", &"test_yard_gofer", &"test_save_roundtrip"]:
+			&"test_fence_loop", &"test_yard_gofer", &"test_save_roundtrip", &"test_siren_shelter",
+			&"test_siren_caught_in_open", &"test_overtime_in_yard", &"test_yard_scares"]:
 		current = t
 		gs.reset()
+		failed_reasons.clear()
 		await call(t)
 	print("\n%d checks, %d failed" % [checks, failures])
 	get_tree().quit(1 if failures > 0 else 0)
@@ -48,6 +52,7 @@ func _workshop(save_path := "") -> Node:
 
 
 func _free(ws: Node) -> void:
+	gs.shift_active = false
 	for p in get_tree().get_nodes_in_group(&"loose_parts"):
 		p.remove_from_group(&"loose_parts")
 	ws.queue_free()
@@ -351,3 +356,95 @@ func test_save_roundtrip() -> void:
 	check(ws2.get_node("PartsShelf").position.z > 3.0, "the shelf stays open")
 	await _free(ws2)
 	GameState.delete_save(path)
+
+
+# --- Horror: the siren rule, the Overtime and scares in the yard --------------------------
+
+## A Workshop with no automatic scares and no reload on failure, the player out in the yard.
+func _yard_horror(local_pos: Vector3) -> Node:
+	var ws = await _workshop()
+	var h: WorkshopHorror = ws.get_node("Horror")
+	h.director.auto_scares = false
+	h.director.failure_hold = -1.0
+	var bl: BackLot = ws.back_lot
+	ws.player.global_position = bl.to_global(local_pos)
+	bl.sync_player_area()
+	await get_tree().physics_frame
+	return ws
+
+
+func test_siren_shelter() -> void:
+	var office := BackLot.OFFICE
+	var ws = await _yard_horror(Vector3(office.position.x + 2.5, 0.1, 0.8))
+	var bl: BackLot = ws.back_lot
+	var siren: SirenRule = ws.get_node("BackLotHorror/SirenRule")
+	check(bl.is_sheltered(ws.player.global_position), "the site office is a shelter")
+	check(not siren.is_exposed(), "the player in the office isn't exposed")
+	siren._yard_time = 30.0
+	check(siren._can_trigger(), "the siren can go off once you've been in the yard a while")
+	siren._trigger()
+	check(siren.active and bl.crane_locked, "siren on, the crane is the magnet's")
+	siren.time_left = 0.05
+	await get_tree().create_timer(SirenRule.SWEEP_TIME + 1.0).timeout
+	check(failed_reasons.is_empty(), "sheltered: no failure (got %s)" % [failed_reasons])
+	check(not siren.active, "the rule resolved after the sweep")
+	await get_tree().create_timer(3.5).timeout
+	check(not bl.crane_locked, "the crane is free again")
+	# Every shelter really is under a roof.
+	for sh in bl.shelters:
+		check(bl.is_sheltered(sh.global_position), "%s counts as shelter" % sh.name)
+	check(not bl.is_sheltered(bl.to_global(Vector3(8, 0.1, 4))), "the open yard isn't a shelter")
+	await _free(ws)
+
+
+func test_siren_caught_in_open() -> void:
+	var ws = await _yard_horror(Vector3(9.0, 0.1, 4.0))
+	var siren: SirenRule = ws.get_node("BackLotHorror/SirenRule")
+	gs.start_shift()
+	check(siren.is_exposed(), "out in the open yard you're exposed")
+	siren._yard_time = 30.0
+	siren._trigger()
+	siren.time_left = 0.05
+	await get_tree().create_timer(SirenRule.SWEEP_TIME + 2.5).timeout
+	check(failed_reasons == ["siren"], "caught by the magnet: shift failed with reason siren (got %s)" % [failed_reasons])
+	await _free(ws)
+
+
+func test_overtime_in_yard() -> void:
+	var ws = await _yard_horror(Vector3(9.0, 0.1, 4.0))
+	var h: WorkshopHorror = ws.get_node("Horror")
+	var bl: BackLot = ws.back_lot
+	var sky := bl.env.background_color
+	gs.start_shift()
+	gs.shift_time_left = 0.01
+	await get_tree().create_timer(0.2).timeout
+	check(h.overtime.active, "the Overtime starts when the shift runs out in the yard")
+	h.overtime.advance_to(OvertimeThreat.ARRIVE_AT + 0.1)
+	var fig := h.overtime.figure
+	check(fig != null and BackLot.is_back_lot_point(fig.global_position), "the figure comes out of the fog in the yard")
+	await get_tree().create_timer(OvertimeThreat.CALL_DELAY + 3.0).timeout
+	check(bl.env.background_color.v < sky.v - 0.05, "the white sky is going dark")
+	h.overtime.end()
+	await get_tree().create_timer(1.8).timeout
+	check(bl.env.background_color.is_equal_approx(sky), "the sky comes back after clocking out")
+	await _free(ws)
+
+
+func test_yard_scares() -> void:
+	var ws = await _yard_horror(Vector3(-10.0, 0.1, 4.0))
+	var h: WorkshopHorror = ws.get_node("Horror")
+	gs.day = 5
+	gs.start_shift()
+	check(not h.director.play(&"door_bang"), "Workshop scares don't play while you're in the yard")
+	check(h.director.play(&"crane_turns"), "the crane turns on its own")
+	check(h.director.play(&"far_horn"), "a horn past the fence")
+	check(h.director.play(&"floodlight_flicker"), "the floodlights stutter")
+	ws.player.rotation.y = deg_to_rad(130.0)
+	ws.player.camera.rotation.x = 0.0
+	await get_tree().process_frame
+	check(h.director.play(&"yard_glimpse"), "the Auditor stands between the far stacks")
+	check(ws.back_lot.get_node_or_null("YardGlimpse") != null, "a figure is out there")
+	ws.player.global_position = ws.back_lot.to_global(Vector3(BackLot.GATE_X + 10.0, 0.1, BackLot.LANE_Z))
+	await get_tree().physics_frame
+	check(h.director.play(&"lane_footsteps"), "footsteps keep pace in the fence lane")
+	await _free(ws)

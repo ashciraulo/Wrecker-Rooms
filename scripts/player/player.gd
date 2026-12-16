@@ -78,6 +78,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		drop_one(false)
 	elif event.is_action_pressed(&"throw"):
 		drop_one(true)
+	elif event.is_action_pressed(&"powerup_1") or event.is_action_pressed(&"powerup_2"):
+		for pw in GameState.powerups:
+			if event.is_action_pressed(pw.action):
+				if GameState.use_powerup(pw.id):
+					Sfx.play_2d(&"purchase", -8.0, 1.3)
+				else:
+					Sfx.play_2d(&"deny", -12.0)
 	elif event.is_action_pressed(&"tool_next"):
 		GameState.cycle_tool(1)
 	elif event.is_action_pressed(&"tool_prev"):
@@ -218,6 +225,8 @@ func _nearest_bolt(part: Part, point: Vector3) -> Bolt:
 func _prompt_for(target: Object) -> String:
 	if target == null:
 		return ""
+	if (target is Bolt or (target is Part and not target.attached)) and not GameState.shift_active:
+		return "Off the clock. Clock in at the time clock to start work."
 	if target is Bolt:
 		var blocked: Array[String] = target.part.blocked_by()
 		if not blocked.is_empty():
@@ -248,7 +257,7 @@ func get_target() -> Object:
 # --- Unbolting -------------------------------------------------------------------
 
 func _update_work(delta: float) -> void:
-	var want := input_enabled and Input.is_action_pressed(&"use") and held.is_empty()
+	var want := input_enabled and Input.is_action_pressed(&"use") and held.is_empty() and GameState.shift_active
 	var working: Array[Bolt] = []
 	if want and _target is Bolt:
 		if _target.is_workable():
@@ -355,7 +364,7 @@ func _update_hold(delta: float) -> bool:
 
 
 func pick_up(part: Part) -> bool:
-	if part.attached or part.held or part.consumed:
+	if part.attached or part.held or part.consumed or not GameState.shift_active:
 		return false
 	if not part.can_carry() or slots_free() < part.def.hand_slots():
 		Sfx.play_2d(&"deny", -10.0)

@@ -9,6 +9,6 @@ display_name = "Gofer"
 price = 600
 description = "A little wheeled helper that carries loose parts to the Chute. Engines are too heavy for it. Buy up to three."
 max_level = 3
-price_growth = 1.8
+price_growth = 1.5
 requires = &""
 min_quota = 3

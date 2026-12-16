@@ -44,10 +44,14 @@ func _ready() -> void:
 
 
 func speed() -> float:
-	return BASE_SPEED * (1.0 + SPEED_PER_LEVEL * GameState.level(&"gofer_speed"))
+	return BASE_SPEED * (1.0 + SPEED_PER_LEVEL * GameState.level(&"gofer_speed")) * GameState.powerup_multiplier(&"overdrive")
 
 
 func _physics_process(delta: float) -> void:
+	# Gofers only work during a shift; between shifts they head home and wait.
+	if not GameState.shift_active and state == State.IDLE:
+		_drive(delta)
+		return
 	match state:
 		State.IDLE:
 			# Keep driving home between looks for work. (Before, it only moved one

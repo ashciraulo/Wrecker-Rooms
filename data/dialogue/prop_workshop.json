@@ -5,7 +5,8 @@
 		"I'm the Proprietor. Everyone calls me Prop. You can too.",
 		"Small thing: the roller doors are having a little lockdown issue. Nothing to worry about.",
 		"While I sort it out, why not get a head start? I've left you a spanner. A gift.",
-		"Unbolt the parts, bring them to the Chute. I'll take care of you. We're like family here."
+		"Unbolt the parts, bring them to the Chute. I'll take care of you. We're like family here.",
+		"Punch in at the time clock when you're ready. Shifts are short here. You'll want more of them."
 	],
 	"first_bolt": [
 		"Lefty loosey! You're a natural."
@@ -74,5 +75,21 @@
 	],
 	"first_gofer_delivery": [
 		"See? Teamwork."
+	],
+	"time_up": [
+		"That's time! Clock out, please. Don't keep the clock waiting.",
+		"Shift's over. The clock is by the board. You know where it is.",
+		"Time. Clock out. Now would be lovely."
+	],
+	"clocked_out": [
+		"Lovely work today. Same time tomorrow? It's always the same time.",
+		"Good shift. Have a look in the catalogue. Treat yourself. Treat the business.",
+		"Off the clock! Well. Nobody is ever really off the clock."
+	],
+	"used_coffee": [
+		"Coffee! Fresh pot. Well, fresh enough."
+	],
+	"used_overdrive": [
+		"Overdrive. Look at them go. Little legs. Little wheels."
 	]
 }

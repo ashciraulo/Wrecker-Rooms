@@ -27,11 +27,39 @@ const BODIES := {
 			"bull_bar": 60, "radiator": 45, "battery": 35, "alternator": 55, "engine": 240,
 			"bench": 60, "exhaust": 30, "cat": 150, "toolbox": 80},
 	},
+	# The Assembly's cars: the same bodies, worn and personal, worth far more. value_scale
+	# multiplies every value (shell included). The area adds the name tags and lanyards.
+	&"line_saloon": {
+		"display_name": "Line saloon", "style": "saloon", "color": Color(0.5, 0.5, 0.48),
+		"length": 4.6, "width": 1.76, "cabin_front": 0.85, "cabin_rear": -1.05,
+		"floor_y": 0.35, "belt_y": 0.95, "roof_y": 1.42,
+		"wheelbase": 1.4, "wheel_r": 0.32, "wheel_w": 0.22, "lugs": 4,
+		"engine": Vector3(0.6, 0.45, 0.7),
+		"shell_value": 60, "value_scale": 40.0,
+		"values": {"wheel": 30, "front_door": 25, "rear_door": 22, "bonnet": 35, "boot_lid": 30,
+			"bumper": 20, "radiator": 35, "battery": 30, "alternator": 45, "engine": 160,
+			"seat": 20, "rear_seat": 30, "exhaust": 25, "cat": 120},
+	},
+	&"line_ute": {
+		"display_name": "Line ute", "style": "ute", "color": Color(0.62, 0.6, 0.55),
+		"length": 5.1, "width": 1.84, "cabin_front": 1.05, "cabin_rear": -0.35,
+		"floor_y": 0.45, "belt_y": 1.05, "roof_y": 1.62,
+		"wheelbase": 1.6, "wheel_r": 0.38, "wheel_w": 0.26, "lugs": 5,
+		"engine": Vector3(0.7, 0.5, 0.8),
+		"shell_value": 90, "value_scale": 40.0,
+		"values": {"wheel": 40, "front_door": 35, "tailgate": 40, "bonnet": 45, "bumper": 25,
+			"bull_bar": 60, "radiator": 45, "battery": 35, "alternator": 55, "engine": 240,
+			"bench": 60, "exhaust": 30, "cat": 150, "toolbox": 80},
+	},
 }
 
 
 func _initialize() -> void:
+	# Pass ids after "--" to build only those (e.g. -- line_saloon line_ute).
+	var only := OS.get_cmdline_user_args()
 	for id in BODIES:
+		if not only.is_empty() and not String(id) in only:
+			continue
 		var def := build(id, BODIES[id])
 		var path := "res://data/cars/%s.tres" % id
 		var err := ResourceSaver.save(def, path)
@@ -44,7 +72,8 @@ static func build(id: StringName, b: Dictionary) -> CarDef:
 	def.id = id
 	def.display_name = b.display_name
 	def.body_color = b.color
-	def.shell_value = b.shell_value
+	var scale: float = b.get("value_scale", 1.0)
+	def.shell_value = int(round(b.shell_value * scale))
 	var L: float = b.length
 	var W: float = b.width
 	var cf: float = b.cabin_front
@@ -56,7 +85,9 @@ static func build(id: StringName, b: Dictionary) -> CarDef:
 	var ute: bool = b.style == "ute"
 	def.body = {"style": b.style, "length": L, "width": W, "cabin_front": cf, "cabin_rear": cr,
 		"floor_y": fy, "belt_y": by, "roof_y": ry, "wheelbase": b.wheelbase, "wheel_r": wr}
-	var v: Dictionary = b.values
+	var v: Dictionary = {}
+	for k in b.values:
+		v[k] = int(round(b.values[k] * scale))
 
 	# --- Shell: floor first (PartLook paints index 0 dark), then the dash, then panels. ---
 	var shell := PackedVector3Array()

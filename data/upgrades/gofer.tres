@@ -12,3 +12,4 @@ max_level = 3
 price_growth = 1.5
 requires = &""
 min_quota = 3
+automation = true

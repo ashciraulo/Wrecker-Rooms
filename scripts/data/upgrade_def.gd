@@ -13,6 +13,8 @@ extends Resource
 @export var requires: StringName = &""
 ## Quota set index that must be reached before this shows in the shop.
 @export var min_quota: int = 0
+## Counts towards full automation (the Hostile Takeover ending needs every one at max level).
+@export var automation: bool = false
 
 
 func price_at(level: int) -> int:

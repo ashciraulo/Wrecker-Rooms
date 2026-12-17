@@ -24,18 +24,12 @@ const CAR_COLORS := [Color(0.36, 0.3, 0.22), Color(0.45, 0.42, 0.3), Color(0.3, 
 const BREAK_RATE := 1000.0
 const SCATTER_FINE := 5000.0
 const PAYSLIP_CAP := 0.08
-## Where the entry door stands when the Wash Bay doesn't offer a spot (Workshop space): a
-## temporary hook until the Wash Bay is in. See _build_entry_door.
-const FALLBACK_DOOR := Vector3(9.97, 0, -5.5)
-## The door on to the Assembly, at the far end of the Deep (Assembly builds it).
-const ASSEMBLY_DOOR := Vector3(29.84, 0, 13.4)
 ## Grade: crush the colour towards sodium orange and black.
 const GRADE := {"shadow_tone": Vector3(0.75, 0.62, 0.5), "highlight_tone": Vector3(1.05, 0.9, 0.7),
 	"saturation": 0.8, "contrast": 1.12}
 
 var layout: UndercroftLayout
 var torch: UndercroftTorch
-var entry_door: AreaDoor
 var ramp_loops := 0
 var _section_tweens: Dictionary = {}
 var _shift_earned_start := 0
@@ -55,6 +49,8 @@ func _init() -> void:
 	gofer_upgrade = &"under_gofer"
 	arrive_pos = UndercroftLayout.ARRIVE
 	arrive_yaw = PI
+	arrive_event = "enter_undercroft"
+	entrance = UndercroftLayout.entrance()
 	grade = GRADE
 	for sz in [-1.0, 1.0]:
 		for x in UndercroftLayout.BAY_X:
@@ -102,7 +98,6 @@ func _build() -> void:
 func _late_setup() -> void:
 	if workshop and workshop.player:
 		torch.attach(workshop.player)
-	_build_entry_door()
 
 
 func _physics_process(_delta: float) -> void:
@@ -114,44 +109,6 @@ func _physics_process(_delta: float) -> void:
 func _light_hub_props() -> void:
 	# The catalogue and clock sit under the hub lamps; a sign over the Chute.
 	Greybox.label(self, "STAFF  P1", UndercroftLayout.HUB_CHUTE + Vector3(0, 2.75, -0.6), 0.008, Color(0.95, 0.6, 0.2), 64)
-
-
-## The door down to the car park. It belongs in the Wash Bay (under the drain grate); until
-## the Wash Bay is in, it stands in the Workshop's east wall. To rewire: the Wash Bay area
-## implements undercroft_door_spot() -> Transform3D (area space, door facing +Z).
-func _build_entry_door() -> void:
-	if entry_door:
-		return
-	var host: Node3D = workshop
-	var xf := Transform3D(Basis(Vector3.UP, -PI / 2), FALLBACK_DOOR)
-	var wash := workshop.get_area(&"wash_bay")
-	if wash and wash.has_method(&"undercroft_door_spot"):
-		host = wash
-		xf = wash.undercroft_door_spot()
-	entry_door = AreaDoor.new()
-	entry_door.name = "UndercroftDoor"
-	entry_door.workshop = workshop
-	entry_door.key_id = key_id
-	entry_door.label_text = "STAIRS  P1"
-	entry_door.prompt_text = "[E] Down to the Undercroft"
-	entry_door.locked_text = "Locked. STAFF ONLY."
-	entry_door.leaf_color = Color(0.5, 0.42, 0.3)
-	entry_door.arrive_event = "enter_undercroft"
-	entry_door.target_pos = to_global(arrive_pos)
-	entry_door.target_yaw = arrive_yaw
-	host.add_child(entry_door)
-	entry_door.transform = xf
-	# The way back up: a door at the foot of the stairwell, to just in front of the entry door.
-	var back := AreaDoor.new()
-	back.name = "StairsUp"
-	back.workshop = workshop
-	back.label_text = "STAIRS  UP"
-	back.prompt_text = "[E] Back up the stairs"
-	back.leaf_color = Color(0.5, 0.42, 0.3)
-	back.target_pos = entry_door.global_transform * Vector3(0, 0.05, 1.2)
-	back.target_yaw = entry_door.global_rotation.y
-	add_child(back)
-	back.position = UndercroftLayout.STAIRS + Vector3(0, 0, -1.2)
 
 
 ## New cars come up on the bay's lift: the floor plate rises with the car.

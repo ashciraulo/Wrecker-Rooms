@@ -208,7 +208,7 @@ func test_shop_gating() -> void:
 ## Before the key, the shelf hides the door: no look-through gap between the shelves reaches it.
 func test_shelf_blocks_door() -> void:
 	var ws = await _workshop()
-	var door = ws.get_node("BackLotDoor")
+	var door: AreaDoor = ws.passages[&"back_lot"].near_door
 	check(not ws.get_node("BackLotDoorLamp/Light").visible, "the lamp over the door is dark before the key")
 	var space: PhysicsDirectSpaceState3D = ws.get_world_3d().direct_space_state
 	var reached := 0
@@ -229,19 +229,18 @@ func test_unlock_and_travel() -> void:
 	var bl: BackLot = ws.back_lot
 	var shelf: Node3D = ws.get_node("PartsShelf")
 	check(shelf.position == Vector3.ZERO, "the shelf covers the door at first")
-	var door = ws.get_node("BackLotDoor")
-	check(not door.is_open() and door.get_prompt(ws.player) == "Locked.", "the door is locked before the key")
+	var door: AreaDoor = ws.passages[&"back_lot"].near_door
+	check(door.is_locked() and door.get_prompt(ws.player) == "Locked.", "the door is locked before the key")
 	door.interact(ws.player)
-	await get_tree().create_timer(1.3).timeout
-	check(not bl.player_inside, "a locked door doesn't take you to the yard")
+	check(not door.is_open, "a locked door doesn't open")
 	gs.quota_index = 5
-	check(not door.is_open(), "the door stays locked once the key is in the catalogue")
+	check(door.is_locked(), "the door stays locked once the key is in the catalogue")
 	gs.add_cash(1200)
 	ws.hud.open_shop()
 	check(gs.buy(&"back_lot_key"), "can buy the key for $1,200")
 	await get_tree().create_timer(2.0).timeout
 	check(shelf.position == Vector3.ZERO, "the shelf waits until the catalogue is closed")
-	check(not door.is_open(), "the door waits for the shelf")
+	check(door.is_locked(), "the door waits for the shelf")
 	# Shop closed but looking away from the shelf (east, at the radio wall): it waits.
 	ws.player.global_position = Vector3(-2.0, 0.05, -4.0)
 	ws.player.rotation.y = -PI / 2
@@ -250,7 +249,7 @@ func test_unlock_and_travel() -> void:
 	await get_tree().create_timer(3.0).timeout
 	check(bl.shelf_waiting and not bl.player_sees_shelf(), "the shelf waits while the player looks away")
 	check(shelf.position == Vector3.ZERO, "the shelf hasn't moved behind the player's back")
-	check(not door.is_open(), "the door is still locked while the shelf waits")
+	check(door.is_locked(), "the door is still locked while the shelf waits")
 	# Turn round to face it.
 	ws.player.rotation.y = PI / 2
 	await get_tree().create_timer(2.0).timeout
@@ -260,18 +259,19 @@ func test_unlock_and_travel() -> void:
 	check(shelf.position.z > 3.5, "the shelf slid aside (z %.2f)" % shelf.position.z)
 	check(ws.get_node("BackLotDoorLamp/Light").visible, "the lamp over the door is on")
 	check(door.get_prompt(ws.player).contains("Back Lot"), "the door offers the Back Lot")
+	ws.player.global_position = ws.to_global(Vector3(-8.6, 0.05, -4.0))
 	door.interact(ws.player)
-	await get_tree().create_timer(1.3).timeout
-	check(bl.player_inside, "the player is in the Back Lot")
+	await get_tree().create_timer(AreaDoor.SWING_TIME + 0.2).timeout
+	check(door.is_open, "the door swings open")
+	await TestWalk.through(get_tree(), ws, ws.passages[&"back_lot"], true)
+	check(bl.player_inside, "the player walked through to the Back Lot")
 	check(bl.owns_point(ws.player.global_position) or BackLot.is_back_lot_point(ws.player.global_position), "the player stands in the yard")
 	var we: WorldEnvironment = null
 	for c in ws.get_children():
 		if c is WorldEnvironment:
 			we = c
 	check(we.environment == bl.env, "the sky is the yard's")
-	check(ws.player.input_enabled, "control comes back after the door")
-	bl.travel(false)
-	await get_tree().create_timer(1.3).timeout
+	await TestWalk.through(get_tree(), ws, ws.passages[&"back_lot"], false)
 	check(not bl.player_inside and we.environment != bl.env, "back in the Workshop with its own sky")
 	await _free(ws)
 
@@ -324,7 +324,7 @@ func test_crane_respawn() -> void:
 func test_fence_loop() -> void:
 	var ws = await _workshop()
 	var bl: BackLot = ws.back_lot
-	bl.travel(true)
+	await TestWalk.through(get_tree(), ws, ws.passages[&"back_lot"], true)
 	await get_tree().create_timer(1.3).timeout
 	var p: Player = ws.player
 	p.global_position = bl.to_global(Vector3(BackLot.GATE_X - BackLot.LOOP_REACH - 0.5, 0.1, BackLot.LANE_Z))
@@ -386,7 +386,7 @@ func test_save_roundtrip() -> void:
 	var car: Car = bl.cars[2]
 	var kind := car.def.id
 	_unbolt(car.parts[&"front_bumper"])
-	bl.travel(true)
+	await TestWalk.through(get_tree(), ws, ws.passages[&"back_lot"], true)
 	await get_tree().create_timer(1.3).timeout
 	gs.save_game(path)
 	await _free(ws)

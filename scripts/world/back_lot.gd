@@ -84,7 +84,6 @@ var _workshop_env: Environment
 var _workshop_grade: Dictionary = {}
 var _drop_queue: Array[int] = []
 var _dropping := false
-var _fade: ColorRect
 var _mats: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 ## True while the shelf is waiting for the catalogue to close, or sliding.
@@ -92,6 +91,8 @@ var shelf_moving := false
 ## True once the key is bought and the catalogue closed, until the player looks at the shelf.
 var shelf_waiting := false
 var _knock_timer := 0.0
+## The hallway to the Workshop.
+var passage: Passage
 var _door_lamp: OmniLight3D
 var _door_bulb: MeshInstance3D
 
@@ -110,7 +111,6 @@ func _ready() -> void:
 	_build_decor()
 	AuditorClue.place(self, "back_lot", "The fence doesn't end. Don't waste your legs on it. The way out was never outside. It's the clock. R.",
 		Vector3(GATE_X + 9.0, 1.3, WALL_Z - CONTAINER_W / 2 - 0.01), PI)
-	_build_fade()
 	ambience = BackLotAmbience.new()
 	ambience.name = "Ambience"
 	add_child(ambience)
@@ -138,33 +138,14 @@ static func is_back_lot_point(pos: Vector3) -> bool:
 	return Workshop.area_id_at(pos) == &"back_lot"
 
 
-## Moves the player between the Workshop and the yard, with a short fade.
-func travel(to_yard: bool) -> void:
-	var player := workshop.player
-	if player == null or _fade.visible:
-		return
-	player.input_enabled = false
-	Sfx.play_3d(&"door_rattle", player.global_position, -6.0, 0.9)
-	_fade.visible = true
-	var tw := create_tween()
-	tw.tween_property(_fade, "color:a", 1.0, 0.35)
-	tw.tween_callback(func():
-		if to_yard:
-			player.global_position = to_global(ARRIVE_POS)
-			player.rotation.y = PI / 2
-		else:
-			player.global_position = workshop.to_global(WORKSHOP_ARRIVE)
-			player.rotation.y = -PI / 2
-		player.velocity = Vector3.ZERO
-		workshop.sync_areas()
-		Sfx.play_3d(&"door_rattle", player.global_position, -8.0, 0.8))
-	tw.tween_interval(0.25)
-	tw.tween_property(_fade, "color:a", 0.0, 0.45)
-	tw.tween_callback(func():
-		_fade.visible = false
-		player.input_enabled = true
-		if to_yard:
-			Prop.event("enter_back_lot"))
+## The part of the world that counts as the Back Lot (yard, lane, office, its hallway end).
+func bounds() -> Rect2:
+	return Rect2(ORIGIN.x - 140.0, ORIGIN.z - 140.0, 280.0, 280.0)
+
+
+## The office's back doorway (Back Lot space): the hallway to the Workshop leaves here.
+func entrance() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(OFFICE.position.x + OFFICE.size.x, 0, OFFICE.position.y + OFFICE.size.y / 2))
 
 
 ## Matches the sky, light and ambience to where the player is (after travel or loading).
@@ -524,15 +505,14 @@ func set_door_lamp(on: bool) -> void:
 	_door_bulb.material_override = Greybox.mat(Color(1.0, 0.85, 0.55), 2.5, false) if on else Greybox.mat(Color(0.3, 0.28, 0.25), 0.0, false)
 
 
-## Builds the door behind the shelf, in the Workshop. Called by the Workshop after its props.
+## Builds the hallway from behind the shelf in the Workshop to the office. Called by the
+## Workshop after its props. The Workshop's door stays locked until the key is bought and
+## the shelf has moved.
 func build_workshop_door() -> void:
-	var door := TransitDoor.new()
-	door.name = "BackLotDoor"
-	door.back_lot = self
-	door.to_yard = true
-	workshop.add_child(door)
-	door.position = WORKSHOP_DOOR
-	door.rotation.y = PI / 2
+	passage = workshop.add_passage(&"back_lot", Transform3D(Basis(), ORIGIN) * entrance(), "BACK LOT", &"back_lot_key")
+	passage.near_door.lock_check = func(): return shelf_moving
+	passage.near_door.locked_text = "Locked."
+	passage.near_door.prompt_text = "[E] Open the door to the Back Lot"
 	# Lamp above the door, on the wall above the shelf. Kept under its own node so the
 	# Workshop's horror doesn't take it for a ceiling fixture.
 	var rig := Node3D.new()
@@ -849,7 +829,12 @@ func _build_office() -> void:
 	Art.box(self, Vector3(cx, 0.015, cz), Vector3(w, 0.03, d), Art.surface("diamond_plate"))
 	var roof := Art.solid(self, Vector3(cx, h + 0.06, cz), Vector3(w + 0.4, 0.12, d + 0.4), _mat("corrugated"))
 	roof.name = "OfficeRoof"
-	Art.solid(self, Vector3(x0 + w - t / 2, h / 2, cz), Vector3(t, h, d), wall)  # east (back to the Workshop)
+	# East wall, with the doorway to the hallway back to the Workshop.
+	var dg := AreaDoor.DOORWAY_W
+	var dseg := (d - dg) / 2
+	for sz in [-1.0, 1.0]:
+		Art.solid(self, Vector3(x0 + w - t / 2, h / 2, cz + sz * (dg / 2 + dseg / 2)), Vector3(t, h, dseg), wall)
+	Art.solid(self, Vector3(x0 + w - t / 2, (AreaDoor.DOORWAY_H + h) / 2, cz), Vector3(t, h - AreaDoor.DOORWAY_H, dg), wall)
 	Art.solid(self, Vector3(cx, h / 2, z0 + t / 2), Vector3(w, h, t), wall)
 	Art.solid(self, Vector3(cx, h / 2, z0 + d - t / 2), Vector3(w, h, t), wall)
 	var gap := 1.3
@@ -861,14 +846,6 @@ func _build_office() -> void:
 	for wz in [z0 + seg / 2, z0 + d - seg / 2]:
 		var win := Art.box(self, Vector3(x0 - 0.005, 1.6, wz), Vector3(0.02, 0.7, 1.2), PartLook.glass())
 		win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# The door back to the Workshop, in the east wall.
-	var door := TransitDoor.new()
-	door.name = "WorkshopDoor"
-	door.back_lot = self
-	door.to_yard = false
-	add_child(door)
-	door.position = Vector3(x0 + w - t, 0.03, cz)
-	door.rotation.y = -PI / 2
 	# A desk with the catalogue terminal.
 	Art.solid(self, Vector3(x0 + 1.0, 0.55, z0 + 0.6), Vector3(1.6, 0.06, 0.8), Art.surface("wood"))
 	for lx in [x0 + 0.3, x0 + 1.7]:
@@ -1013,52 +990,3 @@ func _build_decor() -> void:
 		m.position = p
 		m.add_to_group(&"glimpse_spots")
 		add_child(m)
-
-
-func _build_fade() -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 4
-	add_child(layer)
-	_fade = ColorRect.new()
-	_fade.color = Color(0, 0, 0, 0)
-	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fade.visible = false
-	layer.add_child(_fade)
-
-
-## A door between the Workshop and the yard. Steel, a push bar, a little window you can't
-## see anything through.
-class TransitDoor extends Node3D:
-	var back_lot: BackLot
-	var to_yard := true
-
-	func _ready() -> void:
-		var frame := Art.paint(Color(0.3, 0.32, 0.3), "painted_metal", 3.0)
-		var leaf := Art.paint(Color(0.55, 0.58, 0.55) if to_yard else Color(0.62, 0.6, 0.52), "painted_metal", 3.0)
-		var body := Art.solid(self, Vector3(0, 1.05, 0.03), Vector3(1.0, 2.1, 0.06), leaf)
-		body.set_meta(&"interact_target", self)
-		for sx in [-0.56, 0.56]:
-			Art.box(self, Vector3(sx, 1.1, 0.03), Vector3(0.1, 2.2, 0.1), frame)
-		Art.box(self, Vector3(0, 2.18, 0.03), Vector3(1.22, 0.1, 0.1), frame)
-		Art.box(self, Vector3(0, 1.0, 0.08), Vector3(0.8, 0.05, 0.05), Art.surface("steel"))  # push bar
-		Art.box(self, Vector3(0, 1.6, 0.065), Vector3(0.3, 0.3, 0.01), Greybox.mat(Color(0.85, 0.86, 0.85), 0.6, false))
-		var sign_text := "BACK LOT" if to_yard else "WORKSHOP"
-		Greybox.label(self, sign_text, Vector3(0, 2.0, 0.065), 0.0045, Color(0.1, 0.1, 0.1), 32)
-
-	## The Workshop side stays locked until the key is bought and the shelf has moved.
-	func is_open() -> bool:
-		if not to_yard:
-			return true
-		return GameState.owns(&"back_lot_key") and not back_lot.shelf_moving
-
-	func get_prompt(_player) -> String:
-		if not is_open():
-			return "Locked."
-		return "[E] Go out to the Back Lot" if to_yard else "[E] Back to the Workshop"
-
-	func interact(_player) -> void:
-		if not is_open():
-			Sfx.play_3d(&"door_rattle", global_position + Vector3.UP, -8.0, 1.1)
-			return
-		back_lot.travel(to_yard)

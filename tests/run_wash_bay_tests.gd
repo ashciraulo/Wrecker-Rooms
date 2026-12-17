@@ -136,7 +136,7 @@ func test_shop_gating() -> void:
 func test_gate_and_travel() -> void:
 	var ws := await _workshop()
 	var wb := _wash(ws)
-	check(wb != null and wb.cars.size() == 9, "nine bays (got %d)" % (wb.cars.size() if wb else 0))
+	check(wb != null and wb.cars.size() == 2, "two bays (got %d)" % (wb.cars.size() if wb else 0))
 	check(wb.cars.all(func(c): return c is Car and c.def.id in [&"estate", &"pickup"]), "every bay has a Wash Bay car")
 	var p: Passage = ws.passages.get(&"wash_bay")
 	check(p != null and p.near_door.is_locked(), "the door is locked without the key")
@@ -192,7 +192,7 @@ func test_rust() -> void:
 	check(Bolt.rust_factor() < 1.7, "better discs cut faster (%.2f)" % Bolt.rust_factor())
 	Input.action_release(&"use")
 	# The same car rebuilt from a save has the same rusted bolts.
-	var car: Car = wb.cars[4]
+	var car: Car = wb.cars[1]
 	var pattern := []
 	for id in car.parts:
 		for x in car.parts[id].bolts:
@@ -238,9 +238,9 @@ func test_rattle_gun_chains() -> void:
 func test_arms() -> void:
 	var ws := await _in_wash(Vector3(0, 0.1, 8))
 	var wb := _wash(ws)
-	gs.owned[&"wash_arm"] = 3
+	gs.owned[&"wash_arm"] = 2
 	wb.sync_arms()
-	check(wb.arms.size() == 3, "three arms")
+	check(wb.arms.size() == 2, "two arms")
 	for arm in wb.arms:
 		check(wb.lane_at(arm.global_position) == -1, "%s stands on the walkway, out of the lane" % arm.name)
 		check(not wb.is_inside_car_footprint(arm.global_position), "%s is clear of the cars" % arm.name)
@@ -280,7 +280,7 @@ func test_notes() -> void:
 	rng.seed = 3
 	var note: WorkerNote = null
 	for i in 40:
-		note = WorkerNote.maybe_place(wb.cars[2], rng)
+		note = WorkerNote.maybe_place(wb.cars[1], rng)
 		if note:
 			break
 	check(note != null, "notes turn up in Wash Bay cars")
@@ -292,7 +292,7 @@ func test_notes() -> void:
 	check(get_tree().root.get_node_or_null("NoteReader") != null, "the note shows on screen")
 	var again := WorkerNote.new()
 	again.index = idx
-	wb.cars[2].add_child(again)
+	wb.cars[1].add_child(again)
 	check(again.is_corrected() and again.lines() == WorkerNote.NOTES[idx].prop, "found again, Prop has corrected it")
 	again.interact(ws.player)
 	check(gs.get_stat(&"notes_read") == 1, "a corrected note doesn't count twice")
@@ -311,7 +311,7 @@ func test_save_roundtrip() -> void:
 	gs.owned[&"wash_bay_key"] = 1
 	gs.owned[&"wash_arm"] = 2
 	wb.sync_arms()
-	var car: Car = wb.cars[5]
+	var car: Car = wb.cars[1]
 	var kind := car.def.id
 	for b in car.parts[&"front_bumper"].remaining_bolts():
 		b.work(1.0)
@@ -322,8 +322,8 @@ func test_save_roundtrip() -> void:
 	gs.reset()
 	var ws2 := await _workshop(path)
 	var wb2 := _wash(ws2)
-	check(wb2.cars[5].def.id == kind, "bay 6 keeps its car type")
-	check(not wb2.cars[5].has_part(&"front_bumper"), "removed parts stay removed")
+	check(wb2.cars[1].def.id == kind, "bay 2 keeps its car type")
+	check(not wb2.cars[1].has_part(&"front_bumper"), "removed parts stay removed")
 	check(wb2.arms.size() == 2, "arms come back")
 	check(wb2.player_inside and ws2.world_environment().environment == wb2.env, "loading in the Wash Bay puts you back there, with its sky")
 	await _free(ws2)

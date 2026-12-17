@@ -18,7 +18,7 @@ func _run() -> void:
 	Prop.muted = true
 	gs.autosave_enabled = false
 	for t in [&"test_car_data", &"test_tools", &"test_economy", &"test_quotas",
-			&"test_strip_and_deliver", &"test_dual_tool", &"test_blocked_parts", &"test_chute_catches_parts", &"test_carry_rules", &"test_hold_to_scrap", &"test_repeatable_upgrades", &"test_trolley", &"test_gofer_delivers", &"test_old_save_format", &"test_parts_pop_clear", &"test_shift_cycle", &"test_off_the_clock", &"test_powerups", &"test_failure_reload", &"test_car_shells", &"test_save_roundtrip"]:
+			&"test_strip_and_deliver", &"test_dual_tool", &"test_blocked_parts", &"test_chute_catches_parts", &"test_carry_rules", &"test_hold_to_scrap", &"test_repeatable_upgrades", &"test_trolley", &"test_gofer_delivers", &"test_old_save_format", &"test_parts_pop_clear", &"test_shift_cycle", &"test_off_the_clock", &"test_powerups", &"test_failure_reload", &"test_car_shells", &"test_easy_pickups", &"test_no_wobble", &"test_save_roundtrip", &"test_catalogue_tabs", &"test_prop_waits_for_catalogue", &"test_prop_area_lines"]:
 		current = t
 		gs.reset()
 		await call(t)
@@ -363,6 +363,67 @@ func test_parts_pop_clear() -> void:
 	await _free(ws)
 
 
+## A loose part from the hatchback, frozen in mid-air well above the room so nothing else is near.
+func _floating_part(ws: Node, id: StringName, at: Vector3) -> Part:
+	var cd: CarDef = load("res://data/cars/hatchback.tres")
+	var p := Part.create(cd.get_part(id), Color(0.5, 0.2, 0.2), &"hatchback")
+	ws.add_child(p)
+	p.make_loose()
+	p.freeze = true
+	p.global_position = at
+	return p
+
+
+## Points the player's camera from `from` at `target` and refreshes what it is aiming at.
+func _aim(pl: Player, from: Vector3, target: Vector3) -> Object:
+	pl.camera.global_transform = Transform3D(Basis.IDENTITY, from).looking_at(target, Vector3.UP if absf((target - from).normalized().y) < 0.99 else Vector3.FORWARD)
+	pl._update_target()
+	return pl.get_target()
+
+
+func test_easy_pickups() -> void:
+	var ws = await _workshop()
+	var pl: Player = ws.player
+	var door := _floating_part(ws, &"front_door_l", Vector3(0, 20, 0))
+	var hatch := _floating_part(ws, &"boot_lid", Vector3(0, 20, 6))
+	var battery := _floating_part(ws, &"battery", Vector3(6, 20, 0))
+	var exhaust := _floating_part(ws, &"exhaust", Vector3(6, 20, 6))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	for p in [door, hatch]:
+		var glass: MeshInstance3D = null
+		for c in p.get_children():
+			if c is MeshInstance3D and c.material_override == PartLook.glass():
+				glass = c
+		check(glass != null, "%s has glass" % p.def.id)
+		if glass:
+			var centre := glass.global_transform * glass.get_aabb().get_center()
+			# Aim at the glass from the side the glass faces, well away from the metal panel.
+			var normal: Vector3 = (p.global_basis * (Vector3(0, 0, 1) if p == door else Vector3(-1, 0, 0))).normalized()
+			check(_aim(pl, centre + normal * 1.5, centre) == p, "aiming at the %s glass targets it" % p.def.id)
+			check(pl._prompt_for(p).begins_with("[E] Pick up"), "and offers to pick it up")
+	# A near miss on a small part still finds it.
+	var side := Vector3(0, 0, 0.1 + battery.def.size.z * 0.5)
+	check(_aim(pl, battery.global_position + Vector3(-1.5, 0, 0) + side, battery.global_position + side) == battery, "a near miss on the battery still targets it")
+	check(_aim(pl, battery.global_position + Vector3(-1.5, 0, 0) + Vector3(0, 0, 0.6), battery.global_position + Vector3(0, 0, 0.6)) == null, "a clear miss targets nothing")
+	# The exhaust carries a muffler with collision, about twice the pipe's height.
+	var tallest := 0.0
+	for c in exhaust.get_children():
+		if c is CollisionShape3D and c.shape is BoxShape3D:
+			tallest = maxf(tallest, c.shape.size.y)
+	check(tallest > exhaust.def.size.y * 1.5, "the exhaust has a muffler you can grab")
+	var muffler_top := Vector3(exhaust.def.size.x * 0.12, 0, 0)
+	check(_aim(pl, exhaust.to_global(muffler_top) + Vector3(0, 1.5, 0), exhaust.to_global(muffler_top)) == exhaust, "aiming at the muffler targets the exhaust")
+	await _free(ws)
+
+
+func test_no_wobble() -> void:
+	var src := FileAccess.get_file_as_string("res://shaders/ps1_surface.gdshader")
+	check(not src.contains("ps1_snap") and not src.contains("POSITION"), "the surface shader no longer snaps vertices")
+	check(not ProjectSettings.has_setting("shader_globals/ps1_snap"), "the ps1_snap global is gone")
+	await get_tree().process_frame
+
+
 func test_shift_cycle() -> void:
 	var started := []
 	var time_up := []
@@ -567,3 +628,81 @@ func _collect_tris(n: Node, out: PackedVector3Array) -> void:
 			for v in c.mesh.get_faces():
 				out.append(xf * v)
 		_collect_tris(c, out)
+
+
+func test_catalogue_tabs() -> void:
+	for u in gs.upgrades:
+		check(Catalogue.TABS.has(u.shop_tab), "%s has a catalogue tab" % u.id)
+		check(Catalogue.GROUPS.get(u.shop_tab, []).has(u.shop_group), "%s has a group in its tab (%s)" % [u.id, u.shop_group])
+	var ws = await _workshop(false)
+	var hud: Hud = ws.hud
+	gs.quota_index = 3
+	gs.add_cash(100000)
+	hud.open_shop()
+	hud.show_shop_tab(&"items")
+	var ids: Array = hud.shop_rows().map(func(r): return r.get_meta(&"item"))
+	check(ids.has(&"dual_spanners") and ids.has(&"gofer") and ids.has(&"coffee"), "tools, Gofers and powerups are under Items")
+	check(not ids.has(&"longer_shifts") and not ids.has(&"spanner"), "no upgrades or owned tools under Items: %s" % [ids])
+	var heads: Array = hud.shop_list.get_children().filter(func(c): return c.has_meta(&"heading")).map(func(c): return c.text)
+	check(heads.find("TOOLS") == 0 and heads.find("HELPERS") > heads.find("CARRYING"), "Items groups in order: %s" % [heads])
+	hud.show_shop_tab(&"skills")
+	ids = hud.shop_rows().map(func(r): return r.get_meta(&"item"))
+	check(ids.has(&"longer_shifts") and ids.has(&"coffee_strength") == false, "Skills has shift upgrades; coffee upgrades wait for coffee: %s" % [ids])
+	check(gs.buy(&"coffee"), "buy coffee")
+	hud.show_shop_tab(&"skills")
+	ids = hud.shop_rows().map(func(r): return r.get_meta(&"item"))
+	check(ids.has(&"coffee_strength") and ids.has(&"coffee_duration"), "coffee upgrades show under Skills once you own it")
+	hud.show_shop_tab(&"items")
+	ids = hud.shop_rows().map(func(r): return r.get_meta(&"item"))
+	check(not ids.has(&"coffee"), "owned items are hidden by default")
+	hud.shop_show_owned = true
+	hud.show_shop_tab(&"items")
+	ids = hud.shop_rows().map(func(r): return r.get_meta(&"item"))
+	check(ids.has(&"coffee") and ids.has(&"spanner") == false, "Show owned lists bought items (the free spanner is never sold)")
+	check(hud.shop_tab_buttons[&"skills"].text.contains("("), "tab shows how many things you can afford")
+	hud.close_shop()
+	await _free(ws)
+
+
+func test_prop_waits_for_catalogue() -> void:
+	var ws = await _workshop(false)
+	var hud: Hud = ws.hud
+	Prop.clear()
+	Prop.muted = false
+	Prop.say("First line.")
+	check(Prop._speaking, "Prop talks")
+	hud.open_shop()
+	check(not Prop._speaking and not hud.subtitle_panel.visible, "Prop stops while the catalogue is open")
+	Prop.say("Second line.")
+	await get_tree().create_timer(0.3).timeout
+	check(not Prop._speaking and Prop.is_speaking(), "lines wait (but count as speaking) while the catalogue is open")
+	var heard: Array[String] = []
+	var on_line := func(t, _d): heard.append(t)
+	Prop.line_started.connect(on_line)
+	hud.close_shop()
+	check(heard == ["First line."] and hud.subtitle_panel.visible, "the cut-off line starts again when it closes: %s" % [heard])
+	Prop.skip()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(heard.has("Second line."), "then the held line plays")
+	Prop.line_started.disconnect(on_line)
+	Prop.clear()
+	Prop.muted = true
+	await _free(ws)
+
+
+## Lines that say where the next area is match the 8-area order and the Workshop door walls.
+func test_prop_area_lines() -> void:
+	var said := func(ev: String) -> String: return " ".join(Prop.lines.get(ev, []))
+	check(said.call("bl_quota_5_done").contains("Showroom"), "after the Back Lot, Prop points at the Showroom")
+	check(said.call("wash_quota_5_done").contains("Staff Quarters"), "after the Wash Bay, the Staff Quarters")
+	check(said.call("uc_quota_5_done").contains("Pipeworks"), "after the Undercroft, the Pipeworks")
+	check(said.call("quarters_quota_4_done").contains("Undercroft"), "after the Quarters, the Undercroft")
+	check(said.call("pipe_quota_4_done").contains("Assembly"), "after the Pipeworks, the Assembly")
+	check(said.call("show_quota_4_done").contains("Wash Bay"), "after the Showroom, the Wash Bay")
+	var all := JSON.stringify(Prop.lines)
+	for stale in ["south fence", "drain grate", "ramp down under the far lanes", "The Assembly comes next"]:
+		check(not all.contains(stale), "no stale directions: %s" % stale)
+	for u in gs.upgrades:
+		for stale in ["drain grate", "gate in the yard", "near the back. Prop says the building"]:
+			check(not u.description.contains(stale), "%s description isn't stale" % u.id)

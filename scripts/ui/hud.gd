@@ -21,6 +21,11 @@ var help_label: Label
 var shop: PanelContainer
 var shop_list: VBoxContainer
 var shop_cash: Label
+var shop_scroll: ScrollContainer
+var shop_tab_buttons := {}
+## Open catalogue tab (Catalogue.TABS) and whether maxed items are listed.
+var shop_tab: StringName = &"items"
+var shop_show_owned := false
 var pause: PanelContainer
 var shift_label: Label
 var powerup_label: Label
@@ -107,6 +112,11 @@ func _ready() -> void:
 	_shown_cash = GameState.cash
 	_refresh_tool()
 	_refresh_quota()
+
+
+func _exit_tree() -> void:
+	if shop != null and shop.visible:
+		Prop.hold(false)
 
 
 func bind_player(p: Player) -> void:
@@ -297,83 +307,156 @@ func _refresh_quota() -> void:
 
 func _build_shop(root: Control) -> void:
 	shop = PanelContainer.new()
-	_place(shop, Vector2(0.5, 0.5), Rect2(-250, -215, 500, 430))
+	_place(shop, Vector2(0.5, 0.5), Rect2(-260, -225, 520, 450))
 	shop.visible = false
 	root.add_child(shop)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
+	v.add_theme_constant_override("separation", 6)
 	shop.add_child(v)
 	var title := _label(v, "PARTS & TOOLS CATALOGUE", 16, AMBER)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	shop_cash = _label(v, "", 12, PAPER)
 	shop_cash.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# The catalogue scrolls once it outgrows the panel.
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 290)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	v.add_child(scroll)
+	# Two tabs: things to buy, and upgrades to things you have.
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 4)
+	v.add_child(tabs)
+	var group := ButtonGroup.new()
+	for tab in Catalogue.TABS:
+		var b := Button.new()
+		b.toggle_mode = true
+		b.button_group = group
+		b.custom_minimum_size = Vector2(0, 26)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.button_pressed = tab == shop_tab
+		b.pressed.connect(func(): show_shop_tab(tab))
+		tabs.add_child(b)
+		shop_tab_buttons[tab] = b
+	# Each tab scrolls once it outgrows the panel.
+	shop_scroll = ScrollContainer.new()
+	shop_scroll.custom_minimum_size = Vector2(0, 290)
+	shop_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(shop_scroll)
 	shop_list = VBoxContainer.new()
 	shop_list.add_theme_constant_override("separation", 6)
 	shop_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(shop_list)
+	shop_scroll.add_child(shop_list)
+	var bottom := HBoxContainer.new()
+	v.add_child(bottom)
+	var owned := CheckButton.new()
+	owned.text = "Show owned"
+	owned.add_theme_font_size_override("font_size", 11)
+	owned.add_theme_color_override("font_color", PAPER)
+	owned.add_theme_color_override("font_hover_color", AMBER)
+	owned.add_theme_color_override("font_pressed_color", PAPER)
+	owned.button_pressed = shop_show_owned
+	owned.toggled.connect(func(on):
+		shop_show_owned = on
+		_rebuild_shop())
+	bottom.add_child(owned)
 	var close := Button.new()
 	close.text = "Close  [E]"
+	close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close.pressed.connect(close_shop)
-	v.add_child(close)
+	bottom.add_child(close)
 
 
-## Rebuilds the catalogue rows; items appear as quotas unlock them.
+func show_shop_tab(tab: StringName) -> void:
+	shop_tab = tab
+	for t in shop_tab_buttons:
+		shop_tab_buttons[t].set_pressed_no_signal(t == tab)
+	_rebuild_shop()
+	shop_scroll.scroll_vertical = 0
+
+
+## Rebuilds the open tab's rows under their group headings; items appear as quotas unlock them.
 func _rebuild_shop() -> void:
 	for row in shop_list.get_children():
+		shop_list.remove_child(row)
 		row.queue_free()
-	for item in GameState.shop_items():
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		shop_list.add_child(row)
-		var info := VBoxContainer.new()
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(info)
-		var title := _label(info, item.display_name, 13, PAPER)
-		title.set_meta(&"base", item.display_name)
-		var d := _label(info, item.description, 10, Color(0.7, 0.7, 0.65))
-		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d.custom_minimum_size = Vector2(320, 0)
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(80, 28)
-		b.set_meta(&"item", item.id)
-		var id: StringName = item.id
-		b.pressed.connect(func():
-			if GameState.buy(id):
-				Sfx.play_2d(&"purchase", -4.0)
-				_rebuild_shop()
-			else:
-				Sfx.play_2d(&"deny", -8.0))
-		row.add_child(b)
+	var groups := Catalogue.grouped(GameState.shop_items(), shop_tab, shop_show_owned)
+	if groups.is_empty():
+		var none := _label(shop_list, "Nothing here yet. Prop will let you know.", 11, Color(0.7, 0.7, 0.65))
+		none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for g in groups:
+		if g != groups[0]:
+			var gap := Control.new()
+			gap.custom_minimum_size = Vector2(0, 4)
+			shop_list.add_child(gap)
+		var head := _label(shop_list, String(g[0]).to_upper(), 11, AMBER)
+		head.set_meta(&"heading", true)
+		var rule := ColorRect.new()
+		rule.color = Color(0.45, 0.4, 0.3, 0.7)
+		rule.custom_minimum_size = Vector2(0, 1)
+		rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		shop_list.add_child(rule)
+		for item in g[1]:
+			shop_list.add_child(_shop_row(item))
 	_refresh_shop_buttons()
+
+
+func _shop_row(item: Resource) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.set_meta(&"item", item.id)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(info)
+	var title := _label(info, item.display_name, 13, PAPER)
+	title.set_meta(&"base", item.display_name)
+	var d := _label(info, item.description, 10, Color(0.7, 0.7, 0.65))
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.custom_minimum_size = Vector2(330, 0)
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(84, 28)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.set_meta(&"item", item.id)
+	var id: StringName = item.id
+	b.pressed.connect(func():
+		if GameState.buy(id):
+			Sfx.play_2d(&"purchase", -4.0)
+			var keep := shop_scroll.scroll_vertical
+			_rebuild_shop()
+			shop_scroll.set_deferred(&"scroll_vertical", keep)
+		else:
+			Sfx.play_2d(&"deny", -8.0))
+	row.add_child(b)
+	return row
+
+
+## Rows of the open tab ([HBoxContainer] with meta &"item"), for tests and refreshes.
+func shop_rows() -> Array:
+	return shop_list.get_children().filter(func(c): return c.has_meta(&"item") and not c.is_queued_for_deletion())
 
 
 func _refresh_shop_buttons() -> void:
 	shop_cash.text = "You have $%d" % GameState.cash
-	for row in shop_list.get_children():
-		if row.is_queued_for_deletion():
-			continue
+	var items := GameState.shop_items()
+	for tab in Catalogue.TABS:
+		var n := Catalogue.affordable(items, tab)
+		shop_tab_buttons[tab].text = Catalogue.TAB_TITLES[tab] + ("  (%d)" % n if n > 0 else "")
+	for row in shop_rows():
 		var b: Button = row.get_child(1)
 		var id: StringName = b.get_meta(&"item")
 		var title: Label = row.get_child(0).get_child(0)
 		var max_lv := GameState.max_level(id)
 		if max_lv > 1:
 			title.text = "%s  (%d/%d)" % [title.get_meta(&"base"), GameState.level(id), max_lv]
+		row.modulate.a = 0.55 if GameState.is_maxed(id) else 1.0
 		if GameState.is_maxed(id):
 			b.text = "Owned" if max_lv == 1 else "Maxed"
 			b.disabled = true
 		else:
-			b.text = "$%d" % GameState.price_of(id)
+			b.text = "$%s" % GameState._thousands(GameState.price_of(id))
 			b.disabled = GameState.cash < GameState.price_of(id)
 
 
 func open_shop() -> void:
 	shop.visible = true
 	summary_panel.visible = false
+	# Prop holds his lines while the catalogue covers the subtitles.
+	Prop.hold(true)
+	subtitle_panel.visible = false
 	_rebuild_shop()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	prompt.visible = false
@@ -384,6 +467,7 @@ func open_shop() -> void:
 func close_shop() -> void:
 	shop.visible = false
 	prompt.visible = true
+	Prop.hold(false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if player:
 		player.input_enabled = true
@@ -418,11 +502,6 @@ func _build_pause(root: Control) -> void:
 	fullscreen.toggled.connect(GameState.set_fullscreen)
 	v.add_child(fullscreen)
 	pause.visibility_changed.connect(func(): fullscreen.set_pressed_no_signal(GameState.is_fullscreen()))
-	var wobble := CheckButton.new()
-	wobble.text = "Retro vertex wobble"
-	wobble.button_pressed = Art.wobble_enabled()
-	wobble.toggled.connect(Art.set_wobble)
-	v.add_child(wobble)
 	v.add_child(AudioSettings.new())
 	# The game saves at clock-in and clock-out. Quitting mid-shift loses that shift.
 	for entry in [["Resume", toggle_pause],

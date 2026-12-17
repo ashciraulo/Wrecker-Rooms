@@ -2,7 +2,7 @@ class_name Assembly
 extends WreckArea
 ## Area 5: the Assembly. A production line in a space with no walls or ceiling, conveyors
 ## running into fog in every direction. Cars come down the line endlessly; the player strips
-## them at four stations and keeps the line moving. The reveal and the endings happen here.
+## them at two stations and keeps the line moving. The reveal and the endings happen here.
 ##
 ## Area space: the line runs along +X through the middle (AssemblyLine draws the machine);
 ## the foreman's island (Chute, board, clock, catalogue) sits on the +Z side, facing it.

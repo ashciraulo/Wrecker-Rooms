@@ -29,7 +29,7 @@ const GLUE_FACTOR := 1.6         # Bolt.GLUE_FACTOR
 ## the key's price plus `over`), and the shopping order.
 const AREAS := {
 	"showroom": {
-		"cars": {&"demo_saloon": 0.6, &"demo_ute": 0.4}, "bays": 8, "walk": 52.0, "clock": 45.0,
+		"cars": {&"demo_saloon": 0.6, &"demo_ute": 0.4}, "bays": 2, "walk": 42.0, "clock": 45.0,
 		"rule_every": 170.0, "rule_cost": 22.0, "stuck": &"crowbar", "respawn": &"showroom_plinths", "respawn_base": 12.0,
 		"day": 22, "over": 1000,
 		"owned": {&"spanner": 1, &"dual_spanners": 1, &"ratchet": 1, &"dual_ratchets": 1, &"engine_hoist": 1,
@@ -39,23 +39,23 @@ const AREAS := {
 		"buy": [&"showroom_key", &"crowbar", &"showroom_plinths", &"gofer_warp", &"showroom_plinths"],
 	},
 	"quarters": {
-		"cars": {&"staff_saloon": 0.55, &"staff_ute": 0.45}, "bays": 9, "walk": 48.0, "clock": 45.0,
+		"cars": {&"staff_saloon": 0.55, &"staff_ute": 0.45}, "bays": 2, "walk": 40.0, "clock": 45.0,
 		"rule_every": 170.0, "rule_cost": 14.0, "stuck": &"", "respawn": &"night_porters", "respawn_base": 12.0,
 		"day": 32, "over": 8000,
 		"owned": {&"spanner": 1, &"dual_spanners": 1, &"ratchet": 1, &"dual_ratchets": 1, &"rattle_gun": 1, &"engine_hoist": 1,
 			&"sack_trolley": 1, &"flatbed_cart": 1, &"back_lot_key": 1, &"showroom_key": 1, &"crowbar": 1, &"showroom_plinths": 2,
-			&"wash_bay_key": 1, &"angle_grinder": 1, &"grinder_discs": 3, &"wash_gofer": 3, &"wash_arm": 4, &"arm_speed": 3,
+			&"wash_bay_key": 1, &"angle_grinder": 1, &"grinder_discs": 3, &"wash_gofer": 3, &"wash_arm": 2, &"arm_speed": 3,
 			&"wash_feeder": 2, &"gofer_warp": 1, &"gofer": 3, &"gofer_speed": 3, &"yard_gofer": 4, &"yard_crane": 1, &"longer_shifts": 4,
 			&"coffee": 1, &"coffee_strength": 2, &"coffee_duration": 2, &"overdrive": 1, &"overdrive_strength": 2, &"overdrive_duration": 2},
 		"buy": [&"quarters_key", &"parts_magnet", &"night_porters", &"night_porters"],
 	},
 	"pipeworks": {
-		"cars": {&"boiler_saloon": 0.55, &"boiler_ute": 0.45}, "bays": 9, "walk": 58.0, "clock": 50.0,
+		"cars": {&"boiler_saloon": 0.55, &"boiler_ute": 0.45}, "bays": 2, "walk": 46.0, "clock": 50.0,
 		"rule_every": 170.0, "rule_cost": 24.0, "stuck": &"angle_grinder", "respawn": &"service_rails", "respawn_base": 12.0,
 		"day": 38, "over": 40000,
 		"owned": {&"spanner": 1, &"dual_spanners": 1, &"ratchet": 1, &"dual_ratchets": 1, &"rattle_gun": 1, &"engine_hoist": 1,
 			&"sack_trolley": 1, &"flatbed_cart": 1, &"back_lot_key": 1, &"showroom_key": 1, &"crowbar": 1, &"showroom_plinths": 2,
-			&"wash_bay_key": 1, &"angle_grinder": 1, &"grinder_discs": 3, &"wash_gofer": 4, &"wash_arm": 9, &"arm_speed": 3,
+			&"wash_bay_key": 1, &"angle_grinder": 1, &"grinder_discs": 3, &"wash_gofer": 4, &"wash_arm": 2, &"arm_speed": 3,
 			&"wash_feeder": 2, &"gofer_warp": 1, &"quarters_key": 1, &"parts_magnet": 1, &"night_porters": 2, &"undercroft_key": 1,
 			&"torch_battery": 3, &"under_gofer": 4, &"lift_line": 2, &"gofer": 3, &"gofer_speed": 3, &"yard_gofer": 4,
 			&"yard_crane": 1, &"longer_shifts": 4, &"coffee": 1, &"coffee_strength": 2, &"coffee_duration": 2,

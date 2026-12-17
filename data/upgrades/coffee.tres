@@ -12,3 +12,5 @@ max_level = 1
 price_growth = 1.0
 requires = &""
 min_quota = 1
+shop_tab = &"items"
+shop_group = "Powerups"

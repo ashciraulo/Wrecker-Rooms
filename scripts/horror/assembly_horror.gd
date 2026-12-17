@@ -192,11 +192,15 @@ func _auditor_glimpse() -> bool:
 		return false
 	var p: Node3D = player()
 	var options: Array = []
-	for s in assembly.glimpse_spots():
-		var d := view_dot(s + Vector3.UP)
-		var dist: float = s.distance_to(p.global_position)
-		if d > 0.3 and d < 0.9 and dist > 12.0 and dist < 45.0:
-			options.append(s)
+	var near = ScareSpot.near_view(p, &"assembly", 12.0, 26.0, 0.3, 0.9, _rng)
+	if near != null:
+		options.append(near)
+	else:
+		for s in assembly.glimpse_spots():
+			var d := view_dot(s + Vector3.UP)
+			var dist: float = s.distance_to(p.global_position)
+			if d > 0.3 and d < 0.9 and dist > 12.0 and dist < 45.0:
+				options.append(s)
 	if options.is_empty():
 		return false
 	var at: Vector3 = options.pick_random()

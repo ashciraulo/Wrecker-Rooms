@@ -203,7 +203,7 @@ func test_area_built() -> void:
 	var ws := await _workshop()
 	var u := _u(ws)
 	check(u != null and Workshop.area_id_at(u.global_position) == &"undercroft", "the Undercroft is built out east")
-	check(u.bays.size() == 12 and u.cars.size() == 12, "twelve bays")
+	check(u.bays.size() == 2 and u.cars.size() == 2, "two cars")
 	var ok := true
 	for c in u.cars:
 		ok = ok and c is Car and c.def.id in [&"old_saloon", &"old_ute"]
@@ -439,18 +439,18 @@ func test_lift_line() -> void:
 func test_save_roundtrip() -> void:
 	var ws := await _workshop()
 	var u := _u(ws)
-	var car: Car = u.cars[4]
+	var car: Car = u.cars[1]
 	var kind := car.def.id
 	gs.start_shift()
 	_unbolt(car.parts[&"wheel_fl"])
 	gs.shift_active = false
 	var d := ws.get_save_state()
-	check(d.has("undercroft") and d.undercroft.bays.size() == 12, "the Undercroft saves its bays")
+	check(d.has("undercroft") and d.undercroft.bays.size() == 2, "the Undercroft saves its bays")
 	await _free(ws)
 	var ws2 := await _workshop()
 	var u2 := _u(ws2)
 	u2.restore(d.undercroft)
-	check(u2.cars[4].def.id == kind and not u2.cars[4].has_part(&"wheel_fl"), "the car and its missing wheel come back")
+	check(u2.cars[1].def.id == kind and not u2.cars[1].has_part(&"wheel_fl"), "the car and its missing wheel come back")
 	await _free(ws2)
 
 

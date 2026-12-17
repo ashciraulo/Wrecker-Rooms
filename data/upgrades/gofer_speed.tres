@@ -12,3 +12,5 @@ max_level = 3
 price_growth = 1.8
 requires = &"gofer"
 min_quota = 3
+shop_tab = &"skills"
+shop_group = "Gofers"

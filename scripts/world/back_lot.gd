@@ -6,7 +6,7 @@ extends Node3D
 ## It is built far from the Workshop (at ORIGIN) and the doors move the player between the
 ## two, swapping the sky and ambience. Layout, in this node's space (+Z is south):
 ##   - the hub: the yard Chute, the quota board and the tower crane's mast, at the middle
-##   - eight bays in two rows (north and south of the hub); the crane drops cars into them
+##   - two bays between the hub and the office; the crane drops cars into them
 ##   - the site office (east), with the door back to the Workshop and a catalogue terminal
 ##   - a wall of shipping containers along the north edge, with one container missing: the
 ##     gap opens onto the fence lane, which loops (walk along it far enough and you are
@@ -19,8 +19,12 @@ signal player_left
 
 const ORIGIN := Vector3(-300, 0, 0)
 const YARD := Vector2(24.0, 18.0)  # half-extents of the fenced yard
-const BAYS := [Vector3(-13.5, 0, -10), Vector3(-4.5, 0, -10), Vector3(4.5, 0, -10), Vector3(13.5, 0, -10),
-	Vector3(-13.5, 0, 10), Vector3(-4.5, 0, 10), Vector3(4.5, 0, 10), Vector3(13.5, 0, 10)]
+## Two bays, just across from the site office door (Ash, 2026-12-17: no area needs more than
+## two cars; the rest of the yard stays empty).
+const BAYS := [Vector3(10.0, 0, -7.0), Vector3(10.0, 0, 7.0)]
+## Where Gofers cross the office's yard-side doorway (outside, inside).
+const OFFICE_DOOR_OUT := Vector3(17.4, 0, 0.0)
+const OFFICE_DOOR_IN := Vector3(19.6, 0, 0.0)
 const AISLE_NORTH := -6.0
 const AISLE_SOUTH := 6.0
 const HUB_HALF_X := 5.5
@@ -62,7 +66,7 @@ const SHELF_SEE_DOT := 0.85  # about 32 degrees either side of straight ahead
 const SHELF_KNOCK_EVERY := 6.0
 
 var workshop: Workshop
-var cars: Array = [null, null, null, null, null, null, null, null]
+var cars: Array = [null, null]
 var shelters: Array[Area3D] = []
 var env: Environment
 var sun: DirectionalLight3D
@@ -356,32 +360,18 @@ func is_inside_car_footprint(pos: Vector3) -> bool:
 # --- Gofers ------------------------------------------------------------------------------
 # Yard Gofers belong to the Workshop now (Workshop.sync_gofers); the yard gives them routes.
 
-## Yard routing: out of a bay row to its aisle, round the end of the hub if crossing from
-## one side to the other, then into the destination's row.
+## Yard routing: straight there when nothing's in the way, else round the cars, the crane
+## and the hub (GoferPaths), and in and out of the office by its yard door.
 func gofer_route(from: Vector3, dest: Vector3) -> Array[Vector3]:
-	var a := to_local(from)
-	var d := to_local(dest)
-	var pts: Array[Vector3] = []
-	var a_north := a.z < -5.0
-	var d_north := d.z < -5.0
-	var a_aisle := AISLE_NORTH if a_north else AISLE_SOUTH
-	var d_aisle := AISLE_NORTH if d_north else AISLE_SOUTH
-	if absf(a.z) > 7.0 and absf(a.x - d.x) > 0.5:
-		pts.append(Vector3(a.x, 0, a_aisle))
-	if a_north != d_north:
-		var sx := signf(a.x) if absf(a.x) > 0.5 else (signf(d.x) if absf(d.x) > 0.5 else 1.0)
-		var x := sx * (HUB_HALF_X + 0.5)
-		if pts.is_empty() and absf(a.x) < HUB_HALF_X:
-			pts.append(Vector3(a.x, 0, a_aisle))
-		pts.append(Vector3(x, 0, a_aisle))
-		pts.append(Vector3(x, 0, d_aisle))
-	if absf(d.z) > 7.0 and absf(a.x - d.x) > 0.5:
-		pts.append(Vector3(d.x, 0, d_aisle))
-	pts.append(Vector3(d.x, 0, d.z))
-	var out: Array[Vector3] = []
-	for p in pts:
-		out.append(to_global(p) * Vector3(1, 0, 1))
-	return out
+	var nodes: Array = [to_global(OFFICE_DOOR_OUT), to_global(OFFICE_DOOR_IN)]
+	for i in BAYS.size():
+		var b: Vector3 = BAYS[i]
+		for c in GoferPaths.car_corners(b, PI / 2, Vector2(2.95, 1.15)):
+			nodes.append(to_global(c))
+	for p in [Vector3(-4.6, 0, -7.0), Vector3(4.0, 0, -7.0), Vector3(4.0, 0, 3.5), Vector3(-4.6, 0, 3.5)]:
+		nodes.append(to_global(p))  # round the crane, its shed and the hub sign
+	var space := get_world_3d().direct_space_state if is_inside_tree() else null
+	return GoferPaths.route(space, from, dest, nodes)
 
 
 # --- Unlocking ---------------------------------------------------------------------------
@@ -935,11 +925,9 @@ func _build_floodlights() -> void:
 
 
 func _build_decor() -> void:
-	# Stacks along the inside of the east, west and south fences.
+	# A few stacks in the corners of the yard. The rest of it is left empty on purpose.
 	var spots := [
-		[Vector3(-22.4, 0, -12.0), 3, 0.0], [Vector3(-22.4, 0, -7.6), 2, 0.0], [Vector3(-22.4, 0, 8.5), 3, 0.0], [Vector3(-22.4, 0, 13.6), 2, 0.0],
-		[Vector3(-14.0, 0, 16.4), 2, PI / 2], [Vector3(-9.5, 0, 16.4), 3, PI / 2], [Vector3(2.0, 0, 16.4), 2, PI / 2], [Vector3(6.5, 0, 16.4), 1, PI / 2],
-		[Vector3(22.4, 0, -12.5), 3, 0.0], [Vector3(22.4, 0, -7.8), 2, 0.0], [Vector3(22.4, 0, 7.5), 2, 0.0],
+		[Vector3(-22.4, 0, -12.0), 3, 0.0], [Vector3(-14.0, 0, 16.4), 2, PI / 2], [Vector3(22.4, 0, -12.5), 3, 0.0],
 	]
 	var v := 0
 	for s in spots:

@@ -18,6 +18,11 @@ extends Resource
 @export var min_area: String = ""
 ## Counts towards full automation (the Hostile Takeover ending needs every one at max level).
 @export var automation: bool = false
+## Catalogue tab: &"items" (things you buy: tools, gear, helpers, keys) or &"skills" (upgrades
+## to something you already have). See Catalogue.
+@export var shop_tab: StringName = &"items"
+## Heading the item sits under in its tab (one of Catalogue.GROUPS[shop_tab]).
+@export var shop_group: String = ""
 
 
 func price_at(level: int) -> int:

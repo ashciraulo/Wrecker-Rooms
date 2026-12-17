@@ -4,6 +4,7 @@ extends Node
 ##   godot --rendering-driver opengl3 --audio-driver Dummy res://tools/capture_shots.tscn -- out=/tmp/shots
 ## Add area=back_lot for the Back Lot's views (positions there are in the Back Lot's space),
 ## or area=<id> for an area from AREA_SHOTS (e.g. wash_bay).
+## shop=only skips the views and just renders both catalogue tabs mid-game.
 ## Writes shot_<name>.png at the window size.
 
 const SHOTS := [
@@ -81,6 +82,7 @@ const WORKSHOP_DOOR_SHOTS := [
 
 var out_dir := "/tmp/shots"
 var area := "workshop"
+var shop_only := false
 
 
 func _ready() -> void:
@@ -89,8 +91,8 @@ func _ready() -> void:
 			out_dir = a.substr(4)
 		elif a.begins_with("area="):
 			area = a.substr(5)
-		elif a == "wobble=off":
-			Art.set_wobble(false)
+		elif a == "shop=only":
+			shop_only = true
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	Prop.muted = true
 	_run.call_deferred()
@@ -105,6 +107,15 @@ func _run() -> void:
 		await get_tree().process_frame
 	ws.hud.visible = false
 	var shots := SHOTS
+	if shop_only:
+		# Mid-game catalogue: Back Lot open, coffee bought, a few things affordable.
+		shots = []
+		GameState.quota_index = 7
+		GameState.owned[&"back_lot_key"] = 1
+		GameState.owned[&"coffee"] = 1
+		GameState.owned[&"gofer"] = 1
+		GameState.owned[&"dual_spanners"] = 1
+		GameState.cash = 1500
 	if area == "back_lot":
 		GameState.owned[&"back_lot_key"] = 1
 		ws.back_lot.open_shelf(false)
@@ -137,4 +148,8 @@ func _run() -> void:
 	for i in 6:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png("%s/shot_zz_shop.png" % out_dir)
+	ws.hud.show_shop_tab(&"skills")
+	for i in 6:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png("%s/shot_zz_shop_skills.png" % out_dir)
 	get_tree().quit()

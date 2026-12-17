@@ -120,7 +120,7 @@ func test_shop_gating() -> void:
 func test_layout() -> void:
 	var ws := await _workshop()
 	var q := _q(ws)
-	check(q.cars.size() == 9 and q.cars.all(func(c): return c is Car and c.def.id in [&"staff_saloon", &"staff_ute"]), "nine staff cars")
+	check(q.cars.size() == 2 and q.cars.all(func(c): return c is Car and c.def.id in [&"staff_saloon", &"staff_ute"]), "two staff cars")
 	check(ws.area_at(q.to_global(Vector3.ZERO)) == &"quarters", "the Quarters are their own area")
 	check(ws.area_at(q.to_global(Vector3(0, 0, Quarters.END_ROOM.x + 1.0))) == &"quarters", "the end room too")
 	check(ws.area_at(ws.get_area(&"undercroft").global_position) == &"undercroft", "the Undercroft still is")

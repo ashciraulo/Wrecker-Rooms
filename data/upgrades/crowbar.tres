@@ -13,3 +13,5 @@ price_growth = 1.0
 requires = &"showroom_key"
 min_quota = 0
 min_area = "showroom"
+shop_tab = &"items"
+shop_group = "Tools"

@@ -9,6 +9,9 @@ signal hands_changed
 const REACH := 2.4
 ## With the parts magnet, loose parts can be picked up from this far.
 const MAGNET_REACH := 7.0
+## Aim assist: looking within this distance of a loose part (or a bolt) counts as looking at it,
+## so small parts don't need pixel-perfect aim.
+const AIM_ASSIST_RADIUS := 0.14
 const WALK := 4.0
 const SPRINT := 6.5
 const ACCEL := 12.0
@@ -208,6 +211,8 @@ func _resolve(collider: Object) -> Object:
 func _update_target() -> void:
 	var hit := _ray()
 	var target := _resolve(hit.get("collider")) if not hit.is_empty() else null
+	if target == null:
+		target = _assisted_target(hit)
 	if target == null and GameState.owns(&"parts_magnet"):
 		target = _magnet_target()
 	# Looking at an attached part's body counts as looking at its nearest workable bolt.
@@ -220,6 +225,35 @@ func _update_target() -> void:
 	if prompt != _prompt:
 		_prompt = prompt
 		target_changed.emit(prompt)
+
+
+## When the crosshair just misses, sweeps a small sphere along the view ray and takes the first
+## loose part or bolt it touches, stopping at whatever the plain ray hit (so not through walls).
+func _assisted_target(hit: Dictionary) -> Object:
+	var from := camera.global_position
+	var dir := -camera.global_basis.z
+	var dist := REACH
+	if not hit.is_empty():
+		dist = minf(from.distance_to(hit.position) + AIM_ASSIST_RADIUS * 0.5, REACH)
+	var sphere := SphereShape3D.new()
+	sphere.radius = AIM_ASSIST_RADIUS
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = sphere
+	q.collision_mask = Greybox.LAYER_LOOSE | Greybox.LAYER_BOLTS
+	q.exclude = [get_rid()]
+	q.transform = Transform3D(Basis.IDENTITY, from)
+	q.motion = dir * dist
+	var space := get_world_3d().direct_space_state
+	var frac := space.cast_motion(q)
+	if frac.is_empty() or frac[1] >= 1.0:
+		return null
+	q.transform.origin = from + dir * dist * frac[1]
+	q.motion = Vector3.ZERO
+	for r in space.intersect_shape(q, 4):
+		var t := _resolve(r.get("collider"))
+		if t is Bolt or (t is Part and not t.attached):
+			return t
+	return null
 
 
 ## A loose part further off than REACH, in reach of the parts magnet.

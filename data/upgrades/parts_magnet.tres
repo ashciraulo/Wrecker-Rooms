@@ -13,3 +13,5 @@ price_growth = 1.0
 requires = &"quarters_key"
 min_quota = 0
 min_area = "quarters"
+shop_tab = &"items"
+shop_group = "Tools"

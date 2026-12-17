@@ -1,7 +1,7 @@
 {
 	"_comment": "Prop's PA lines for the Undercroft. Act 4: 'After everything I've done for you.' Cold now. Docks pay for breaks, charges you for what the Auditor scatters, guilt. Each key is an event; lines play in order. {amount} and {seconds} are filled in by code.",
 	"bought_undercroft_key": [
-		"The stairs are behind the drain grate. Mind the steps. Mind the bill for the key, too.",
+		"The door's on the Workshop's right wall, near the back. Mind the steps. Mind the bill for the key, too.",
 		"I'm not angry about the price. I'm disappointed you think it's a lot."
 	],
 	"enter_undercroft": [
@@ -83,8 +83,8 @@
 	],
 	"uc_quota_5_done": [
 		"That's the Undercroft cleared. I suppose you want thanking.",
-		"There's a line further in. It never stops. You'll fit right in.",
-		"[End of the Undercroft. The Assembly comes next.]"
+		"The building has insides, you know. Pipes. Someone has to look after them.",
+		"The Pipeworks key is in the catalogue. Right wall of the Workshop, near the front. You'll hear it before you see it."
 	],
 	"uc_stretch_1": [
 		"Oh, you made it. I've moved it. Don't sulk. Sulking is a break."

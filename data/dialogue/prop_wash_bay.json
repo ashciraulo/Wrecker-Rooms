@@ -2,7 +2,7 @@
 	"_comment": "Prop's PA lines for the Wash Bay. Act 3: 'Don't listen to the others.' Isolation, rewriting history. Each key is an event; lines play in order.",
 	"bought_wash_bay_key": [
 		"The Wash Bay! I've had it cleaned. Well. It cleans itself.",
-		"Mind the floor. And the lanes. I'll explain the lanes."
+		"The door's on the Workshop's front wall. Mind the floor. And the lanes. I'll explain the lanes."
 	],
 	"enter_wash_bay": [
 		"Here we are. Isn't it bright? Everything's so clean in here.",
@@ -88,8 +88,8 @@
 	],
 	"wash_quota_5_done": [
 		"That's the Wash Bay. Clean as a whistle.",
-		"There's a ramp down under the far lanes. The Undercroft. It goes down quite a way.",
-		"Bring a torch. I'll sell you one."
+		"I've had some rooms made up for you. The Staff Quarters. The door's on the Workshop's front wall, beside the Wash Bay's.",
+		"The key's in the catalogue. You'll want somewhere to sleep. Near work. Very near."
 	],
 	"wash_stretch_1": [
 		"Wonderful. I've moved it. The old number was a typo."

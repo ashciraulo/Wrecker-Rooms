@@ -13,3 +13,5 @@ price_growth = 1.45
 requires = &"assembly_key"
 min_area = "assembly"
 automation = true
+shop_tab = &"items"
+shop_group = "Helpers"

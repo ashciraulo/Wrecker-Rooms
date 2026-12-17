@@ -12,3 +12,5 @@ max_level = 4
 price_growth = 1.7
 requires = &"coffee"
 min_quota = 1
+shop_tab = &"skills"
+shop_group = "Coffee"

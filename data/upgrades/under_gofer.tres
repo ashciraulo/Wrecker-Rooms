@@ -14,3 +14,5 @@ requires = &"undercroft_key"
 min_quota = 0
 min_area = "undercroft"
 automation = true
+shop_tab = &"items"
+shop_group = "Helpers"

@@ -14,3 +14,5 @@ requires = &"wash_bay_key"
 min_quota = 1
 min_area = "wash_bay"
 automation = true
+shop_tab = &"items"
+shop_group = "Helpers"

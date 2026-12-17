@@ -13,3 +13,5 @@ price_growth = 1.9
 requires = &"wash_arm"
 min_quota = 2
 min_area = "wash_bay"
+shop_tab = &"skills"
+shop_group = "Wrecker arms"

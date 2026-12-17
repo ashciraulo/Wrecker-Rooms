@@ -12,3 +12,5 @@ max_level = 2
 price_growth = 2.0
 requires = &"back_lot_key"
 min_quota = 6
+shop_tab = &"skills"
+shop_group = "Fresh cars"

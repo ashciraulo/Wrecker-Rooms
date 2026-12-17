@@ -494,7 +494,7 @@ func set_eotw_wrong(on: bool) -> void:
 func liminal_ok(local_pos: Vector3) -> bool:
 	var hx := COLS * CELL / 2.0
 	var hz := ROWS * CELL / 2.0
-	var on_outer := absf(absf(local_pos.x) - hx) < 1.0 or absf(local_pos.z + hz) < 1.0
+	var on_outer := absf(absf(local_pos.x) - hx) < 1.6 or absf(local_pos.z + hz) < 1.6
 	return on_outer
 
 

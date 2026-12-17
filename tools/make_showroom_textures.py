@@ -110,10 +110,9 @@ def showroom_sign():
 
 
 def main():
-    carpet()
-    wallpaper()
+    # carpet, wallpaper and exit_sign are shared with the backrooms kit and come from
+    # tools/make_backrooms_textures (main); call carpet()/wallpaper()/exit_sign() to redo ours.
     ceiling_panel()
-    exit_sign()
     eotw("eotw_you", "you")
     eotw("eotw_other", "other")
     showroom_sign()

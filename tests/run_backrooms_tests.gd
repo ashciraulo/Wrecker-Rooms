@@ -19,7 +19,7 @@ func _run() -> void:
 	for t in [&"test_setup", &"test_exit_hallway_opens_and_loops", &"test_exit_hallway_booking",
 			&"test_hallway_repeats", &"test_levitation_seen", &"test_levitation_behind",
 			&"test_levitation_all", &"test_oddities", &"test_pockets", &"test_detour_layout",
-			&"test_detour_through_passage", &"test_scares_registered"]:
+			&"test_detour_through_passage", &"test_detour_respects_clock_out", &"test_scares_registered"]:
 		current = t
 		GameState.reset()
 		await call(t)
@@ -404,6 +404,41 @@ func test_detour_through_passage() -> void:
 	check(det.hallway == null, "hallway cleared away")
 	# Cooldown.
 	check(not det.should_detour(10), "cooldown after a detour")
+	await _free(ws)
+
+
+## A detour must never cost the clock-out, or eat a running powerup.
+func test_detour_respects_clock_out() -> void:
+	var ws = await _workshop()
+	var det := _br(ws).detours
+	var real: Passage = ws.passages.values()[0]
+	GameState.day = 3
+	GameState.start_shift()
+	var need := det.time_needed(real)
+	var walk_back := det.return_time(real)
+	check(walk_back > 5.0 and walk_back < 40.0, "walk from the seam to the clock is sensible (%.1fs)" % walk_back)
+	check(need >= Detours.PATH_CELLS.y * Detours.CELL / Detours.SAFE_SPEED + walk_back + Detours.LATE_MARGIN - 0.01, "budget covers the hallway, the walk back and a margin")
+	check(need >= GameState.shift_length() * Detours.LATE_FRACTION, "never in the late part of a shift")
+	GameState.shift_time_left = need - 1.0
+	check(not det.should_detour(10, real), "no detour without time to get back and clock out")
+	GameState.shift_time_left = need + 1.0
+	GameState.powerup_time[&"overdrive"] = 10.0
+	check(not det.should_detour(10, real), "no detour while a powerup is running")
+	GameState.powerup_time.clear()
+	check(det.should_detour(10, real), "detours when there's plenty of time")
+	# In a detour when the clock runs down: let go while the clock is still in reach.
+	var fake := FakePassage.new()
+	var p: Player = ws.player
+	det.start(fake, p, true)
+	await _frames()
+	check(det.active, "in the hallway")
+	GameState.shift_time_left = det.return_time(fake) + Detours.RELEASE_SLACK + 5.0
+	await _frames()
+	check(det.active, "stays while there's time to spare")
+	GameState.shift_time_left = det.return_time(fake) + Detours.RELEASE_SLACK - 1.0
+	await _frames()
+	check(not det.active and fake.finished == 1, "lets go with time left to walk to the clock")
+	check(GameState.shift_time_left > 0.0, "released before the shift runs out")
 	await _free(ws)
 
 

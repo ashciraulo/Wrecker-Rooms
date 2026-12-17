@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"gofer_warp"
+display_name = "Gofer warp"
+price = 40000
+description = "Prop's own modification. Every Gofer sends the part it picks up straight down the Workshop Chute, from wherever it is. Don't ask where the part goes in between."
+max_level = 1
+price_growth = 1.0
+requires = &"gofer_speed"
+min_quota = 10
+automation = true

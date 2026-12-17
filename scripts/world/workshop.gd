@@ -49,6 +49,8 @@ var back_lot: BackLot
 var areas: Array[WreckArea] = []
 ## Area id -> Passage (the hallway from the Workshop to that area).
 var passages: Dictionary = {}
+## Gofer routing between areas.
+var gofer_net: GoferNet
 var _idle_cooldown := 0.0
 var _fade: ColorRect
 var _last_player_area: StringName = &"workshop"
@@ -65,6 +67,7 @@ func _ready() -> void:
 	_build_props()
 	_area_zones.clear()
 	_passage_list.clear()
+	gofer_net = GoferNet.new(self)
 	back_lot = BackLot.new()
 	back_lot.workshop = self
 	add_child(back_lot)
@@ -81,10 +84,7 @@ func _ready() -> void:
 	hud.bind_player(player)
 	hud.new_game_requested.connect(new_game)
 	shop_terminal.opened.connect(hud.open_shop)
-	back_lot.shop_terminal.opened.connect(hud.open_shop)
-	for a in areas:
-		if a.shop_terminal:
-			a.shop_terminal.opened.connect(hud.open_shop)
+	chute.part_consumed.connect(_on_part_delivered)
 	var post := CanvasLayer.new()
 	post.layer = 1
 	var rect := ColorRect.new()
@@ -192,6 +192,7 @@ func spawn_car(bay: int, removed: Array = [], color: Variant = null, rise: bool 
 	car.position = BAYS[bay]
 	car.rotation.y = PI / 2
 	car.build(car_def(&"hatchback"), removed, color if color is Color else CAR_COLORS.pick_random())
+	tag_parts(car, &"workshop")
 	car.crushed.connect(_on_car_crushed.bind(bay))
 	cars[bay] = car
 	if rise:
@@ -200,6 +201,14 @@ func spawn_car(bay: int, removed: Array = [], color: Variant = null, rise: bool 
 		tw.tween_property(car, "position:y", 0.0, 2.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		Sfx.play_3d(&"car_rise", BAYS[bay], -6.0, 1.0, 0.05)
 	return car
+
+
+## Marks a car's parts with the area they came from, so the Chute credits that area.
+static func tag_parts(car: Car, area: StringName) -> void:
+	for id in car.parts:
+		var p = car.parts[id]
+		if p is Part:
+			p.set_meta(&"area", area)
 
 
 func _on_car_crushed(_car: Car, bay: int) -> void:
@@ -212,24 +221,69 @@ func _on_car_crushed(_car: Car, bay: int) -> void:
 
 # --- Gofers ------------------------------------------------------------------------
 
-## Spawns Gofers until there is one per level of the "gofer" upgrade.
+## Every Gofer upgrade and the area each one's Gofers start out in. All Gofers live in the
+## Workshop, deliver to its Chute and roam wherever the player has unlocked; they look for
+## work in their own area first.
+const GOFER_UPGRADES := {&"gofer": &"workshop", &"yard_gofer": &"back_lot", &"wash_gofer": &"wash_bay",
+	&"under_gofer": &"undercroft", &"line_gofer": &"assembly"}
+
+
+## Spawns Gofers until there is one per level of each Gofer upgrade (GOFER_UPGRADES, plus
+## any area's gofer_upgrade).
 func sync_gofers() -> void:
-	while gofers.size() < GameState.level(&"gofer"):
-		var g := Gofer.new()
-		g.name = "Gofer%d" % gofers.size()
-		g.workshop = self
-		add_child(g)
-		g.home = Vector3(-4.4 + gofers.size() * 0.8, 0, 6.8)
-		g.global_position = g.home
-		g.rotation.y = PI
-		gofers.append(g)
+	var ups := GOFER_UPGRADES.duplicate()
+	for a in areas:
+		if a.gofer_upgrade != &"" and not ups.has(a.gofer_upgrade):
+			ups[a.gofer_upgrade] = a.area_id
+	for up in ups:
+		var have := gofers.filter(func(g): return g.get_meta(&"upgrade", &"") == up).size()
+		while have < GameState.level(up):
+			var g := Gofer.new()
+			g.name = "Gofer%d" % gofers.size()
+			g.workshop = self
+			g.home_area = ups[up]
+			g.set_meta(&"upgrade", up)
+			add_child(g)
+			g.home = gofer_home(gofers.size())
+			g.global_position = g.home
+			g.rotation.y = PI
+			gofers.append(g)
+			have += 1
+
+
+## Where Gofer i parks between shifts: rows along the front wall, east of the Chute.
+func gofer_home(i: int) -> Vector3:
+	return Vector3(-4.4 + (i % 8) * 0.8, 0, 6.8 - (i / 8) * 0.9)
 
 
 func gofer_drop_point() -> Vector3:
 	return chute.global_position + chute.global_basis * Vector3(0, 0, 1.75)
 
 
-## True if a position is inside the Workshop's walls (Workshop Gofers only fetch from here).
+## Workshop routing: along the aisle in front of the bays, so Gofers don't drive through cars.
+func gofer_route(from: Vector3, dest: Vector3) -> Array[Vector3]:
+	const AISLE_Z := 1.2
+	var out: Array[Vector3] = []
+	if from.z < AISLE_Z - 0.3 and absf(from.x - dest.x) > 0.5:
+		out.append(Vector3(from.x, 0, AISLE_Z))
+	if dest.z < AISLE_Z - 0.3 and absf(from.x - dest.x) > 0.5:
+		out.append(Vector3(dest.x, 0, AISLE_Z))
+	out.append(Vector3(dest.x, 0, dest.z))
+	return out
+
+
+## A part went down the Chute: credit the area it came off (its stats and quotas).
+func _on_part_delivered(part: Part, value: int) -> void:
+	var id: StringName = part.get_meta(&"area", &"workshop")
+	if id == &"back_lot":
+		back_lot._on_part_consumed(part, value)
+	elif id != &"workshop":
+		var a := get_area(id)
+		if a:
+			a._on_part_consumed(part, value)
+
+
+## True if a position is inside the Workshop's walls.
 func owns_point(pos: Vector3) -> bool:
 	var l := to_local(pos)
 	return absf(l.x) <= 10.0 and absf(l.z) <= 8.0
@@ -277,7 +331,7 @@ func get_save_state() -> Dictionary:
 		var q: Quaternion = p.global_basis.get_rotation_quaternion()
 		if p.held:
 			pos = player.global_position + Vector3(0, 1.0, 0)
-		loose.append({"car": String(p.car_def_id), "part": String(p.def.id),
+		loose.append({"car": String(p.car_def_id), "part": String(p.def.id), "area": String(p.get_meta(&"area", &"workshop")),
 			"pos": [pos.x, pos.y, pos.z], "rot": [q.x, q.y, q.z, q.w]})
 	var d := {"player": player.get_save_state(), "bays": bays, "loose": loose, "back_lot": back_lot.get_save_state()}
 	for a in areas:
@@ -299,6 +353,7 @@ func _restore_world(w: Dictionary) -> void:
 		if pd == null:
 			continue
 		var p := Part.create(pd, CAR_COLORS[0], cd.id)
+		p.set_meta(&"area", StringName(l.get("area", "workshop")))
 		add_child(p)
 		p.global_position = Vector3(l.pos[0], l.pos[1], l.pos[2])
 		p.quaternion = Quaternion(l.rot[0], l.rot[1], l.rot[2], l.rot[3])

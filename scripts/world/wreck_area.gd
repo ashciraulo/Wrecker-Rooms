@@ -1,22 +1,21 @@
 class_name WreckArea
 extends Node3D
 ## Base for the areas past the Back Lot (3 Wash Bay, 4 Undercroft, 5 Assembly). Each one is
-## built far from the Workshop, as a child of it, and reached through an AreaDoor. Subclasses
-## set the config vars in _init() (or _configure()), then build their geometry in _build(),
-## creating at least `chute` (with add_hub()) and filling `bays`.
+## built far from the Workshop, as a child of it, and reached down a hallway (Passage) from
+## its own doorway in the Workshop. Subclasses set the config vars in _init() (including
+## `entrance`), then build their geometry in _build() and fill `bays`.
 ##
 ## What this base gives every area:
 ##   - its own WorldEnvironment, optional key light, post-process grade and ambience, swapped
 ##     in by Workshop.sync_areas() while the player is inside (see sync_player_area)
 ##   - bays of cars: spawn, an arrival animation (override _arrive), respawn after crushing
-##   - area Gofers (one per level of gofer_upgrade), using the Gofer interface below
-##   - its own Chute, quota board, time clock and catalogue (add_hub), so the player never
-##     has to walk back to the Workshop to clock out or shop
+##   - its gofer_upgrade's Gofers (built and owned by the Workshop) work here first
+##   - no Chute, clock or catalogue: those are only in the Workshop. Parts carry the area's
+##     id and the Workshop's Chute credits them here (_on_part_consumed)
 ##   - stats: <stat_prefix>_earned, <stat_prefix>_crushed, <stat_prefix>.<category>
 ##   - save/restore of its bays (plus anything _save_extra/_restore_extra add)
 ##
-## Gofer interface (see Gofer): chute, gofer_drop_point(), is_inside_car_footprint(pos),
-## owns_point(pos), gofer_route(from, dest).
+## Gofer interface (see GoferNet): is_inside_car_footprint(pos), gofer_route(from, dest).
 
 signal player_entered
 signal player_left
@@ -67,12 +66,9 @@ var grade: Dictionary = {}
 
 var workshop: Workshop
 var cars: Array = []
-var gofers: Array[Gofer] = []
 var arms: Array[WreckerArm] = []
-var chute: Chute
-var board: WorkshopProps.QuotaBoard
-var clock: WorkshopProps.TimeClock
-var shop_terminal: WorkshopProps.ShopTerminal
+## Where the hub sign stands (area space).
+var hub_pos := Vector3.ZERO
 var env: Environment
 var key_light: DirectionalLight3D
 var ambience: Node
@@ -93,8 +89,6 @@ func _ready() -> void:
 	_build()
 	cars.resize(bays.size())
 	GameState.item_bought.connect(_on_item_bought)
-	if chute:
-		chute.part_consumed.connect(_on_part_consumed)
 
 
 # --- For subclasses ------------------------------------------------------------------
@@ -138,32 +132,21 @@ func _on_player_inside(_inside: bool) -> void:
 	pass
 
 
-## The Chute, a quota board, the time clock and a catalogue, in area space. The Chute
-## faces `facing` (radians about Y); the board, clock and terminal are placed relative to it.
-func add_hub(chute_pos: Vector3, facing: float) -> void:
-	chute = Chute.new()
-	chute.name = "Chute"
-	add_child(chute)
-	chute.position = chute_pos
-	chute.rotation.y = facing
+## Where the area's hub used to be. The Chute, clock, board and catalogue are only in the
+## Workshop now; areas mark the spot with a sign pointing the way back. `facing` turns the
+## sign's face (radians about Y).
+func add_hub(sign_pos: Vector3, facing: float) -> void:
+	hub_pos = sign_pos
 	var b := Basis(Vector3.UP, facing)
-	board = WorkshopProps.QuotaBoard.new()
-	board.name = "QuotaBoard"
-	add_child(board)
-	board.position = chute_pos + b * Vector3(2.9, 2.3, 0.1)
-	board.rotation.y = facing
-	clock = WorkshopProps.TimeClock.new()
-	clock.name = "TimeClock"
-	add_child(clock)
-	clock.position = chute_pos + b * Vector3(-1.9, 1.45, 0.05)
-	clock.rotation.y = facing
-	clock.add_to_group(&"time_clock")
-	shop_terminal = WorkshopProps.ShopTerminal.new()
-	shop_terminal.name = "ShopTerminal"
-	add_child(shop_terminal)
-	shop_terminal.position = chute_pos + b * Vector3(-3.4, 0.9, 0.5)
-	shop_terminal.rotation.y = facing
-	Art.solid(self, chute_pos + b * Vector3(-3.4, 0.44, 0.45), Vector3(0.9, 0.88, 0.7) if absf(sin(facing)) < 0.5 else Vector3(0.7, 0.88, 0.9), Art.surface("steel_dark"))
+	var post := Art.paint(Color(0.3, 0.32, 0.3), "painted_metal", 3.0)
+	var board := Art.solid(self, sign_pos + b * Vector3(0, 1.6, 0.1), Vector3(1.6, 0.7, 0.06) if absf(sin(facing)) < 0.5 else Vector3(0.06, 0.7, 1.6),
+		Art.paint(Color(0.86, 0.84, 0.76), "painted_metal", 4.0))
+	board.name = "HubSign"
+	Art.solid(self, sign_pos + b * Vector3(0, 0.6, 0.1), Vector3(0.08, 1.2, 0.08), post)
+	var l := Greybox.label(self, "ALL PARTS TO", sign_pos + b * Vector3(0, 1.78, 0.14), 0.005, Color(0.15, 0.15, 0.15), 32)
+	l.rotation.y = facing
+	l = Greybox.label(self, "THE WORKSHOP CHUTE", sign_pos + b * Vector3(0, 1.5, 0.14), 0.005, Color(0.6, 0.12, 0.08), 32)
+	l.rotation.y = facing
 
 
 # --- Area switching -------------------------------------------------------------------
@@ -218,6 +201,7 @@ func spawn_car(bay: int, kind: StringName = &"", removed: Array = [], color: Var
 	car.position = bays[bay].pos
 	car.rotation.y = bays[bay].yaw
 	car.build(workshop.car_def(kind), removed, color if color is Color else car_colors[_rng.randi() % car_colors.size()])
+	Workshop.tag_parts(car, area_id)
 	car.crushed.connect(_on_car_crushed.bind(bay))
 	cars[bay] = car
 	_on_car_spawned(car, bay)
@@ -297,28 +281,9 @@ func clear_of_cars(pos: Vector3) -> Vector3:
 
 
 # --- Gofers -------------------------------------------------------------------------------
-
-func gofer_home(i: int) -> Vector3:
-	return chute.position + chute.basis * Vector3(-1.5 + i * 0.9, 0, 3.2)
-
-
-func sync_gofers() -> void:
-	if gofer_upgrade == &"":
-		return
-	while gofers.size() < GameState.level(gofer_upgrade):
-		var g := Gofer.new()
-		g.name = "%sGofer%d" % [name, gofers.size()]
-		g.workshop = self
-		add_child(g)
-		g.home = to_global(gofer_home(gofers.size()))
-		g.global_position = g.home
-		g.rotation.y = chute.rotation.y
-		gofers.append(g)
-
-
-func gofer_drop_point() -> Vector3:
-	return chute.global_position + chute.global_basis * Vector3(0, 0, 1.75)
-
+# Gofers belong to the Workshop (Workshop.sync_gofers): gofer_upgrade's Gofers start out
+# preferring this area. The area only gives them its aisle routing (gofer_route) and its
+# car footprints.
 
 ## Default routing: straight there. Areas with rows of cars override this.
 func gofer_route(_from: Vector3, dest: Vector3) -> Array[Vector3]:
@@ -327,9 +292,7 @@ func gofer_route(_from: Vector3, dest: Vector3) -> Array[Vector3]:
 
 
 func _on_item_bought(id: StringName) -> void:
-	if id == gofer_upgrade:
-		sync_gofers()
-	elif id == arm_upgrade:
+	if id == arm_upgrade:
 		sync_arms()
 
 
@@ -375,7 +338,6 @@ func restore(d: Dictionary) -> void:
 			spawn_car(i, &"", [], null, false)
 		else:
 			spawn_car(i, StringName(b.get("car", car_mix.keys()[0])), b.get("removed", []), Color.html(b.get("color", "6b737f")), false)
-	sync_gofers()
 	sync_arms()
 	_restore_extra(d)
 

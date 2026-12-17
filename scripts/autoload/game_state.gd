@@ -34,6 +34,7 @@ const UPGRADE_PATHS := [
 	"res://data/upgrades/engine_hoist.tres",
 	"res://data/upgrades/sack_trolley.tres",
 	"res://data/upgrades/gofer.tres",
+	"res://data/upgrades/gofer_warp.tres",
 	"res://data/upgrades/gofer_speed.tres",
 	"res://data/upgrades/back_lot_key.tres",
 	"res://data/upgrades/yard_gofer.tres",

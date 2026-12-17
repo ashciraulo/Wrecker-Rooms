@@ -62,14 +62,11 @@ const SHELF_SEE_DOT := 0.85  # about 32 degrees either side of straight ahead
 const SHELF_KNOCK_EVERY := 6.0
 
 var workshop: Workshop
-var chute: Chute
 var cars: Array = [null, null, null, null, null, null, null, null]
-var gofers: Array[Gofer] = []
 var shelters: Array[Area3D] = []
 var env: Environment
 var sun: DirectionalLight3D
 var ambience: Node3D
-var shop_terminal: WorkshopProps.ShopTerminal
 var jib: Node3D
 var hook: Node3D
 var player_inside := false
@@ -116,7 +113,6 @@ func _ready() -> void:
 	add_child(ambience)
 	ambience.set_active(false)
 	GameState.item_bought.connect(_on_item_bought)
-	chute.part_consumed.connect(_on_part_consumed)
 
 
 func _physics_process(delta: float) -> void:
@@ -239,6 +235,7 @@ func spawn_car(bay: int, kind: StringName = &"", removed: Array = [], color: Var
 	car.position = b
 	car.rotation.y = PI / 2 if b.z < 0 else -PI / 2
 	car.build(workshop.car_def(kind), removed, color if color is Color else CAR_COLORS[_rng.randi() % CAR_COLORS.size()])
+	Workshop.tag_parts(car, &"back_lot")
 	car.crushed.connect(_on_car_crushed.bind(bay))
 	cars[bay] = car
 	if drop:
@@ -350,22 +347,7 @@ func is_inside_car_footprint(pos: Vector3) -> bool:
 
 
 # --- Gofers ------------------------------------------------------------------------------
-
-func sync_gofers() -> void:
-	while gofers.size() < GameState.level(&"yard_gofer"):
-		var g := Gofer.new()
-		g.name = "YardGofer%d" % gofers.size()
-		g.workshop = self
-		add_child(g)
-		g.home = to_global(Vector3(-3.6 + gofers.size() * 0.9, 0, 5.0))
-		g.global_position = g.home
-		g.rotation.y = PI
-		gofers.append(g)
-
-
-func gofer_drop_point() -> Vector3:
-	return chute.global_position + chute.global_basis * Vector3(0, 0, 1.75)
-
+# Yard Gofers belong to the Workshop now (Workshop.sync_gofers); the yard gives them routes.
 
 ## Yard routing: out of a bay row to its aisle, round the end of the hub if crossing from
 ## one side to the other, then into the destination's row.
@@ -400,8 +382,6 @@ func gofer_route(from: Vector3, dest: Vector3) -> Array[Vector3]:
 func _on_item_bought(id: StringName) -> void:
 	if id == &"back_lot_key":
 		open_shelf(true)
-	elif id == &"yard_gofer":
-		sync_gofers()
 
 
 ## Slides the Workshop's parts shelf aside to show the door. When animated, the shelf waits
@@ -551,7 +531,6 @@ func restore(d: Dictionary) -> void:
 	loops = int(d.get("loops", 0))
 	if GameState.owns(&"back_lot_key"):
 		open_shelf(false)
-	sync_gofers()
 	sync_player_area()
 
 
@@ -739,19 +718,18 @@ func _wreck_stack(base: Vector3, count: int, variant: int, yaw := 0.0, collide :
 # --- Building: the hub (Chute, board, crane) ---------------------------------------------
 
 func _build_hub() -> void:
-	chute = Chute.new()
-	chute.name = "YardChute"
-	add_child(chute)
-	chute.position = Vector3(0, 0, 2.0)
+	# No Chute out here any more: everything goes back to the Workshop. A sign says so.
+	var sign_board := Art.solid(self, Vector3(0, 1.6, 2.0), Vector3(1.8, 0.7, 0.06), Art.paint(Color(0.86, 0.84, 0.76), "painted_metal", 4.0))
+	sign_board.name = "HubSign"
+	Art.solid(self, Vector3(0, 0.6, 2.0), Vector3(0.08, 1.2, 0.08), _mat("post"))
+	for face in [1.0, -1.0]:
+		var l1 := Greybox.label(self, "ALL PARTS TO", Vector3(0, 1.78, 2.0 + face * 0.04), 0.005, Color(0.15, 0.15, 0.15), 32)
+		var l2 := Greybox.label(self, "THE WORKSHOP CHUTE", Vector3(0, 1.5, 2.0 + face * 0.04), 0.005, Color(0.6, 0.12, 0.08), 32)
+		if face < 0.0:
+			l1.rotation.y = PI
+			l2.rotation.y = PI
 	# Concrete pad under the hub.
 	Art.box(self, Vector3(0, 0.02, -0.6), Vector3(10.0, 0.04, 8.0), Art.surface("concrete"))
-	# Quota board on two posts beside the Chute.
-	var board := WorkshopProps.QuotaBoard.new()
-	board.name = "YardQuotaBoard"
-	add_child(board)
-	board.position = Vector3(3.6, 2.3, 2.1)
-	for px in [2.5, 4.7]:
-		Art.solid(self, Vector3(px, 1.5, 2.0), Vector3(0.12, 3.0, 0.12), _mat("post"))
 	# Prop's PA horn on a pole.
 	Art.cylinder(self, Vector3(-3.0, 3.0, 2.2), 0.05, 6.0, _mat("post"), 6)
 	var horn := Art.cylinder(self, Vector3(-3.0, 5.6, 2.45), 0.08, 0.5, Art.paint(Color(0.85, 0.82, 0.7), "painted_metal"), 8, Vector3(-PI / 2 + 0.3, 0, 0), 0.28)
@@ -850,11 +828,6 @@ func _build_office() -> void:
 	Art.solid(self, Vector3(x0 + 1.0, 0.55, z0 + 0.6), Vector3(1.6, 0.06, 0.8), Art.surface("wood"))
 	for lx in [x0 + 0.3, x0 + 1.7]:
 		Art.box(self, Vector3(lx, 0.33, z0 + 0.6), Vector3(0.05, 0.5, 0.7), Art.surface("steel_dark"))
-	shop_terminal = WorkshopProps.ShopTerminal.new()
-	shop_terminal.name = "YardShopTerminal"
-	add_child(shop_terminal)
-	shop_terminal.position = Vector3(x0 + 1.0, 0.58, z0 + 0.55)
-	shop_terminal.rotation.y = 0.0
 	# Yard rules on the inside wall facing the door, and on the outside by the door.
 	Art.quad(self, Vector3(x0 + w - t - 0.01, 1.6, z0 + d - 1.0), Vector2(0.75, 0.5), _mat("sign"), Vector3(0, -PI / 2, 0))
 	Art.quad(self, Vector3(x0 - 0.01, 1.7, z0 + seg + gap + 0.5), Vector2(0.9, 0.6), _mat("sign"), Vector3(0, -PI / 2, 0))

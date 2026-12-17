@@ -42,7 +42,7 @@ func _run() -> void:
 	gs = GameState
 	Prop.muted = true
 	for t in [&"test_area_lookup", &"test_area_build_and_travel", &"test_door_lock", &"test_arm_strips_and_crushes",
-			&"test_gofer_interface", &"test_save_roundtrip", &"test_overtime_uses_area_clock", &"test_blackout_stays_local"]:
+			&"test_gofer_interface", &"test_save_roundtrip", &"test_overtime_uses_workshop_clock", &"test_blackout_stays_local"]:
 		current = t
 		gs.reset()
 		await call(t)
@@ -147,8 +147,8 @@ func test_area_build_and_travel() -> void:
 	var a := _with_area(ws)
 	check(ws.get_area(&"wash_bay") == a, "the area is registered")
 	check(a.cars.size() == 2 and a.cars[0] is Car and a.cars[1] is Car, "a car in each bay")
-	check(a.chute != null and a.clock != null and a.board != null and a.shop_terminal != null, "the hub has a Chute, clock, board and catalogue")
-	check(a.clock.is_in_group(&"time_clock"), "the area clock is a time clock")
+	check(get_tree().get_nodes_in_group(&"time_clock").size() == 1, "the Workshop's is the only time clock")
+	check(a.find_children("*", "Chute", true, false).is_empty() and a.find_children("*", "ShopTerminal", true, false).is_empty(), "no Chute or catalogue in the area")
 	var p: Passage = ws.passages.get(&"wash_bay")
 	check(p != null and p.far_copy != null, "the area has a hallway from the Workshop")
 	await walk_through(ws, p, true)
@@ -244,18 +244,26 @@ func test_gofer_interface() -> void:
 	var ws := await _workshop()
 	var a := _with_area(ws)
 	gs.owned[&"test_gofer"] = 2
-	a.sync_gofers()
-	check(a.gofers.size() == 2, "a Gofer per level")
-	var g: Gofer = a.gofers[0]
-	check(a.owns_point(g.home) and not ws.owns_point(g.home), "area Gofers live in the area")
+	gs.owned[&"gofer_speed"] = 3
+	ws.sync_gofers()
+	var mine := ws.gofers.filter(func(g): return g.home_area == &"wash_bay")
+	check(mine.size() == 2, "a Gofer per level, working the area first")
+	var g: Gofer = mine[0]
+	check(ws.owns_point(g.home), "every Gofer parks in the Workshop")
 	var car: Car = a.cars[0]
 	check(a.is_inside_car_footprint(car.global_position), "a car's middle is in its footprint")
 	check(not a.is_inside_car_footprint(car.global_position + car.global_basis * Vector3(0, 0, 2.0)), "beside the car isn't")
 	var under := car.global_position + Vector3(0, 0.3, 0)
 	check(not a.is_inside_car_footprint(a.clear_of_cars(under)), "clear_of_cars moves a part out from under")
-	# A loose part beside the car: a Gofer fetches it to the area Chute.
+	check(ws.gofer_net.reachable(a.to_global(Vector3(0, 0, 2))), "an unlocked area is in reach")
+	var r := ws.gofer_net.route(g.global_position, a.to_global(Vector3(0, 0, 2)))
+	check(r.filter(func(w): return w.warp).size() == 1, "the route crosses the hallway seam once")
+	check(r.filter(func(w): return w.door != null).size() == 2, "and opens both doors")
+	# A loose part in the area: a Gofer drives down the hallway, fetches it, and brings it
+	# back to the Workshop Chute, which credits the area.
 	gs.start_shift()
 	var p: Part = car.parts[&"front_bumper"]
+	check(p.get_meta(&"area", &"") == &"wash_bay", "parts know which area they came off")
 	for b in p.remaining_bolts():
 		b.work(1.0)
 	var earned: int = gs.get_stat(&"test_earned")
@@ -264,12 +272,32 @@ func test_gofer_interface() -> void:
 	p.global_position = a.to_global(Vector3(0, 0.2, 2.0))
 	p.linear_velocity = Vector3.ZERO
 	p.angular_velocity = Vector3.ZERO
-	for i in 1800:
+	var went_in := false
+	for i in 6000:
 		await get_tree().physics_frame
+		if ws.area_at(g.global_position) == &"wash_bay" or ws.area_at(mine[1].global_position) == &"wash_bay":
+			went_in = true
 		if gs.get_stat(&"test_earned") > earned:
 			break
-	check(gs.get_stat(&"test_earned") > earned, "a Gofer delivered the bumper to the area Chute")
+	check(went_in, "a Gofer went into the area")
+	check(gs.get_stat(&"test_earned") > earned, "a Gofer delivered the bumper to the Workshop Chute")
 	check(gs.get_stat(&"test.panels") >= 1, "area category stats count")
+	check(p.global_position.distance_to(ws.chute.global_position) < 4.0 or not is_instance_valid(p) or p.consumed, "it went down the Workshop's Chute")
+	# With the warp upgrade, the next part goes straight down the Chute from the area.
+	gs.owned[&"gofer_warp"] = 1
+	var q: Part = car.parts[&"rear_bumper"] if car.parts.has(&"rear_bumper") else car.parts[&"bonnet"]
+	for b in q.remaining_bolts():
+		b.work(1.0)
+	await get_tree().create_timer(1.0).timeout
+	q.global_position = a.to_global(Vector3(2, 0.2, 2.0))
+	q.linear_velocity = Vector3.ZERO
+	var before: int = gs.get_stat(&"gofer_warps")
+	for i in 6000:
+		await get_tree().physics_frame
+		if gs.get_stat(&"gofer_warps") > before and (q.consumed or not is_instance_valid(q)):
+			break
+	check(gs.get_stat(&"gofer_warps") > before, "a Gofer warped a part")
+	check(not is_instance_valid(q) or q.consumed, "and it went down the Chute")
 	await _free(ws)
 
 
@@ -294,7 +322,7 @@ func test_save_roundtrip() -> void:
 	await _free(ws2)
 
 
-func test_overtime_uses_area_clock() -> void:
+func test_overtime_uses_workshop_clock() -> void:
 	var ws := await _workshop()
 	var a := _with_area(ws)
 	var entry := Marker3D.new()
@@ -307,13 +335,14 @@ func test_overtime_uses_area_clock() -> void:
 	gs.shift_time_left = 0.01
 	await get_tree().create_timer(0.2).timeout
 	check(h.overtime.active, "the Overtime starts in the area")
-	check(h.overtime.clock == a.clock, "it rings the area's own clock (%s at %s, player %s)" % [h.overtime.clock.name, h.overtime.clock.global_position, ws.player.global_position])
+	var clock: Node3D = ws.get_node("TimeClock")
+	check(h.overtime.clock == clock, "it rings the Workshop's clock, the only one")
 	h.overtime.advance_to(OvertimeThreat.ARRIVE_AT + 0.1)
 	var fig := h.overtime.figure
 	check(fig != null and fig.global_position.distance_to(entry.global_position) < 1.5, "the figure comes in at the area's entry")
-	a.clock.interact(ws.player)
+	clock.interact(ws.player)
 	await get_tree().process_frame
-	check(not h.overtime.active and not gs.shift_active, "punching the area clock ends it")
+	check(not h.overtime.active and not gs.shift_active, "punching the clock ends it")
 	await _free(ws)
 
 

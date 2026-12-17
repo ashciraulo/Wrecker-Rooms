@@ -1,7 +1,10 @@
 class_name Gofer
 extends Node3D
-## A small wheeled helper that ferries loose parts to the Chute, one at a time.
-## It drives along the aisle in front of the bays so it doesn't cut through cars.
+## A small wheeled helper that ferries loose parts to the Workshop's Chute, one at a time.
+## Gofers go anywhere the player has unlocked: down the hallways into the areas and back,
+## opening doors on the way (Workshop.gofer_net plans the routes). Each one prefers the area
+## it was bought for (home_area) and helps out elsewhere when that's clear. With the
+## Gofer warp upgrade they zap a part straight into the Chute from wherever they pick it up.
 ## It has no physics body: it never blocks the player or knocks parts around.
 
 const BASE_SPEED := 2.2
@@ -11,15 +14,19 @@ const REACH := 0.45
 
 enum State { IDLE, FETCH, DELIVER }
 
-## The area this Gofer works: the Workshop or the Back Lot. It provides chute,
-## gofer_drop_point() and is_inside_car_footprint(pos), and optionally owns_point(pos)
-## (parts it may fetch) and gofer_route(from, dest) (its own aisle routing).
+const WARP_TIME := 0.45
+
+## The Workshop (owns the Chute and the route planner).
 var workshop: Node3D
+## Where it waits between shifts (in the Workshop).
 var home: Vector3
+## The area it was bought for; it looks for work there first.
+var home_area: StringName = &"workshop"
 var state := State.IDLE
 var target: Part
 var cargo: Part
-var _path: Array[Vector3] = []
+## Waypoints: {"pos": Vector3, "warp": bool, "door": AreaDoor} (see GoferNet).
+var _path: Array = []
 var _wheels: Array[Node3D] = []
 var _think := 0.0
 
@@ -84,14 +91,20 @@ func _go_idle() -> void:
 
 func _find_work() -> void:
 	var best: Part = null
-	var best_d := INF
+	var best_cost := INF
+	var here: StringName = _area_of(global_position)
 	for n in get_tree().get_nodes_in_group(&"loose_parts"):
 		var p := n as Part
 		if not can_fetch(p):
 			continue
-		var d := global_position.distance_squared_to(p.global_position)
-		if d < best_d:
-			best_d = d
+		var there: StringName = _area_of(p.global_position)
+		var cost := global_position.distance_to(p.global_position)
+		if there != home_area:
+			cost += 1000.0  # its own area always comes first
+		if there != here:
+			cost += 60.0  # then whatever's closest to hand
+		if cost < best_cost:
+			best_cost = cost
 			best = p
 	if best:
 		target = best
@@ -100,6 +113,12 @@ func _find_work() -> void:
 		_set_path(best.global_position)
 	elif _path.is_empty() and Vector2(global_position.x - home.x, global_position.z - home.z).length() > REACH:
 		_set_path(home)
+
+
+func _area_of(pos: Vector3) -> StringName:
+	if workshop != null and workshop.has_method(&"area_at"):
+		return workshop.area_at(pos)
+	return &"workshop"
 
 
 ## True for a loose, settled, carryable part on the floor that nobody else is after.
@@ -114,8 +133,8 @@ func can_fetch(p: Part) -> bool:
 	# Settled: a thin part can jitter on the floor at a few tenths of a m/s and never sleep.
 	if p.linear_velocity.length() > 0.5 or p.global_position.y > 0.8:
 		return false
-	if workshop != null and workshop.has_method(&"owns_point") and not workshop.owns_point(p.global_position):
-		return false
+	if workshop != null and "gofer_net" in workshop and workshop.gofer_net != null:
+		return workshop.gofer_net.reachable(p.global_position)
 	return workshop == null or not workshop.is_inside_car_footprint(p.global_position)
 
 
@@ -125,7 +144,7 @@ func _target_valid() -> bool:
 	if _path.is_empty():
 		return true
 	var a := target.global_position
-	var b: Vector3 = _path.back()
+	var b: Vector3 = _path.back().pos
 	return Vector2(a.x - b.x, a.z - b.z).length() < 0.6
 
 
@@ -135,26 +154,36 @@ func _release_claim() -> void:
 	target = null
 
 
-## Plans a route via the aisle when either end is in among the bays.
+## Plans a route there (through the hallways if it's in another area).
 func _set_path(dest: Vector3) -> void:
 	_path.clear()
-	var from := global_position
 	dest.y = 0.0
-	if workshop != null and workshop.has_method(&"gofer_route"):
-		_path.assign(workshop.gofer_route(from, dest))
+	if workshop != null and "gofer_net" in workshop and workshop.gofer_net != null:
+		_path = workshop.gofer_net.route(global_position, dest)
 		return
-	if from.z < AISLE_Z - 0.3 and absf(from.x - dest.x) > 0.5:
-		_path.append(Vector3(from.x, 0, AISLE_Z))
-	if dest.z < AISLE_Z - 0.3 and absf(from.x - dest.x) > 0.5:
-		_path.append(Vector3(dest.x, 0, AISLE_Z))
-	_path.append(dest)
+	if workshop != null and workshop.has_method(&"gofer_route"):
+		for q in workshop.gofer_route(global_position, dest):
+			_path.append({"pos": q, "warp": false, "door": null})
+		return
+	_path.append({"pos": dest, "warp": false, "door": null})
 
 
 ## Moves along the path. Returns true on reaching the end.
 func _drive(delta: float) -> bool:
 	if _path.is_empty():
 		return true
-	var goal := _path[0]
+	var wp: Dictionary = _path[0]
+	if wp.warp:
+		# The hallway seam: the same spot in the other copy.
+		global_position = Vector3(wp.pos.x, global_position.y, wp.pos.z)
+		_path.pop_front()
+		return _path.is_empty()
+	var door: AreaDoor = wp.door
+	if door != null and is_instance_valid(door) and not door.is_open and not door.is_locked():
+		if global_position.distance_to(door.global_position) < 3.0:
+			door.open(global_position)
+	var goal: Vector3 = wp.pos
+	goal.y = global_position.y
 	var to := goal - global_position
 	to.y = 0.0
 	var dist := to.length()
@@ -188,8 +217,37 @@ func _pick_up() -> void:
 	tw.tween_property(p, "position", Vector3(0, 0.45 + p.def.size.y * 0.3, -0.05), 0.25).set_ease(Tween.EASE_OUT)
 	tw.tween_property(p, "quaternion", Quaternion.IDENTITY, 0.25)
 	Sfx.play_3d(&"pickup", global_position, -10.0, 1.5)
+	if GameState.level(&"gofer_warp") > 0 and workshop != null and "chute" in workshop:
+		_warp_to_chute()
+		return
 	state = State.DELIVER
 	_set_path(workshop.gofer_drop_point() if workshop else home)
+
+
+## The warp upgrade: the part fizzles out of the tray and drops into the Chute, wherever
+## the Gofer is. The Gofer goes straight back to work.
+func _warp_to_chute() -> void:
+	var p := cargo
+	cargo = null
+	_go_idle()
+	var chute: Chute = workshop.chute
+	Sfx.play_3d(&"scrap_charge", global_position, -6.0, 1.4, 0.1)
+	GameState.bump_stat(&"gofer_deliveries")
+	GameState.bump_stat(&"gofer_warps")
+	var tw := p.create_tween()
+	for i in 4:
+		tw.tween_callback(func(): p.visible = not p.visible)
+		tw.tween_interval(WARP_TIME / 8.0)
+	tw.tween_property(p, "scale", Vector3(0.05, 1.6, 0.05), WARP_TIME / 2.0)
+	tw.tween_callback(func():
+		p.reparent(workshop, true)
+		p.held = false
+		p.visible = true
+		p.scale = Vector3.ONE
+		p.global_position = chute.mouth.global_position + Vector3.UP * 1.2
+		Sfx.play_3d(&"scrap_charge", chute.mouth.global_position, -6.0, 0.9, 0.1))
+	tw.tween_property(p, "global_position", chute.mouth.global_position + Vector3.UP * 0.4, 0.25).set_ease(Tween.EASE_IN)
+	tw.tween_callback(chute.consume.bind(p))
 
 
 func _tip_into_chute() -> void:

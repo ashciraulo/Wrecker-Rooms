@@ -442,10 +442,6 @@ func gofer_route(from: Vector3, dest: Vector3) -> Array[Vector3]:
 	return out
 
 
-func gofer_home(i: int) -> Vector3:
-	return Vector3(-3.0 + i * 0.9, 0, AISLE_Z + 2.4)
-
-
 func _on_part_consumed(part: Part, value: int) -> void:
 	super(part, value)
 	if part.def.category == &"cats":

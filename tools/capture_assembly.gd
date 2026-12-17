@@ -50,7 +50,7 @@ func _run() -> void:
 	GameState.owned[&"line_arm"] = 2
 	GameState.owned[&"line_gofer"] = 2
 	a.sync_arms()
-	a.sync_gofers()
+	ws.sync_gofers()
 	await _frames(10)
 	# Arriving through the door, looking down the line.
 	_view(a.arrive_pos, -60.0, -4.0)

@@ -393,10 +393,6 @@ func arm_mount(i: int) -> Transform3D:
 
 # --- Gofers ---------------------------------------------------------------------------------
 
-func gofer_home(i: int) -> Vector3:
-	return Vector3(4.5 + i * 0.9, 0, ISLAND_Z - 2.4)
-
-
 ## Gofers cross the belt only in the gaps between stations, never through a car.
 func gofer_route(from: Vector3, dest: Vector3) -> Array[Vector3]:
 	var a := to_local(from)

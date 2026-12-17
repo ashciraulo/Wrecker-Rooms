@@ -257,8 +257,13 @@ func test_levitation_all() -> void:
 	parts.append(await _loose_part(ws, 1, &"front_bumper"))
 	parts.append(await _loose_part(ws, 2, &"front_bumper"))
 	ws.player.global_position = Vector3(0, 0.05, 3)
-	await get_tree().physics_frame
-	check(lev.float_all(), "everything floats")
+	# Let them settle (a bumper can still be rocking).
+	for i in 20:
+		for part in parts:
+			part.linear_velocity = Vector3.ZERO
+			part.angular_velocity = Vector3.ZERO
+		await get_tree().physics_frame
+	check(lev.float_all(), "everything floats (candidates %d)" % lev.candidates(null, 20.0).size())
 	for part in parts:
 		check(lev.is_floating(part), "%s floats" % part.name)
 	await _wait(9.5)

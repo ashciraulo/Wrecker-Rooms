@@ -11,7 +11,8 @@ extends Resource
 @export var price_growth: float = 1.0
 ## Another upgrade that must be owned before this one shows in the shop.
 @export var requires: StringName = &""
-## Quota set index that must be reached before this shows in the shop.
+## Quota set index that must be reached before this shows in the shop. With min_area set,
+## it counts sets from that area's first one instead (see GameState.quota_unlocks).
 @export var min_quota: int = 0
 ## Area id ("assembly"...) whose first quota set must be reached before this shows, or "".
 @export var min_area: String = ""

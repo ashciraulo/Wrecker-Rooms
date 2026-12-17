@@ -144,8 +144,11 @@ func try_pocket(area: Node3D, from: Vector3, out: Vector3, reach: float, rng: Ra
 		if hit.is_empty():
 			return false
 		var wall := hit.collider as StaticBody3D
-		if wall != null and _usable_wall(wall, hit.normal, out):
-			return _try_wall(area, wall, hit.position, out, rng)
+		# A wall that won't take a doorway (vetoed, blocked, rooms behind it) doesn't end the
+		# search: look past it for the next one (the Staff Quarters' corridor, the Showroom's
+		# inner maze walls).
+		if wall != null and _usable_wall(wall, hit.normal, out) and _try_wall(area, wall, hit.position, out, rng):
+			return true
 		exclude.append(hit.rid)
 	return false
 

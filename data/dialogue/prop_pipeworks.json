@@ -1,0 +1,51 @@
+{
+	"_comment": "Prop's PA lines for the Pipeworks. Act 7: 'That never happened.' Gaslighting. Prop is calm, patient, a little hurt that you'd suggest otherwise. Each key is an event; lines play in order.",
+	"bought_pipeworks_key": [
+		"The Pipeworks. The building's insides. Somebody has to look after them, and you're so good at looking after things.",
+		"Door on the right wall. It's always been there. You walked past it every day."
+	],
+	"enter_pipeworks": [
+		"Warm, isn't it? That's the building breathing. Mind the pipes, they're older than me.",
+		"If one knocks, turn its valve. The red wheel. Quickly. Before it stops knocking."
+	],
+	"pressure_rule_intro": [
+		"Hear that? That's a pipe knocking. Follow the noise. Red wheel, red light.",
+		"Hold the wheel and turn it. You've done it before. You don't remember? You have."
+	],
+	"pressure_bled": [
+		"There. You see? Nothing happened. Nothing ever happens.",
+		"Good. That pipe's been fine for years.",
+		"Lovely. I'll log that as routine. It was routine.",
+		"You're shaking. Why are you shaking? It was a valve."
+	],
+	"long_way_denial": [
+		"That corridor's always been that long. You're tired.",
+		"Corridor seven? Sixty metres. It says so on the log. It's always said so.",
+		"Are you counting your steps again? You shouldn't. It upsets you.",
+		"Nothing's moved. I'd know. I'm the building."
+	],
+	"bought_air_lines": [
+		"Air lines. Every tool you own, a little faster. You'll barely feel your hands."
+	],
+	"bought_service_rails": [
+		"Greased rails. The cars come down quicker now. They always came down this quick."
+	],
+	"pipe_quota_1_done": [
+		"Lovely work. Same as yesterday. You did this yesterday, didn't you? You did."
+	],
+	"pipe_stretch_1": [
+		"That's not a change, that's what we agreed. Read it again. As agreed."
+	],
+	"pipe_quota_2_done": [
+		"Done. I've updated the log. The log says you finished early. You didn't, but it's kinder."
+	],
+	"pipe_quota_3_done": [
+		"Unchanged, as promised. I never change anything. You're thinking of someone else."
+	],
+	"pipe_stretch_2": [
+		"Eighteen. It was always eighteen. Look, it's written down."
+	],
+	"pipe_quota_4_done": [
+		"All done. The Assembly key is in the catalogue. Don't look so surprised. You knew it would be. I told you."
+	]
+}

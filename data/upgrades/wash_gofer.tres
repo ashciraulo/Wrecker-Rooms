@@ -11,5 +11,6 @@ description = "Another Gofer. It works the Wash Bay first, and anywhere else whe
 max_level = 4
 price_growth = 1.6
 requires = &"wash_bay_key"
-min_quota = 10
+min_quota = 0
+min_area = "wash_bay"
 automation = true

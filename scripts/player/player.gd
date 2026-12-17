@@ -7,6 +7,8 @@ signal work_progress(value: float, active: bool)
 signal hands_changed
 
 const REACH := 2.4
+## With the parts magnet, loose parts can be picked up from this far.
+const MAGNET_REACH := 7.0
 const WALK := 4.0
 const SPRINT := 6.5
 const ACCEL := 12.0
@@ -201,6 +203,8 @@ func _resolve(collider: Object) -> Object:
 func _update_target() -> void:
 	var hit := _ray()
 	var target := _resolve(hit.get("collider")) if not hit.is_empty() else null
+	if target == null and GameState.owns(&"parts_magnet"):
+		target = _magnet_target()
 	# Looking at an attached part's body counts as looking at its nearest workable bolt.
 	if target is Part and target.attached:
 		var nearest := _nearest_bolt(target, hit.position)
@@ -211,6 +215,18 @@ func _update_target() -> void:
 	if prompt != _prompt:
 		_prompt = prompt
 		target_changed.emit(prompt)
+
+
+## A loose part further off than REACH, in reach of the parts magnet.
+func _magnet_target() -> Part:
+	var from := camera.global_position
+	var to := from - camera.global_basis.z * MAGNET_REACH
+	var q := PhysicsRayQueryParameters3D.create(from, to, Greybox.LAYER_WORLD | Greybox.LAYER_LOOSE, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return null
+	var c = hit.get("collider")
+	return c if c is Part and not c.attached else null
 
 
 func _nearest_bolt(part: Part, point: Vector3) -> Bolt:
@@ -235,8 +251,12 @@ func _prompt_for(target: Object) -> String:
 			return "Take off the %s first" % " and ".join(blocked).to_lower()
 		if target.needs_grinder():
 			return "Rusted solid. Needs the angle grinder"
+		if target.needs_crowbar():
+			return "Glued down for display. Needs the crowbar"
 		if not held.is_empty():
 			return "Hands full  [Q] drop  [RMB] throw"
+		if target.glued:
+			return "[Hold LMB] Pry off glued bolt  (%s, %d left)" % [target.part.def.display_name.to_lower(), target.part.remaining_bolts().size()]
 		if target.rusted:
 			return "[Hold LMB] Grind off rusted bolt  (%s, %d left)" % [target.part.def.display_name.to_lower(), target.part.remaining_bolts().size()]
 		return "[Hold LMB] Unbolt %s  (%d left)" % [target.part.def.display_name.to_lower(), target.part.remaining_bolts().size()]
@@ -266,10 +286,10 @@ func _update_work(delta: float) -> void:
 	var want := input_enabled and Input.is_action_pressed(&"use") and held.is_empty() and GameState.shift_active
 	var working: Array[Bolt] = []
 	if want and _target is Bolt:
-		if _target.needs_grinder():
+		if _target.needs_tool() != &"":
 			if Input.is_action_just_pressed(&"use"):
 				Sfx.play_2d(&"deny", -12.0)
-				Prop.event("rust_hint")
+				Prop.event("rust_hint" if _target.needs_grinder() else "glue_hint")
 		elif _target.is_workable():
 			working = bolts_to_work(_target)
 		elif not _target.part.blocked_by().is_empty() and Input.is_action_just_pressed(&"use"):
@@ -279,7 +299,7 @@ func _update_work(delta: float) -> void:
 	# themselves, wherever you're aiming.
 	if want and working.is_empty() and GameState.get_tool().chains and _chain_part != null \
 			and is_instance_valid(_chain_part) and _chain_part.attached and not _chain_part.remaining_bolts().is_empty():
-		var next := _chain_part.remaining_bolts().filter(func(b): return not b.needs_grinder())
+		var next := _chain_part.remaining_bolts().filter(func(b): return b.needs_tool() == &"")
 		if not next.is_empty() and next[0].is_workable():
 			working = bolts_to_work(next[0])
 	if not want:
@@ -320,7 +340,7 @@ func bolts_to_work(primary: Bolt) -> Array[Bolt]:
 	var extra := GameState.get_tool().bolts_at_once - 1
 	if extra <= 0:
 		return list
-	var others := primary.part.remaining_bolts().filter(func(b): return not b.needs_grinder())
+	var others := primary.part.remaining_bolts().filter(func(b): return b.needs_tool() == &"")
 	others.erase(primary)
 	others.sort_custom(func(a, b): return a.global_position.distance_squared_to(primary.global_position) < b.global_position.distance_squared_to(primary.global_position))
 	for i in mini(extra, others.size()):

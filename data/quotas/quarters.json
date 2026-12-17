@@ -1,0 +1,43 @@
+{
+	"_comment": "Quota sets for the Staff Quarters (area 5), played after the Wash Bay's. Stat keys as before, plus quarters_earned (cash for Quarters parts), quarters_crushed, quarters.<category>, roll_calls (roll calls passed). Act 5: 'Why go home?' The board starts calling shifts 'rotas'.",
+	"sets": [
+		{
+			"title": "ROTA",
+			"done_event": "quarters_quota_1_done",
+			"tasks": [
+				{"stat": "owned.quarters_key", "target": 1, "label": "Move in to the Staff Quarters"},
+				{"stat": "quarters_crushed", "target": 2, "label": "Crush 2 staff cars"},
+				{"stat": "quarters_earned", "target": 60000, "label": "Earn ${target} from the Quarters"}
+			]
+		},
+		{
+			"title": "ROTA",
+			"done_event": "quarters_quota_2_done",
+			"tasks": [
+				{"stat": "roll_calls", "target": 1, "label": "Be present for roll call"},
+				{"stat": "owned.parts_magnet", "target": 1, "label": "Buy the parts magnet"},
+				{"stat": "quarters.engines", "target": 4, "label": "Deliver 4 Quarters engines"},
+				{"stat": "quarters_earned", "target": 170000, "stretch": 200000, "stretch_event": "quarters_stretch_1", "label": "Earn ${target} from the Quarters"}
+			]
+		},
+		{
+			"title": "ROTA (NIGHTS)",
+			"done_event": "quarters_quota_3_done",
+			"tasks": [
+				{"stat": "roll_calls", "target": 4, "label": "Be present for 4 roll calls"},
+				{"stat": "owned.night_porters", "target": 1, "label": "Hire night porters"},
+				{"stat": "quarters_crushed", "target": 12, "label": "Crush 12 staff cars"},
+				{"stat": "quarters_earned", "target": 390000, "label": "Earn ${target} from the Quarters"}
+			]
+		},
+		{
+			"title": "ROTA (ALWAYS)",
+			"done_event": "quarters_quota_4_done",
+			"tasks": [
+				{"stat": "quarters.cats", "target": 10, "label": "Deliver 10 Quarters catalytic converters"},
+				{"stat": "quarters_crushed", "target": 20, "stretch": 22, "stretch_event": "quarters_stretch_2", "label": "Crush {target} staff cars"},
+				{"stat": "quarters_earned", "target": 640000, "label": "Earn ${target} from the Quarters"}
+			]
+		}
+	]
+}

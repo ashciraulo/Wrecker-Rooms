@@ -1,0 +1,43 @@
+{
+	"_comment": "Quota sets for the Pipeworks (area 7), played after the Undercroft's. Stat keys as before, plus pipe_earned (cash for Pipeworks parts), pipe_crushed, pipe.<category>, valves_bled. Act 7: 'That never happened.' Gaslighting: the board's own numbers don't agree with themselves.",
+	"sets": [
+		{
+			"title": "MAINTENANCE SCHEDULE",
+			"done_event": "pipe_quota_1_done",
+			"tasks": [
+				{"stat": "owned.pipeworks_key", "target": 1, "label": "Open the Pipeworks"},
+				{"stat": "pipe_crushed", "target": 2, "label": "Crush 2 scalded shells"},
+				{"stat": "pipe_earned", "target": 400000, "label": "Earn ${target} from the Pipeworks"}
+			]
+		},
+		{
+			"title": "MAINTENANCE SCHEDULE (AS AGREED)",
+			"done_event": "pipe_quota_2_done",
+			"tasks": [
+				{"stat": "valves_bled", "target": 1, "label": "Bleed a knocking pipe"},
+				{"stat": "owned.air_lines", "target": 1, "label": "Plumb in the air lines"},
+				{"stat": "pipe.engines", "target": 5, "label": "Deliver 5 Pipeworks engines"},
+				{"stat": "pipe_earned", "target": 1100000, "stretch": 1300000, "stretch_event": "pipe_stretch_1", "label": "Earn ${target} from the Pipeworks (as agreed)"}
+			]
+		},
+		{
+			"title": "MAINTENANCE SCHEDULE (UNCHANGED)",
+			"done_event": "pipe_quota_3_done",
+			"tasks": [
+				{"stat": "valves_bled", "target": 4, "label": "Bleed 4 knocking pipes"},
+				{"stat": "owned.service_rails", "target": 1, "label": "Grease the service rails"},
+				{"stat": "pipe_crushed", "target": 10, "label": "Crush 10 scalded shells"},
+				{"stat": "pipe_earned", "target": 2200000, "label": "Earn ${target} from the Pipeworks"}
+			]
+		},
+		{
+			"title": "MAINTENANCE SCHEDULE (ALWAYS THIS)",
+			"done_event": "pipe_quota_4_done",
+			"tasks": [
+				{"stat": "owned.air_lines", "target": 2, "label": "Run the air lines at level 2"},
+				{"stat": "pipe_crushed", "target": 16, "stretch": 18, "stretch_event": "pipe_stretch_2", "label": "Crush {target} scalded shells (it was always {target})"},
+				{"stat": "pipe_earned", "target": 3500000, "label": "Earn ${target} from the Pipeworks"}
+			]
+		}
+	]
+}

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"night_porters"
+display_name = "Night porters"
+price = 45000
+description = "Somebody wheels fresh cars into the empty spaces overnight. And during the day. Each level halves the wait."
+max_level = 2
+price_growth = 2.0
+requires = &"quarters_key"
+min_quota = 1
+min_area = "quarters"

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"parts_magnet"
+display_name = "Parts magnet"
+price = 30000
+description = "A magnet on a pole. Pick up loose parts from across the room, up to seven metres away."
+max_level = 1
+price_growth = 1.0
+requires = &"quarters_key"
+min_quota = 0
+min_area = "quarters"

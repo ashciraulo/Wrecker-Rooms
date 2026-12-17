@@ -374,23 +374,35 @@ func new_game() -> void:
 # World placement: Back Lot x < -140, Wash Bay z < -140, Undercroft x > 140, Assembly z > 140.
 
 func _add_areas() -> void:
-	# Area 3, the Wash Bay:
+	# Area 3, the Showroom:
+	add_area(Showroom.new())
+	# Area 4, the Wash Bay:
 	add_area(WashBay.new())
 
-	# Area 4, the Undercroft:
+	# Area 5, the Staff Quarters:
+	add_area(Quarters.new())
+	# Area 6, the Undercroft:
 	add_area(Undercroft.new())
-	# Area 5, the Assembly:
+	# Area 7, the Pipeworks:
+	add_area(Pipeworks.new())
+	# Area 8, the Assembly:
 	add_area(Assembly.new())
 	pass
 
 
 func _add_area_horror() -> void:
-	# Area 3, the Wash Bay:
+	# Area 3, the Showroom:
+	add_child(ShowroomHorror.new(self, get_area(&"showroom")))
+	# Area 4, the Wash Bay:
 	add_child(WashBayHorror.new(self, get_area(&"wash_bay")))
 
-	# Area 4, the Undercroft:
+	# Area 5, the Staff Quarters:
+	add_child(QuartersHorror.new(self, get_area(&"quarters")))
+	# Area 6, the Undercroft:
 	add_child(UndercroftHorror.new(self, get_area(&"undercroft")))
-	# Area 5, the Assembly:
+	# Area 7, the Pipeworks:
+	add_child(PipeworksHorror.new(self, get_area(&"pipeworks")))
+	# Area 8, the Assembly:
 	add_child(AssemblyHorror.new(self, get_area(&"assembly")))
 	pass
 
@@ -448,6 +460,12 @@ static func area_id_at(pos: Vector3) -> StringName:
 		if (z[0] as Rect2).has_point(xz):
 			return z[1]
 	# Fallback when no Workshop is built (some tests): the old fixed placement.
+	if pos.x < -140.0 and pos.z < -140.0:
+		return &"showroom"
+	if pos.x > 140.0 and pos.z < -140.0:
+		return &"quarters"
+	if pos.x > 140.0 and pos.z > 140.0:
+		return &"pipeworks"
 	if pos.x < -140.0:
 		return &"back_lot"
 	if pos.z < -140.0:

@@ -63,6 +63,13 @@ static func stream(id: StringName) -> AudioStream:
 		&"stinger": data = _stinger()
 		&"overtime_bell": data = _bell()
 		&"dread_swell": data = _swell()
+		&"dial_tone":
+			_cache[id] = PhoneSounds.dial()
+			return _cache[id]
+		&"whistle": data = _whistle()
+		&"phone_ring":
+			_cache[id] = PhoneSounds.ring()
+			return _cache[id]
 		_: return null
 	var s := _to_wav(data)
 	if id == &"dread_swell":
@@ -137,6 +144,24 @@ static func _swell() -> PackedFloat32Array:
 		var throb := 0.75 + 0.25 * sin(TAU * 0.5 * t)
 		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.06)
 		out[i] = (s * 0.18 * throb + lp * 0.25)
+	return out
+
+
+# A pea whistle: two long blasts, the pea rattling the tone.
+static func _whistle() -> PackedFloat32Array:
+	var n := int(RATE * 1.6)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var ph := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var on := (t < 0.55) or (t > 0.75 and t < 1.5)
+		if not on:
+			continue
+		var trill := 1.0 + 0.04 * sin(TAU * 34.0 * t)
+		ph += TAU * 2900.0 * trill / RATE
+		var env := minf(fmod(t, 0.75) / 0.02, 1.0)
+		out[i] = (sin(ph) + 0.25 * sin(ph * 2.0)) * 0.3 * env
 	return out
 
 

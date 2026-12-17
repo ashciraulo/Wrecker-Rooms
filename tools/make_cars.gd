@@ -27,6 +27,29 @@ const BODIES := {
 			"bull_bar": 60, "radiator": 45, "battery": 35, "alternator": 55, "engine": 240,
 			"bench": 60, "exhaust": 30, "cat": 150, "toolbox": 80},
 	},
+	# Area 3, the Showroom: display cars, nearly new, trim glued down for the floor.
+	&"demo_saloon": {
+		"display_name": "Demo saloon", "style": "saloon", "color": Color(0.62, 0.12, 0.1), "value_scale": 3.0, "glue": 0.3,
+		"length": 4.7, "width": 1.78, "cabin_front": 0.9, "cabin_rear": -1.0,
+		"floor_y": 0.33, "belt_y": 0.93, "roof_y": 1.4,
+		"wheelbase": 1.45, "wheel_r": 0.33, "wheel_w": 0.23, "lugs": 5,
+		"engine": Vector3(0.6, 0.45, 0.7),
+		"shell_value": 60,
+		"values": {"wheel": 30, "front_door": 25, "rear_door": 22, "bonnet": 35, "boot_lid": 30,
+			"bumper": 20, "radiator": 35, "battery": 30, "alternator": 45, "engine": 160,
+			"seat": 20, "rear_seat": 30, "exhaust": 25, "cat": 120},
+	},
+	&"demo_ute": {
+		"display_name": "Demo ute", "style": "ute", "color": Color(0.9, 0.88, 0.82), "value_scale": 2.6, "glue": 0.3,
+		"length": 5.15, "width": 1.85, "cabin_front": 1.05, "cabin_rear": -0.33,
+		"floor_y": 0.46, "belt_y": 1.06, "roof_y": 1.64,
+		"wheelbase": 1.62, "wheel_r": 0.38, "wheel_w": 0.26, "lugs": 5,
+		"engine": Vector3(0.7, 0.5, 0.8),
+		"shell_value": 90,
+		"values": {"wheel": 40, "front_door": 35, "tailgate": 40, "bonnet": 45, "bumper": 25,
+			"bull_bar": 60, "radiator": 45, "battery": 35, "alternator": 55, "engine": 240,
+			"bench": 60, "exhaust": 30, "cat": 150, "toolbox": 80},
+	},
 	# Area 3, the Wash Bay: the saloon and ute shapes, older, rusted, worth about eight times as much.
 	&"estate": {
 		"display_name": "Estate", "style": "saloon", "color": Color(0.45, 0.4, 0.33), "value_scale": 8.0, "rust": 0.3,
@@ -44,6 +67,52 @@ const BODIES := {
 		"length": 5.2, "width": 1.86, "cabin_front": 1.1, "cabin_rear": -0.3,
 		"floor_y": 0.47, "belt_y": 1.07, "roof_y": 1.66,
 		"wheelbase": 1.65, "wheel_r": 0.39, "wheel_w": 0.26, "lugs": 5,
+		"engine": Vector3(0.7, 0.5, 0.8),
+		"shell_value": 90,
+		"values": {"wheel": 40, "front_door": 35, "tailgate": 40, "bonnet": 45, "bumper": 25,
+			"bull_bar": 60, "radiator": 45, "battery": 35, "alternator": 55, "engine": 240,
+			"bench": 60, "exhaust": 30, "cat": 150, "toolbox": 80},
+	},
+	# Area 5, the Staff Quarters: the staff's own cars, parked where they sleep.
+	&"staff_saloon": {
+		"display_name": "Staff car", "style": "saloon", "color": Color(0.3, 0.32, 0.36), "value_scale": 24.0,
+		"length": 4.5, "width": 1.74, "cabin_front": 0.85, "cabin_rear": -1.0,
+		"floor_y": 0.34, "belt_y": 0.94, "roof_y": 1.42,
+		"wheelbase": 1.4, "wheel_r": 0.32, "wheel_w": 0.21, "lugs": 4,
+		"engine": Vector3(0.6, 0.45, 0.7),
+		"shell_value": 60,
+		"values": {"wheel": 30, "front_door": 25, "rear_door": 22, "bonnet": 35, "boot_lid": 30,
+			"bumper": 20, "radiator": 35, "battery": 30, "alternator": 45, "engine": 160,
+			"seat": 20, "rear_seat": 30, "exhaust": 25, "cat": 120},
+	},
+	&"staff_ute": {
+		"display_name": "Staff ute", "style": "ute", "color": Color(0.48, 0.44, 0.36), "value_scale": 21.0,
+		"length": 5.05, "width": 1.82, "cabin_front": 1.0, "cabin_rear": -0.38,
+		"floor_y": 0.45, "belt_y": 1.04, "roof_y": 1.6,
+		"wheelbase": 1.58, "wheel_r": 0.37, "wheel_w": 0.25, "lugs": 5,
+		"engine": Vector3(0.7, 0.5, 0.8),
+		"shell_value": 90,
+		"values": {"wheel": 40, "front_door": 35, "tailgate": 40, "bonnet": 45, "bumper": 25,
+			"bull_bar": 60, "radiator": 45, "battery": 35, "alternator": 55, "engine": 240,
+			"bench": 60, "exhaust": 30, "cat": 150, "toolbox": 80},
+	},
+	# Area 7, the Pipeworks: wedged into the service corridors, scalded, worth a fortune.
+	&"boiler_saloon": {
+		"display_name": "Scalded saloon", "style": "saloon", "color": Color(0.4, 0.3, 0.26), "value_scale": 140.0, "rust": 0.15,
+		"length": 4.7, "width": 1.78, "cabin_front": 0.9, "cabin_rear": -1.05,
+		"floor_y": 0.34, "belt_y": 0.94, "roof_y": 1.42,
+		"wheelbase": 1.45, "wheel_r": 0.32, "wheel_w": 0.22, "lugs": 4,
+		"engine": Vector3(0.6, 0.45, 0.7),
+		"shell_value": 60,
+		"values": {"wheel": 30, "front_door": 25, "rear_door": 22, "bonnet": 35, "boot_lid": 30,
+			"bumper": 20, "radiator": 35, "battery": 30, "alternator": 45, "engine": 160,
+			"seat": 20, "rear_seat": 30, "exhaust": 25, "cat": 120},
+	},
+	&"boiler_ute": {
+		"display_name": "Scalded ute", "style": "ute", "color": Color(0.5, 0.36, 0.28), "value_scale": 120.0, "rust": 0.15,
+		"length": 5.0, "width": 1.82, "cabin_front": 1.0, "cabin_rear": -0.36,
+		"floor_y": 0.45, "belt_y": 1.05, "roof_y": 1.6,
+		"wheelbase": 1.58, "wheel_r": 0.37, "wheel_w": 0.25, "lugs": 5,
 		"engine": Vector3(0.7, 0.5, 0.8),
 		"shell_value": 90,
 		"values": {"wheel": 40, "front_door": 35, "tailgate": 40, "bonnet": 45, "bumper": 25,
@@ -127,6 +196,7 @@ static func build(id: StringName, b: Dictionary) -> CarDef:
 	def.shell_value = int(round(b.shell_value * scale))
 	## Fraction of bolts rusted solid (they need the angle grinder; see Bolt.rusted).
 	def.rust = b.get("rust", 0.0)
+	def.glue = b.get("glue", 0.0)
 	var L: float = b.length
 	var W: float = b.width
 	var cf: float = b.cabin_front

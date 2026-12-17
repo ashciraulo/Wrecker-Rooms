@@ -47,7 +47,11 @@ const UPGRADE_PATHS := [
 	"res://data/upgrades/overdrive.tres",
 	"res://data/upgrades/overdrive_duration.tres",
 	"res://data/upgrades/overdrive_strength.tres",
-	# Area 3, the Wash Bay
+	# Area 3, the Showroom
+	"res://data/upgrades/showroom_key.tres",
+	"res://data/upgrades/crowbar.tres",
+	"res://data/upgrades/showroom_plinths.tres",
+	# Area 4, the Wash Bay
 	"res://data/upgrades/wash_bay_key.tres",
 	"res://data/upgrades/angle_grinder.tres",
 	"res://data/upgrades/wash_gofer.tres",
@@ -55,10 +59,20 @@ const UPGRADE_PATHS := [
 	"res://data/upgrades/wash_arm.tres",
 	"res://data/upgrades/grinder_discs.tres",
 	"res://data/upgrades/arm_speed.tres",
+	# Area 5, the Staff Quarters
+	"res://data/upgrades/quarters_key.tres",
+	"res://data/upgrades/parts_magnet.tres",
+	"res://data/upgrades/night_porters.tres",
+	# Area 6, the Undercroft
 	"res://data/upgrades/undercroft_key.tres",
 	"res://data/upgrades/torch_battery.tres",
 	"res://data/upgrades/under_gofer.tres",
 	"res://data/upgrades/lift_line.tres",
+	# Area 7, the Pipeworks
+	"res://data/upgrades/pipeworks_key.tres",
+	"res://data/upgrades/air_lines.tres",
+	"res://data/upgrades/service_rails.tres",
+	# Area 8, the Assembly
 	"res://data/upgrades/assembly_key.tres",
 	"res://data/upgrades/line_arm.tres",
 	"res://data/upgrades/line_gofer.tres",
@@ -70,8 +84,11 @@ const POWERUP_PATHS := [
 ## Quota files in play order; their sets are joined into one list. Each set is tagged with
 ## the area its file belongs to.
 const QUOTA_PATHS := {"workshop": "res://data/quotas/workshop.json", "back_lot": "res://data/quotas/back_lot.json",
+	"showroom": "res://data/quotas/showroom.json",
 	"wash_bay": "res://data/quotas/wash_bay.json",
+	"quarters": "res://data/quotas/quarters.json",
 	"undercroft": "res://data/quotas/undercroft.json",
+	"pipeworks": "res://data/quotas/pipeworks.json",
 	"assembly": "res://data/quotas/assembly.json"}
 
 var tools: Array[ToolDef] = []
@@ -256,12 +273,29 @@ func get_item(id: StringName) -> Resource:
 func shop_items() -> Array[Resource]:
 	var items: Array[Resource] = []
 	for t in tools:
-		if t.price > 0 and quota_index >= t.min_quota and (t.requires == &"" or owns(t.requires)) and area_reached(t.min_area):
+		if t.price > 0 and quota_unlocks(t.min_quota, t.min_area) and (t.requires == &"" or owns(t.requires)):
 			items.append(t)
 	for u in upgrades:
-		if quota_index >= u.min_quota and (u.requires == &"" or owns(u.requires)) and area_reached(u.min_area):
+		if quota_unlocks(u.min_quota, u.min_area) and (u.requires == &"" or owns(u.requires)):
 			items.append(u)
 	return items
+
+
+## Whether quota progress unlocks an item: with no area, `min_quota` is a set index; with an
+## area, it counts sets from that area's first one (0 = as soon as the area is reached).
+func quota_unlocks(min_quota: int, min_area: String) -> bool:
+	if min_area == "":
+		return quota_index >= min_quota
+	var first := area_first_set(min_area)
+	return first >= 0 and quota_index >= first + min_quota
+
+
+## Index of an area's first quota set, or -1.
+func area_first_set(area: String) -> int:
+	for i in quota_sets.size():
+		if quota_sets[i].get("area", "") == area:
+			return i
+	return -1
 
 
 ## True once the quota board has reached the area's first set ("" is always reached).
@@ -359,7 +393,15 @@ func cycle_tool(step: int) -> void:
 
 ## Seconds to remove one bolt with the given tool (Coffee speeds it up).
 func bolt_time(tool: ToolDef = get_tool()) -> float:
-	return BASE_BOLT_TIME / tool.speed / powerup_multiplier(&"coffee")
+	return BASE_BOLT_TIME / tool.speed / powerup_multiplier(&"coffee") / air_multiplier()
+
+
+## Air lines (bought in the Pipeworks) speed up every tool: +AIR_STEP per level.
+const AIR_STEP := 0.25
+
+
+func air_multiplier() -> float:
+	return 1.0 + AIR_STEP * level(&"air_lines")
 
 
 # --- Stats and quotas -------------------------------------------------------

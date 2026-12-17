@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"air_lines"
+display_name = "Air lines"
+price = 250000
+description = "Compressed air plumbed to every tool you own, in every area. Each level makes every tool a quarter faster."
+max_level = 3
+price_growth = 2.0
+requires = &"pipeworks_key"
+min_quota = 0
+min_area = "pipeworks"

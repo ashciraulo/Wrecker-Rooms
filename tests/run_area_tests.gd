@@ -119,7 +119,7 @@ func test_area_lookup() -> void:
 			"both ends of the %s hallway count as hallway" % id)
 		check(ws.area_at(p.near_xf * Vector3(0, 1, 1.5)) == &"workshop", "in front of the %s door is the Workshop" % id)
 		check(ws.area_at(p.far_xf * Vector3(0, 1, 1.5)) == id, "past the %s door is the area" % id)
-	check(ws.passages.size() == 4, "a hallway each to the Back Lot, Wash Bay, Undercroft and Assembly")
+	check(ws.passages.size() == 7, "a hallway each to all seven areas (got %d)" % ws.passages.size())
 	# No two hallways (near copies) come within a hallway's width of each other, and none
 	# reaches into the Workshop. Checked on every slot, so new areas' slots are covered too.
 	var lines := {}

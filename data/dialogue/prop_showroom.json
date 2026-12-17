@@ -1,0 +1,52 @@
+{
+	"_comment": "Prop's PA lines for the Showroom. Act 3: 'Just checking in!' Surveillance and micromanagement. Prop is friendly, constant, and always on the line. Each key is an event; lines play in order.",
+	"bought_showroom_key": [
+		"The Showroom! Front of house. You've earned it.",
+		"It's through the door on the left. Mind the carpet, it's new. It's always been new."
+	],
+	"enter_showroom": [
+		"Isn't it lovely? Every car in here is a display model. Nobody's ever driven them.",
+		"Their trim is glued down, so nobody walks off with it. Nobody walks off with anything.",
+		"The crowbar is in the catalogue. And do keep an ear out for the phones. I like to check in."
+	],
+	"glue_hint": [
+		"That one's glued for display. Your spanner won't help. A crowbar will."
+	],
+	"bought_crowbar": [
+		"A crowbar. Use it on the cars, please. Only the cars."
+	],
+	"bought_showroom_plinths": [
+		"Faster turntables. New stock rises the moment the old stock is gone. Like staff."
+	],
+	"phone_rule_intro": [
+		"That's a phone. That's me, on the phone. Pick up, would you?",
+		"Find the lamp that's blinking. I'll wait. I won't wait long."
+	],
+	"phone_answered": [
+		"Just checking in! Carry on.",
+		"Hello! No reason. Just wanted to hear you breathe. Back to it.",
+		"Quick one: are you working? Good. That's all.",
+		"You took a while there. I've made a note. It's a nice note.",
+		"Hi! Are you near a car? Go and be near a car.",
+		"Checking in. I can see you, you know. Through the phone. Joke!"
+	],
+	"show_quota_1_done": [
+		"Lovely start. I've put you on the Employee of the Week board. Go and have a look."
+	],
+	"show_stretch_1": [
+		"A small revision to the target. Front of house has higher standards."
+	],
+	"show_quota_2_done": [
+		"You answered. That's the main thing. Response times are the other main thing."
+	],
+	"show_quota_3_done": [
+		"Your review went well. I wrote it myself. I'm putting you on a plan anyway. Everyone's on a plan."
+	],
+	"show_stretch_2": [
+		"Two more shells. It's in the plan. The plan's been updated."
+	],
+	"show_quota_4_done": [
+		"Plan complete! The Wash Bay key is in the catalogue.",
+		"The Showroom will miss you. I've already put someone else on the board. Same name. Saves printing."
+	]
+}

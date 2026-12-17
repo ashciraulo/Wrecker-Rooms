@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"service_rails"
+display_name = "Service rails"
+price = 400000
+description = "Fresh cars come down the rails into empty notches faster. Each level halves the wait."
+max_level = 2
+price_growth = 2.0
+requires = &"pipeworks_key"
+min_quota = 1
+min_area = "pipeworks"

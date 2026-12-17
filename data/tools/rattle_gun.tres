@@ -13,5 +13,6 @@ chains = true
 price = 22000
 description = "A cordless impact gun. Six times faster per bolt, and keep the trigger held: it moves on to the part's next bolt by itself."
 color = Color(0.85, 0.62, 0.1, 1)
-min_quota = 11
+min_quota = 1
+min_area = "wash_bay"
 requires = &"wash_bay_key"

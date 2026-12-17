@@ -36,6 +36,34 @@ const YARD_SHOTS := [
 ]
 ## Views in areas 3 onwards, keyed by area id; positions in that area's space.
 const AREA_SHOTS := {
+	"pipeworks": [
+		["arrive", Vector3(7.0, 0.1, 21.3), 0.0, -2.0],
+		["corridor", Vector3(-7.0, 0.1, 17.0), 0.0, -2.0],
+		["car", Vector3(-14.0, 0.1, 9.3), 180.0, -14.0],
+		["valve", Vector3(-2.0, 0.1, -7.0), 90.0, -8.0],
+		["junction", Vector3(7.0, 0.1, 10.0), 0.0, 4.0],
+		["long_way", Vector3(-7.0, 0.1, -26.0), 0.0, -2.0],
+		["boiler", Vector3(-7.0, 0.1, -80.0), 0.0, -6.0],
+		["log", Vector3(8.6, 0.1, 20.2), 180.0, 0.0],
+	],
+	"quarters": [
+		["arrive", Vector3(0.0, 0.1, 22.5), 0.0, -2.0],
+		["corridor", Vector3(0.0, 0.1, 12.0), 0.0, -2.0],
+		["dorm", Vector3(-4.0, 0.1, -2.0), 120.0, -8.0],
+		["showers", Vector3(-3.5, 0.1, -20.5), 120.0, -10.0],
+		["canteen", Vector3(4.0, 0.1, 2.0), -60.0, -6.0],
+		["loop", Vector3(0.0, 0.1, -50.0), 0.0, -2.0],
+		["lockers", Vector3(-4.0, 0.1, 14.0), 110.0, -6.0],
+		["end_room", Vector3(0.0, 0.1, -105.0), 0.0, -8.0],
+	],
+	"showroom": [
+		["arrive", Vector3(-4.0, 0.1, 18.5), 0.0, -2.0],
+		["entrance_back", Vector3(-4.0, 0.1, 14.0), 180.0, 2.0],
+		["car", Vector3(-8.5, 0.1, 11.5), 50.0, -12.0],
+		["office", Vector3(-17.0, 0.1, 2.5), 40.0, -8.0],
+		["maze", Vector3(4.0, 0.1, 0.0), 90.0, -2.0],
+		["corner", Vector3(18.0, 0.1, -14.0), -140.0, -4.0],
+	],
 	"wash_bay": [
 		["arrive", Vector3(18.4, 0.1, 12.0), 90.0, -4.0],
 		["overview", Vector3(0.0, 0.1, 13.0), 0.0, -6.0],

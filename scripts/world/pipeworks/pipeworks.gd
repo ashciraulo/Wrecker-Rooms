@@ -30,6 +30,8 @@ const BLOCKS := [[Vector2(-14, -14), 0], [Vector2(0, -14), 1], [Vector2(14, -14)
 const LONG_X := -7.0
 ## The entrance, in the south wall, at the foot of a north-south corridor.
 const ENTRY_X := 7.0
+## Thickness of the outer brick walls.
+const WALL_T := 0.4
 const LONG_START := -22.8
 const LONG_PERIOD := 10.0
 const LONG_LEN := 60.0        # its real length (the first time), to the boiler room
@@ -64,12 +66,9 @@ func _init() -> void:
 	arrive_pos = Vector3(ENTRY_X, 0.1, OUTER - 1.5)
 	arrive_yaw = 0.0
 	grade = GRADE
-	if &"entrance" in self:
-		set(&"entrance", Transform3D(Basis(Vector3.UP, PI), Vector3(ENTRY_X, 0, OUTER)))
-	if &"entrance_turn" in self:
-		set(&"entrance_turn", 1.0)
-	if &"bounds" in self:
-		set(&"bounds", Rect2(ORIGIN.x - OUTER - 1.0, ORIGIN.z - OUTER - LONG_LEN - 12.0, (OUTER + 1.0) * 2.0, OUTER * 2.0 + LONG_LEN + 26.0))
+	arrive_event = "enter_pipeworks"
+	entrance = Transform3D(Basis(Vector3.UP, PI), Vector3(ENTRY_X, 0, OUTER + WALL_T))
+	bounds = Rect2(ORIGIN.x - OUTER - 1.0, ORIGIN.z - OUTER - LONG_LEN - 12.0, (OUTER + 1.0) * 2.0, OUTER * 2.0 + LONG_LEN + 26.0)
 	for b in BLOCKS:
 		var t := bay_transform(b[0], b[1])
 		bays.append({"pos": t.origin, "yaw": t.basis.get_euler().y})
@@ -155,7 +154,7 @@ func _build_floor() -> void:
 
 
 func _build_outer() -> void:
-	var t := 0.4
+	var t := WALL_T
 	Art.solid(self, Vector3(-OUTER - t / 2.0, HEIGHT / 2.0, 0), Vector3(t, HEIGHT, OUTER * 2.0 + t * 2.0), _mat("brick"))
 	Art.solid(self, Vector3(OUTER + t / 2.0, HEIGHT / 2.0, 0), Vector3(t, HEIGHT, OUTER * 2.0 + t * 2.0), _mat("brick"))
 	# North: a gap for the long way. South: a gap for the entrance.
@@ -337,33 +336,6 @@ func renumber_rooms(day: int) -> void:
 
 
 # --- Doors (until the Workshop hub's passages land) ------------------------------------
-
-## A door on the Workshop's right wall (hub slot z = 5.5) and one back, both with a fade.
-func build_temp_doors() -> void:
-	var into := AreaDoor.new()
-	into.name = "PipeworksDoor"
-	into.workshop = workshop
-	into.key_id = key_id
-	into.label_text = "PLANT ROOM"
-	into.locked_text = "Locked. Authorised staff only. Not yet."
-	into.leaf_color = Color(0.5, 0.16, 0.1)
-	into.arrive_event = "enter_pipeworks"
-	workshop.add_child(into)
-	into.position = Vector3(9.97, 0, 5.5)
-	into.rotation.y = -PI / 2
-	into.target_pos = to_global(arrive_pos)
-	into.target_yaw = arrive_yaw
-	var back := AreaDoor.new()
-	back.name = "PipeworksBackDoor"
-	back.workshop = workshop
-	back.label_text = "WORKSHOP"
-	back.leaf_color = Color(0.5, 0.16, 0.1)
-	add_child(back)
-	back.position = Vector3(ENTRY_X, 0, OUTER - 0.1)
-	back.rotation.y = PI
-	back.target_pos = workshop.to_global(Vector3(8.6, 0.1, 5.5))
-	back.target_yaw = PI / 2
-
 
 # --- The long way -------------------------------------------------------------------------
 

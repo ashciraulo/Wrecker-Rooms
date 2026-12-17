@@ -132,14 +132,13 @@ func test_layout() -> void:
 		for s in q.spots:
 			var l: Vector3 = Basis(Vector3.UP, q.bays[i].yaw).inverse() * (s.pos - q.bays[i].pos)
 			check(not (absf(l.x) < 3.2 and absf(l.z) < 1.6), "spot %d is clear of bay %d" % [s.n, i])
-	var door: AreaDoor = ws.get_node_or_null("QuartersDoor")
-	if door:
-		check(not door.is_open(), "locked without the key")
-		gs.owned[&"quarters_key"] = 1
-		door.interact(ws.player)
-		await get_tree().create_timer(1.3).timeout
-		check(ws.player_area() == &"quarters" and q.player_inside, "through the door into the Quarters")
-		check(ws.world_environment().environment == q.env, "with its own sky")
+	var p: Passage = ws.passages.get(&"quarters")
+	check(p != null and p.near_door.is_locked(), "the door is locked without the key")
+	await TestWalk.through(get_tree(), ws, p, true)
+	check(ws.player_area() == &"quarters" and q.player_inside, "through the hallway into the Quarters")
+	check(ws.world_environment().environment == q.env, "the Quarters's own sky")
+	await TestWalk.through(get_tree(), ws, p, false)
+	check(ws.player_area() == &"workshop", "the hallway goes back to the Workshop")
 	await _free(ws)
 
 

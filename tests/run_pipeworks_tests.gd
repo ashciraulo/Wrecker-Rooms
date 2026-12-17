@@ -139,12 +139,13 @@ func test_layout() -> void:
 		for l in Pipeworks.LINES:
 			near_line = near_line or absf(b.x - l) < Pipeworks.CORR + Pipeworks.NOTCH_D or absf(b.z - l) < Pipeworks.CORR + Pipeworks.NOTCH_D
 		check(near_line, "bay %d opens on to a corridor" % i)
-	var door: AreaDoor = ws.get_node_or_null("PipeworksDoor")
-	if door:
-		gs.owned[&"pipeworks_key"] = 1
-		door.interact(ws.player)
-		await get_tree().create_timer(1.3).timeout
-		check(ws.player_area() == &"pipeworks" and pw.player_inside, "through the door into the Pipeworks")
+	var p: Passage = ws.passages.get(&"pipeworks")
+	check(p != null and p.near_door.is_locked(), "the door is locked without the key")
+	await TestWalk.through(get_tree(), ws, p, true)
+	check(ws.player_area() == &"pipeworks" and pw.player_inside, "through the hallway into the Pipeworks")
+	check(ws.world_environment().environment == pw.env, "the Pipeworks's own sky")
+	await TestWalk.through(get_tree(), ws, p, false)
+	check(ws.player_area() == &"workshop", "the hallway goes back to the Workshop")
 	await _free(ws)
 
 

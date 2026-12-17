@@ -71,13 +71,10 @@ func _init() -> void:
 	arrive_pos = e + Vector3(0, 0.1, -1.5)
 	arrive_yaw = 0.0
 	grade = GRADE
-	# Hub framework: the doorway in the south wall, -Z of the basis pointing out (south).
-	if &"entrance" in self:
-		set(&"entrance", Transform3D(Basis(Vector3.UP, PI), e))
-	if &"entrance_turn" in self:
-		set(&"entrance_turn", 1.0)
-	if &"bounds" in self:
-		set(&"bounds", Rect2(ORIGIN.x - extent.x, ORIGIN.z - extent.y, extent.x * 2.0, extent.y * 2.0 + 12.0))
+	arrive_event = "enter_showroom"
+	# The hallway from the Workshop comes in through the south wall, -Z of the basis pointing out.
+	entrance = Transform3D(Basis(Vector3.UP, PI), e + Vector3(0, 0, WALL / 2.0))
+	entrance_leg = 4.0
 	maze = ShowroomMaze.new(COLS, ROWS, hash(&"showroom"), [ENTRY_CELL] as Array[Vector2i])
 	for c in CAR_CELLS:
 		bays.append({"pos": cell_center(c) + Vector3(0, PLINTH_H, 0), "yaw": 0.0})
@@ -208,11 +205,12 @@ func _build_outer_walls() -> void:
 	_wall_segment(Vector3(0, 0, -hz), COLS * CELL, true)
 	_wall_segment(Vector3(-hx, 0, 0), ROWS * CELL, false)
 	_wall_segment(Vector3(hx, 0, 0), ROWS * CELL, false)
-	var left := (e.x - DOOR_W / 2.0) - (-hx)
-	var right := hx - (e.x + DOOR_W / 2.0)
+	var gw := AreaDoor.DOORWAY_W
+	var left := (e.x - gw / 2.0) - (-hx)
+	var right := hx - (e.x + gw / 2.0)
 	_wall_segment(Vector3(-hx + left / 2.0, 0, hz), left, true)
 	_wall_segment(Vector3(hx - right / 2.0, 0, hz), right, true)
-	Art.solid(self, Vector3(e.x, (DOOR_H + HEIGHT) / 2.0, hz), Vector3(DOOR_W, HEIGHT - DOOR_H, WALL), _mat("wall"))
+	Art.solid(self, Vector3(e.x, (AreaDoor.DOORWAY_H + HEIGHT) / 2.0, hz), Vector3(gw, HEIGHT - AreaDoor.DOORWAY_H, WALL), _mat("wall"))
 
 
 ## A straight piece of wall centred at `center`, `length` long, along X (or Z).
@@ -373,34 +371,6 @@ func _exit_sign(pos: Vector3, yaw: float) -> void:
 
 
 # --- Doors (until the Workshop hub's passages land) ------------------------------------
-
-## A door on the Workshop's left wall (hub slot z = 5.5) and one back, both with a fade.
-## Workshop._add_areas calls this while areas still use AreaDoor.
-func build_temp_doors() -> void:
-	var into := AreaDoor.new()
-	into.name = "ShowroomDoor"
-	into.workshop = workshop
-	into.key_id = key_id
-	into.label_text = "SHOWROOM"
-	into.locked_text = "Locked. The key is in the catalogue once the Back Lot's done."
-	into.leaf_color = Color(0.7, 0.6, 0.3)
-	into.arrive_event = "enter_showroom"
-	workshop.add_child(into)
-	into.position = Vector3(-9.97, 0, 5.5)
-	into.rotation.y = PI / 2
-	into.target_pos = to_global(arrive_pos)
-	into.target_yaw = arrive_yaw
-	var back := AreaDoor.new()
-	back.name = "ShowroomBackDoor"
-	back.workshop = workshop
-	back.label_text = "WORKSHOP"
-	back.leaf_color = Color(0.7, 0.6, 0.3)
-	add_child(back)
-	back.position = entry_point() + Vector3(0, 0, -0.1)
-	back.rotation.y = PI
-	back.target_pos = workshop.to_global(Vector3(-8.6, 0.1, 5.5))
-	back.target_yaw = -PI / 2
-
 
 # --- Cars on plinths ----------------------------------------------------------------------
 

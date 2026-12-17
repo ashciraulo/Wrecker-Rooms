@@ -67,12 +67,9 @@ func _init() -> void:
 	arrive_pos = Vector3(0, 0.1, LOBBY_Z - 1.5)
 	arrive_yaw = 0.0
 	grade = GRADE
-	if &"entrance" in self:
-		set(&"entrance", Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, LOBBY_Z)))
-	if &"entrance_turn" in self:
-		set(&"entrance_turn", -1.0)
-	if &"bounds" in self:
-		set(&"bounds", Rect2(ORIGIN.x - extent.x, ORIGIN.z + END_ROOM.x - 2.0, extent.x * 2.0, LOBBY_Z - END_ROOM.x + 14.0))
+	arrive_event = "enter_quarters"
+	entrance = Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, LOBBY_Z + WALL / 2.0))
+	bounds = Rect2(ORIGIN.x - extent.x, ORIGIN.z + END_ROOM.x - 2.0, extent.x * 2.0, LOBBY_Z - END_ROOM.x + 14.0)
 	# Bays: (pos, yaw). Cars face +X in car space.
 	for b in [[Vector3(-12.6, 0, 9.0), 0.0], [Vector3(13.0, 0, 9.0), PI],
 			[Vector3(-12.6, 0, -4.5), 0.0], [Vector3(-12.6, 0, -13.5), 0.0],
@@ -216,9 +213,9 @@ func _build_shell() -> void:
 	_wall_x(18.0, -ROOM_X, -CORR)
 	_wall_x(18.0, CORR, ROOM_X)
 	# Lobby: the south wall with the entrance gap, and the lobby's side walls.
-	_wall_x(LOBBY_Z, -ROOM_X, -DOOR_W / 2.0 + 0.7)
-	_wall_x(LOBBY_Z, DOOR_W / 2.0 - 0.7, ROOM_X)
-	_wall(Vector3(0, (2.4 + HEIGHT) / 2.0, LOBBY_Z), Vector3(1.6, HEIGHT - 2.4, WALL))
+	_wall_x(LOBBY_Z, -ROOM_X, -AreaDoor.DOORWAY_W / 2.0)
+	_wall_x(LOBBY_Z, AreaDoor.DOORWAY_W / 2.0, ROOM_X)
+	_wall(Vector3(0, (AreaDoor.DOORWAY_H + HEIGHT) / 2.0, LOBBY_Z), Vector3(AreaDoor.DOORWAY_W, HEIGHT - AreaDoor.DOORWAY_H, WALL))
 	_slab(-ROOM_X, ROOM_X, 18.0, LOBBY_Z, _mat("floor"), "lobby", [-12.0, 0.0, 12.0], [21.0])
 
 
@@ -408,33 +405,6 @@ func _build_signs() -> void:
 
 
 # --- Doors (until the Workshop hub's passages land) ------------------------------------
-
-## A door on the Workshop's front wall (hub slot x = 4) and one back, both with a fade.
-func build_temp_doors() -> void:
-	var into := AreaDoor.new()
-	into.name = "QuartersDoor"
-	into.workshop = workshop
-	into.key_id = key_id
-	into.label_text = "STAFF ONLY"
-	into.locked_text = "Locked. Staff only. You're not staff yet."
-	into.leaf_color = LOCKER_GREEN
-	into.arrive_event = "enter_quarters"
-	workshop.add_child(into)
-	into.position = Vector3(4.0, 0, 7.97)
-	into.rotation.y = PI
-	into.target_pos = to_global(arrive_pos)
-	into.target_yaw = arrive_yaw
-	var back := AreaDoor.new()
-	back.name = "QuartersBackDoor"
-	back.workshop = workshop
-	back.label_text = "WORKSHOP"
-	back.leaf_color = LOCKER_GREEN
-	add_child(back)
-	back.position = Vector3(0, 0, LOBBY_Z - 0.1)
-	back.rotation.y = PI
-	back.target_pos = workshop.to_global(Vector3(4.0, 0.1, 6.6))
-	back.target_yaw = 0.0
-
 
 # --- The nearest roll-call spot ---------------------------------------------------------------
 

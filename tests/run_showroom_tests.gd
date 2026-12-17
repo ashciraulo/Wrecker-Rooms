@@ -173,15 +173,14 @@ func test_layout() -> void:
 	var lights := sr.area_lights()
 	check(lights.size() == Showroom.COLS * Showroom.ROWS * 2, "two ceiling lights a room (%d)" % lights.size())
 	# Walking in: the door, the yellow sky.
-	var door: AreaDoor = ws.get_node_or_null("ShowroomDoor")
-	if door:
-		check(not door.is_open(), "the door is locked without the key")
-		gs.owned[&"showroom_key"] = 1
-		door.interact(ws.player)
-		await get_tree().create_timer(1.3).timeout
-		check(ws.player_area() == &"showroom" and sr.player_inside, "through the door into the Showroom")
-		check(ws.world_environment().environment == sr.env, "the Showroom's own sky")
-		check(sr.cell_at(ws.player.global_position) == Showroom.ENTRY_CELL, "you arrive in the entrance room")
+	var p: Passage = ws.passages.get(&"showroom")
+	check(p != null and p.near_door.is_locked(), "the door is locked without the key")
+	await TestWalk.through(get_tree(), ws, p, true)
+	check(ws.player_area() == &"showroom" and sr.player_inside, "through the hallway into the Showroom")
+	check(ws.world_environment().environment == sr.env, "the Showroom's own sky")
+	check(sr.cell_at(ws.player.global_position) == Showroom.ENTRY_CELL, "you arrive in the entrance room")
+	await TestWalk.through(get_tree(), ws, p, false)
+	check(ws.player_area() == &"workshop", "the hallway goes back to the Workshop")
 	await _free(ws)
 
 

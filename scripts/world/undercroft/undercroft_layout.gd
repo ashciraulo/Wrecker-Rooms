@@ -113,6 +113,18 @@ func mat(key: String) -> Material:
 	return m
 
 
+## The north wall from a to b (x), less the doorway behind the stairwell.
+func _north_spans(a: float, b: float) -> Array[Vector2]:
+	var g := AreaDoor.DOORWAY_W / 2
+	var out: Array[Vector2] = [Vector2(a, STAIRS.x - g), Vector2(STAIRS.x + g, b)]
+	return out
+
+
+## The doorway in the north wall (area space, local -Z out of the car park).
+static func entrance() -> Transform3D:
+	return Transform3D(Basis(), Vector3(STAIRS.x, 0, -HALF.y - 0.3))
+
+
 func _solid(center: Vector3, size: Vector3, m: Material) -> StaticBody3D:
 	return Art.solid(root, center, size, m)
 
@@ -140,8 +152,12 @@ func _build_shell() -> void:
 	Greybox.box_shape(floor_body, Vector3(0, CEIL + 0.1, 0), Vector3(2.0 * HALF.x, 0.2, 2.0 * HALF.y))
 	var t := 0.3
 	# North and south walls.
-	for sz in [-1.0, 1.0]:
-		_solid(Vector3(0, CEIL / 2, sz * (HALF.y + t / 2)), Vector3(2.0 * HALF.x + 2.0 * t, CEIL, t), mat("wall"))
+	# North and south walls; the north one has the doorway to the Workshop's hallway, at the
+	# back of the stairwell.
+	_solid(Vector3(0, CEIL / 2, HALF.y + t / 2), Vector3(2.0 * HALF.x + 2.0 * t, CEIL, t), mat("wall"))
+	for span in _north_spans(-HALF.x - t, HALF.x + t):
+		_solid(Vector3((span.x + span.y) / 2, CEIL / 2, -HALF.y - t / 2), Vector3(span.y - span.x, CEIL, t), mat("wall"))
+	_solid(Vector3(STAIRS.x, (AreaDoor.DOORWAY_H + CEIL) / 2, -HALF.y - t / 2), Vector3(AreaDoor.DOORWAY_W, CEIL - AreaDoor.DOORWAY_H, t), mat("wall"))
 	# West wall, whole.
 	_solid(Vector3(-HALF.x - t / 2, CEIL / 2, 0), Vector3(t, CEIL, 2.0 * HALF.y), mat("wall"))
 	# East wall with the ramp mouth in the middle of the aisle.
@@ -154,9 +170,14 @@ func _build_shell() -> void:
 	# Wall paint: a dark band at the bottom and a yellow stripe.
 	for sz in [-1.0, 1.0]:
 		var z: float = sz * (HALF.y - 0.01)
-		var band := Art.box(root, Vector3(0, 0.5, z), Vector3(2.0 * HALF.x, 1.0, 0.02), Art.make("wall_scuffs", Color(0.25, 0.24, 0.22), {"scale": 1.25, "world": true, "mask": true}))
-		band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		Art.box(root, Vector3(0, 1.02, z), Vector3(2.0 * HALF.x, 0.06, 0.025), mat("yellow"))
+		var spans: Array[Vector2] = [Vector2(-HALF.x, HALF.x)]
+		if sz < 0.0:
+			spans = _north_spans(-HALF.x, HALF.x)
+		for span in spans:
+			var cx := (span.x + span.y) / 2
+			var band := Art.box(root, Vector3(cx, 0.5, z), Vector3(span.y - span.x, 1.0, 0.02), Art.make("wall_scuffs", Color(0.25, 0.24, 0.22), {"scale": 1.25, "world": true, "mask": true}))
+			band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			Art.box(root, Vector3(cx, 1.02, z), Vector3(span.y - span.x, 0.06, 0.025), mat("yellow"))
 	# Ducts and a pipe run along the ceiling.
 	for z in [-9.5, 9.5]:
 		Art.box(root, Vector3(0, CEIL - 0.22, z), Vector3(2.0 * HALF.x, 0.3, 0.5), mat("duct"))
@@ -272,8 +293,8 @@ func _build_chargers() -> void:
 # --- Stairs up and the ramp down ----------------------------------------------------------
 
 func _build_stairs() -> void:
-	# A concrete stairwell box in the north-west corner; the door at its foot leads up to the
-	# Wash Bay. The stairs themselves are behind the door (you never see them).
+	# A concrete stairwell box in the north-west corner; the doorway at its back leads to
+	# the hallway up to the Workshop.
 	var s := STAIRS
 	_solid(s + Vector3(-2.2, CEIL / 2, 0.6), Vector3(0.25, CEIL, 4.0), mat("wall"))
 	_solid(s + Vector3(2.2, CEIL / 2, 0.6), Vector3(0.25, CEIL, 4.0), mat("wall"))

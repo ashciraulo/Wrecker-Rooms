@@ -12,7 +12,7 @@ extends WreckArea
 ##   - lanes at x = -11, 0, 11, each 4.2 m wide, from z = -16 to z = 6.5
 ##   - bays at z = -12, -5, 2 in each lane
 ##   - a cross aisle at z = 9, and the hub (Chute, board, clock, catalogue) on the south wall
-##   - the door back to the Back Lot on the east wall, near the hub
+##   - the doorway to the hallway back to the Workshop on the east wall, near the hub
 ##   - the flooded lane along the west wall
 ## The lane rule (WashRule) runs the gantries; is_in_lane() says who's in the way.
 
@@ -43,8 +43,6 @@ var gantries: Array[Node3D] = []
 ## The amber lamps for each lane: Array of Arrays of MeshInstance3D.
 var lane_lamps: Array = []
 var lane_lights: Array[OmniLight3D] = []
-var door: AreaDoor
-var back_door: AreaDoor
 var _mats := {}
 
 
@@ -63,6 +61,9 @@ func _init() -> void:
 	arm_upgrade = &"wash_arm"
 	arrive_pos = Vector3(18.4, 0.1, 12.0)
 	arrive_yaw = PI / 2
+	arrive_event = "enter_wash_bay"
+	# The hallway from the Workshop comes in through the east wall, by the walkway.
+	entrance = Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(HALL.x + 0.2, 0, DOOR_POS.z))
 	grade = {"shadow_tone": Vector3(0.86, 1.0, 0.98), "highlight_tone": Vector3(0.94, 1.02, 1.0),
 		"saturation": 0.8, "contrast": 1.06}
 	for z in BAY_Z:
@@ -103,7 +104,6 @@ func _build() -> void:
 	_build_pool()
 	add_hub(CHUTE_POS, PI)
 	_build_hub_dressing()
-	_build_doors()
 	_build_lights()
 	_build_decor()
 	ambience = WashAmbience.new()
@@ -149,8 +149,15 @@ func _build_hall() -> void:
 	var H := HEIGHT
 	Art.solid(self, Vector3(0, -0.1, 0), Vector3(W * 2 + 1, 0.2, D * 2 + 1), _mat("floor"))
 	Art.solid(self, Vector3(0, H + 0.1, 0), Vector3(W * 2 + 1, 0.2, D * 2 + 1), _mat("ceiling"))
+	# The east wall is two pieces and a lintel round the doorway from the Workshop's hallway.
+	var gz := DOOR_POS.z
+	var gw := AreaDoor.DOORWAY_W
+	var north := gz - gw / 2 + D
+	var south := D - gz - gw / 2
+	Art.solid(self, Vector3(W + 0.1, (AreaDoor.DOORWAY_H + H) / 2, gz), Vector3(0.2, H - AreaDoor.DOORWAY_H, gw), _mat("wall"))
 	for w in [[Vector3(0, H / 2, -D - 0.1), Vector3(W * 2, H, 0.2)], [Vector3(0, H / 2, D + 0.1), Vector3(W * 2, H, 0.2)],
-			[Vector3(-W - 0.1, H / 2, 0), Vector3(0.2, H, D * 2)], [Vector3(W + 0.1, H / 2, 0), Vector3(0.2, H, D * 2)]]:
+			[Vector3(-W - 0.1, H / 2, 0), Vector3(0.2, H, D * 2)], [Vector3(W + 0.1, H / 2, -D + north / 2), Vector3(0.2, H, north)],
+			[Vector3(W + 0.1, H / 2, D - south / 2), Vector3(0.2, H, south)]]:
 		Art.solid(self, w[0], w[1], _mat("wall"))
 		var band: Vector3 = w[1] + Vector3(0.04, 0, 0.04)
 		band.y = 1.2
@@ -311,46 +318,6 @@ func _build_hub_dressing() -> void:
 	# Rule signs on the lane posts too.
 	for x in LANES:
 		Art.quad(self, Vector3(x + LANE_HALF + 0.4, 1.7, LANE_SOUTH + 0.47), Vector2(0.45, 0.3), _mat("sign"), Vector3(0, 0, 0))
-
-
-func _build_doors() -> void:
-	door = AreaDoor.new()
-	door.name = "BackLotDoor"
-	door.workshop = workshop
-	door.label_text = "BACK LOT"
-	door.prompt_text = "[E] Back out to the yard"
-	door.leaf_color = Color(0.3, 0.45, 0.48)
-	add_child(door)
-	door.position = DOOR_POS
-	door.rotation.y = -PI / 2
-	door.target_pos = workshop.back_lot.to_global(BACK_LOT_ARRIVE)
-	door.target_yaw = 0.0
-
-
-## The gate in the Back Lot's south fence. Called by the Workshop once the Back Lot exists.
-func build_back_lot_door() -> void:
-	var bl := workshop.back_lot
-	back_door = AreaDoor.new()
-	back_door.name = "WashBayDoor"
-	back_door.workshop = workshop
-	back_door.key_id = key_id
-	back_door.label_text = "WASH BAY"
-	back_door.prompt_text = "[E] Go through to the Wash Bay"
-	back_door.locked_text = "WASH BAY. Locked. The key's in the catalogue."
-	back_door.leaf_color = Color(0.3, 0.45, 0.48)
-	back_door.arrive_event = "enter_wash_bay"
-	bl.add_child(back_door)
-	back_door.position = BACK_LOT_DOOR
-	back_door.rotation.y = PI
-	back_door.target_pos = to_global(arrive_pos)
-	back_door.target_yaw = arrive_yaw
-	# A breeze-block surround so the door reads as a way through, not a door in a fence.
-	var block := Art.surface("wall", Color(0.7, 0.72, 0.68))
-	for sx in [-1.3, 1.3]:
-		Art.solid(bl, BACK_LOT_DOOR + Vector3(sx, 1.4, 0.3), Vector3(1.4, 2.8, 0.5), block)
-	Art.solid(bl, BACK_LOT_DOOR + Vector3(0, 2.55, 0.3), Vector3(1.2, 0.5, 0.5), block)
-	Art.box(bl, BACK_LOT_DOOR + Vector3(0, 3.0, 0.3), Vector3(4.2, 0.12, 0.7), Art.surface("steel_dark"))
-	Greybox.label(bl, "WASH BAY", BACK_LOT_DOOR + Vector3(0, 2.6, 0.04), 0.008, Color(0.1, 0.35, 0.38), 48).rotation.y = PI
 
 
 func _build_lights() -> void:

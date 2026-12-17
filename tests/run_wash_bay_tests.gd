@@ -138,18 +138,14 @@ func test_gate_and_travel() -> void:
 	var wb := _wash(ws)
 	check(wb != null and wb.cars.size() == 9, "nine bays (got %d)" % (wb.cars.size() if wb else 0))
 	check(wb.cars.all(func(c): return c is Car and c.def.id in [&"estate", &"pickup"]), "every bay has a Wash Bay car")
-	var gate: AreaDoor = ws.back_lot.get_node("WashBayDoor")
-	check(not gate.is_open(), "the gate is locked without the key")
-	gs.owned[&"wash_bay_key"] = 1
-	gate.interact(ws.player)
-	await get_tree().create_timer(1.3).timeout
-	check(ws.player_area() == &"wash_bay" and wb.player_inside, "through the gate into the Wash Bay")
+	var p: Passage = ws.passages.get(&"wash_bay")
+	check(p != null and p.near_door.is_locked(), "the door is locked without the key")
+	await TestWalk.through(get_tree(), ws, p, true)
+	check(ws.player_area() == &"wash_bay" and wb.player_inside, "through the hallway into the Wash Bay")
 	check(ws.world_environment().environment == wb.env, "the Wash Bay's own sky")
 	check(wb.lane_at(ws.player.global_position) == -1, "you arrive on a walkway, not in a lane")
-	wb.door.interact(ws.player)
-	await get_tree().create_timer(1.3).timeout
-	check(ws.player_area() == &"back_lot" and ws.back_lot.player_inside, "the door goes back to the yard")
-	check(ws.world_environment().environment == ws.back_lot.env, "with the yard's sky")
+	await TestWalk.through(get_tree(), ws, p, false)
+	check(ws.player_area() == &"workshop", "the hallway goes back to the Workshop")
 	await _free(ws)
 
 

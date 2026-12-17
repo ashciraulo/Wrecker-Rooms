@@ -8,7 +8,8 @@ extends Node3D
 ## Doorways are found, not placed by hand: from inside the area, rays look for a thin,
 ## axis-aligned wall box near the area's edge with empty space behind it, and the wall
 ## (plus any trim boxes over it) is split round the opening. A spot that doesn't fit is
-## skipped, so area layouts can change without breaking this.
+## skipped, so area layouts can change without breaking this. An area can veto spots with
+## liminal_ok(local_pos) -> bool (loop corridors, walls that move).
 
 const CELL := 3.0
 const HEIGHT := 2.7
@@ -102,6 +103,8 @@ func try_freestanding(area: Node3D, door: Vector3, out: Vector3, rng: RandomNumb
 	if down.is_empty():
 		return false
 	door.y = down.position.y
+	if not _area_allows(area, door):
+		return false
 	var basis := Basis.looking_at(out, Vector3.UP)
 	if not _space_free(door - out * 3.0, basis, 6.0):
 		return false
@@ -192,6 +195,9 @@ func _try_wall(area: Node3D, wall: StaticBody3D, face: Vector3, out: Vector3, rn
 		# Cars come and go; a car parked in front is fine.
 		if r.collider != wall and not _is_car(r.collider):
 			return false
+	# The area can veto a spot (seamless loop corridors, walls that move): liminal_ok(local).
+	if not _area_allows(area, door) or not _area_allows(area, door - out * (thick + 1.0)):
+		return false
 	# Never at the end of a Wash Bay lane: the way in would be through the lane.
 	if area.has_method(&"lane_at"):
 		var side := Vector3(out.z, 0, -out.x)
@@ -206,6 +212,10 @@ func _try_wall(area: Node3D, wall: StaticBody3D, face: Vector3, out: Vector3, rn
 	_cut_doorway(area, door, out, thick)
 	_build_pocket(area, door, basis, rng)
 	return true
+
+
+func _area_allows(area: Node3D, world_pos: Vector3) -> bool:
+	return not area.has_method(&"liminal_ok") or area.liminal_ok(area.to_local(world_pos))
 
 
 func _is_car(n: Node) -> bool:

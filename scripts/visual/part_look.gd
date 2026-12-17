@@ -1,7 +1,8 @@
 class_name PartLook
 extends RefCounted
-## How cars and their parts look: materials per part, and visual-only extras (glass, lights,
-## wheel faces, engine details). Nothing here adds collision or changes how parts behave.
+## How cars and their parts look: materials per part, and extras (glass, lights, wheel faces,
+## engine details). Most extras are visual only. The exceptions are door and hatch glass and the
+## exhaust's muffler: they get collision too, so aiming at them picks the part up.
 
 static var _glass: StandardMaterial3D
 
@@ -80,6 +81,7 @@ static func add_details(part: Node3D, def: PartDef, color: Color) -> void:
 		# Rubber hanger up to the floor pan, and a tailpipe tip.
 		Art.box(part, Vector3(s.x * 0.25, s.y * 0.5 + 0.04, 0), Vector3(0.03, 0.09, 0.03), Art.surface("rubber"))
 		Art.cylinder(part, Vector3(-s.x * 0.5 - 0.03, 0, 0), s.y * 0.6, 0.08, Art.surface("steel"), 8, Vector3(0, 0, PI / 2))
+		_muffler(part, def)
 	elif id.contains("radiator"):
 		Art.cylinder(part, Vector3(0, s.y * 0.5 + 0.03, s.z * 0.3), 0.025, 0.05, Art.surface("steel"), 6)
 	elif id == "cat":
@@ -164,6 +166,11 @@ static func _door_window(part: Node3D, def: PartDef, color: Color) -> void:
 	var zin := -signf(def.bolt_normal.z) * (s.z / 2 - 0.01)
 	var mi := Art.extrude(part, poly, zin - 0.008, zin + 0.008, glass())
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if part is CollisionObject3D:
+		var cs := CollisionShape3D.new()
+		cs.shape = mi.mesh.create_convex_shape()
+		cs.transform = mi.transform
+		part.add_child(cs)
 
 
 ## A hatchback's hatch: the lower panel is the part's box; the sloped rear window and its frame
@@ -182,9 +189,29 @@ static func _hatch_glass(part: Node3D, def: PartDef, color: Color) -> void:
 	var g := Art.box(part, Vector3((a.x + b.x) / 2, (a.y + b.y) / 2, 0), Vector3(0.015, e.length(), w - 0.12), glass())
 	g.rotation.z = rot
 	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if part is CollisionObject3D:
+		var cs := Greybox.box_shape(part, g.position, Vector3(0.04, e.length(), w - 0.06))
+		cs.rotation.z = rot
 	var paint := Art.paint(color)
 	for side in [-1.0, 1.0]:
 		var f := Art.box(part, Vector3((a.x + b.x) / 2 - 0.01, (a.y + b.y) / 2, side * (w / 2 - 0.03)), Vector3(0.04, e.length(), 0.06), paint)
 		f.rotation.z = rot
 	Art.box(part, Vector3(b.x - 0.02, b.y - 0.02, 0), Vector3(0.08, 0.04, w), paint)
 	Art.box(part, Vector3(-0.035, -s.y * 0.1, 0), Vector3(0.01, 0.06, 0.3), Art.surface("steel"))
+
+
+## The exhaust's silencer box: an oval drum about twice the pipe's height, part way along it.
+## It has collision, so the exhaust is a bigger target to grab (and rolls less).
+static func _muffler(part: Node3D, def: PartDef) -> void:
+	var s := def.size
+	var length := minf(0.5, s.x * 0.42)
+	var height := s.y * 1.9
+	var depth := s.z * 2.8
+	var center := Vector3(s.x * 0.12, 0, 0)
+	var drum := Art.cylinder(part, center, height * 0.5, length, Art.paint(Color(0.42, 0.38, 0.34), "painted_metal", 4.0), 12, Vector3(0, 0, PI / 2))
+	drum.scale = Vector3(1, 1, depth / height)
+	for side in [-1.0, 1.0]:
+		var cap := Art.cylinder(part, center + Vector3(side * (length * 0.5 + 0.005), 0, 0), height * 0.5 - 0.01, 0.02, Art.surface("steel_dark"), 12, Vector3(0, 0, PI / 2))
+		cap.scale = Vector3(1, 1, depth / height)
+	if part is CollisionObject3D:
+		Greybox.box_shape(part, center, Vector3(length, height, depth))

@@ -2,17 +2,13 @@ class_name Art
 extends RefCounted
 ## The Workshop's art kit: textures, surface materials and low-poly mesh helpers.
 ## Everything goes through shaders/ps1_surface.gdshader so the whole game shares one look
-## (nearest-filtered textures, PS1 vertex snap, fog). Textures come from tools/make_textures.py.
+## (nearest-filtered textures, fog). Textures come from tools/make_textures.py.
 
 const SHADER_PATH := "res://shaders/ps1_surface.gdshader"
-## Default vertex snap: grid lines per screen height. 0 turns the wobble off.
-const SNAP_ON := 240.0
 
 static var _shader: Shader
 static var _textures: Dictionary = {}
 static var _cache: Dictionary = {}
-## Mirrors the `ps1_snap` global (whose getter is editor-only). On by default, as in project.godot.
-static var _wobble := true
 
 ## Named surfaces. Keys: tex, color, scale (repeats per metre), mask (tint by alpha),
 ## rough, metal, spec, world (world-space triplanar), emit, emit_tex, uv (use mesh UVs), cut.
@@ -105,16 +101,6 @@ static func make(tex_name: String, color: Color, d: Dictionary = {}) -> ShaderMa
 		m.set_shader_parameter("emission_energy", d.get("emit_energy", 1.0))
 		m.set_shader_parameter("emission_textured", d.get("emit_tex", false))
 	return m
-
-
-## Turns PS1 vertex snapping on or off for everything.
-static func set_wobble(on: bool) -> void:
-	_wobble = on
-	RenderingServer.global_shader_parameter_set(&"ps1_snap", SNAP_ON if on else 0.0)
-
-
-static func wobble_enabled() -> bool:
-	return _wobble
 
 
 # --- Mesh helpers ------------------------------------------------------------------------

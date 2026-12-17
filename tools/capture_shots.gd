@@ -93,8 +93,6 @@ func _ready() -> void:
 			area = a.substr(5)
 		elif a == "shop=only":
 			shop_only = true
-		elif a == "wobble=off":
-			Art.set_wobble(false)
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	Prop.muted = true
 	_run.call_deferred()

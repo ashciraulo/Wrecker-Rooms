@@ -502,11 +502,6 @@ func _build_pause(root: Control) -> void:
 	fullscreen.toggled.connect(GameState.set_fullscreen)
 	v.add_child(fullscreen)
 	pause.visibility_changed.connect(func(): fullscreen.set_pressed_no_signal(GameState.is_fullscreen()))
-	var wobble := CheckButton.new()
-	wobble.text = "Retro vertex wobble"
-	wobble.button_pressed = Art.wobble_enabled()
-	wobble.toggled.connect(Art.set_wobble)
-	v.add_child(wobble)
 	v.add_child(AudioSettings.new())
 	# The game saves at clock-in and clock-out. Quitting mid-shift loses that shift.
 	for entry in [["Resume", toggle_pause],

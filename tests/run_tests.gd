@@ -18,7 +18,7 @@ func _run() -> void:
 	Prop.muted = true
 	gs.autosave_enabled = false
 	for t in [&"test_car_data", &"test_tools", &"test_economy", &"test_quotas",
-			&"test_strip_and_deliver", &"test_dual_tool", &"test_blocked_parts", &"test_chute_catches_parts", &"test_carry_rules", &"test_hold_to_scrap", &"test_repeatable_upgrades", &"test_trolley", &"test_gofer_delivers", &"test_old_save_format", &"test_parts_pop_clear", &"test_shift_cycle", &"test_off_the_clock", &"test_powerups", &"test_failure_reload", &"test_car_shells", &"test_save_roundtrip", &"test_catalogue_tabs", &"test_prop_waits_for_catalogue", &"test_prop_area_lines"]:
+			&"test_strip_and_deliver", &"test_dual_tool", &"test_blocked_parts", &"test_chute_catches_parts", &"test_carry_rules", &"test_hold_to_scrap", &"test_repeatable_upgrades", &"test_trolley", &"test_gofer_delivers", &"test_old_save_format", &"test_parts_pop_clear", &"test_shift_cycle", &"test_off_the_clock", &"test_powerups", &"test_failure_reload", &"test_car_shells", &"test_easy_pickups", &"test_no_wobble", &"test_save_roundtrip", &"test_catalogue_tabs", &"test_prop_waits_for_catalogue", &"test_prop_area_lines"]:
 		current = t
 		gs.reset()
 		await call(t)
@@ -361,6 +361,67 @@ func test_parts_pop_clear() -> void:
 	await get_tree().create_timer(2.5).timeout
 	check(not ws.is_inside_car_footprint(stray.global_position), "a part stuck under a car is moved out beside it")
 	await _free(ws)
+
+
+## A loose part from the hatchback, frozen in mid-air well above the room so nothing else is near.
+func _floating_part(ws: Node, id: StringName, at: Vector3) -> Part:
+	var cd: CarDef = load("res://data/cars/hatchback.tres")
+	var p := Part.create(cd.get_part(id), Color(0.5, 0.2, 0.2), &"hatchback")
+	ws.add_child(p)
+	p.make_loose()
+	p.freeze = true
+	p.global_position = at
+	return p
+
+
+## Points the player's camera from `from` at `target` and refreshes what it is aiming at.
+func _aim(pl: Player, from: Vector3, target: Vector3) -> Object:
+	pl.camera.global_transform = Transform3D(Basis.IDENTITY, from).looking_at(target, Vector3.UP if absf((target - from).normalized().y) < 0.99 else Vector3.FORWARD)
+	pl._update_target()
+	return pl.get_target()
+
+
+func test_easy_pickups() -> void:
+	var ws = await _workshop()
+	var pl: Player = ws.player
+	var door := _floating_part(ws, &"front_door_l", Vector3(0, 20, 0))
+	var hatch := _floating_part(ws, &"boot_lid", Vector3(0, 20, 6))
+	var battery := _floating_part(ws, &"battery", Vector3(6, 20, 0))
+	var exhaust := _floating_part(ws, &"exhaust", Vector3(6, 20, 6))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	for p in [door, hatch]:
+		var glass: MeshInstance3D = null
+		for c in p.get_children():
+			if c is MeshInstance3D and c.material_override == PartLook.glass():
+				glass = c
+		check(glass != null, "%s has glass" % p.def.id)
+		if glass:
+			var centre := glass.global_transform * glass.get_aabb().get_center()
+			# Aim at the glass from the side the glass faces, well away from the metal panel.
+			var normal: Vector3 = (p.global_basis * (Vector3(0, 0, 1) if p == door else Vector3(-1, 0, 0))).normalized()
+			check(_aim(pl, centre + normal * 1.5, centre) == p, "aiming at the %s glass targets it" % p.def.id)
+			check(pl._prompt_for(p).begins_with("[E] Pick up"), "and offers to pick it up")
+	# A near miss on a small part still finds it.
+	var side := Vector3(0, 0, 0.1 + battery.def.size.z * 0.5)
+	check(_aim(pl, battery.global_position + Vector3(-1.5, 0, 0) + side, battery.global_position + side) == battery, "a near miss on the battery still targets it")
+	check(_aim(pl, battery.global_position + Vector3(-1.5, 0, 0) + Vector3(0, 0, 0.6), battery.global_position + Vector3(0, 0, 0.6)) == null, "a clear miss targets nothing")
+	# The exhaust carries a muffler with collision, about twice the pipe's height.
+	var tallest := 0.0
+	for c in exhaust.get_children():
+		if c is CollisionShape3D and c.shape is BoxShape3D:
+			tallest = maxf(tallest, c.shape.size.y)
+	check(tallest > exhaust.def.size.y * 1.5, "the exhaust has a muffler you can grab")
+	var muffler_top := Vector3(exhaust.def.size.x * 0.12, 0, 0)
+	check(_aim(pl, exhaust.to_global(muffler_top) + Vector3(0, 1.5, 0), exhaust.to_global(muffler_top)) == exhaust, "aiming at the muffler targets the exhaust")
+	await _free(ws)
+
+
+func test_no_wobble() -> void:
+	var src := FileAccess.get_file_as_string("res://shaders/ps1_surface.gdshader")
+	check(not src.contains("ps1_snap") and not src.contains("POSITION"), "the surface shader no longer snaps vertices")
+	check(not ProjectSettings.has_setting("shader_globals/ps1_snap"), "the ps1_snap global is gone")
+	await get_tree().process_frame
 
 
 func test_shift_cycle() -> void:

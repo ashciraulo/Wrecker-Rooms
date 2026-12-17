@@ -1,11 +1,8 @@
 shader_type spatial;
 // The house surface shader: nearest-filtered low-res textures, optional triplanar mapping,
-// per-object tint (optionally masked by the texture's alpha), and PS1-style vertex snapping.
-// Snapping is driven by the global `ps1_snap` (grid lines per screen height, 0 = off), which the
-// pause menu toggles.
+// and per-object tint (optionally masked by the texture's alpha). Vertex snapping (wobble) was
+// removed: it made surfaces cut into each other.
 render_mode diffuse_lambert, specular_schlick_ggx, cull_back;
-
-global uniform float ps1_snap;
 
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D albedo_tex : source_color, filter_nearest_mipmap, repeat_enable, hint_default_white;
@@ -39,15 +36,6 @@ void vertex() {
 	tri_pos = p;
 	vec3 w = pow(abs(n), vec3(6.0));
 	tri_weight = w / max(dot(w, vec3(1.0)), 0.0001);
-	// Once a shader writes POSITION it must write it on every path, or vertices land at the
-	// origin (that broke the whole scene with wobble off). So always project, and snap only
-	// when the wobble is on.
-	vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
-	if (ps1_snap > 0.0 && clip.w > 0.0) {
-		vec2 grid = vec2(ps1_snap * VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, ps1_snap) * 0.5;
-		clip.xy = round(clip.xy / clip.w * grid) / grid * clip.w;
-	}
-	POSITION = clip;
 }
 
 vec4 sample_tex(vec2 uv) {

@@ -11,7 +11,7 @@ extends SceneTree
 const AIM_PER_BOLT := 0.5
 const CHAIN_AIM := 0.1           # a rattle gun runs on to the part's next bolt by itself
 const AIM_PER_PART := 1.5
-const WALK_TO_CHUTE := 38.0      # from an average station to the doorway, the hallway, and the Workshop Chute
+const WALK_TO_CHUTE := 34.0      # from an average station to the doorway, the hallway, and the Workshop Chute
 const RUN_SPEED := 6.0
 const PICKUP_DEPOSIT := 1.5
 const HOLD_TO_SCRAP := 1.0
@@ -29,7 +29,7 @@ const START_CASH_OVER_KEY := 50000
 const START_DAY := 43
 ## Shopping order: save up for the first thing that isn't affordable yet.
 const BUY_ORDER := [&"assembly_key", &"line_gofer", &"dual_rattle_guns", &"line_arm", &"line_gofer", &"line_arm",
-	&"line_gofer", &"line_arm", &"line_arm", &"line_gofer"]
+	&"line_gofer", &"line_gofer"]
 
 const MOVE_TIME := 2.6
 const ARRIVE_TIME := 4.0
@@ -48,7 +48,7 @@ var rng := RandomNumberGenerator.new()
 var cars_def: Array[CarDef] = []
 ## Each station: null or {"def", "parts": Array[PartDef] still on, "ready_at": time it's in place,
 ## "arm_progress": bolts' worth of work done on the current part, "crush_at"}
-var stations: Array = [null, null, null, null]
+var stations: Array = [null, null]
 var loose: Array[PartDef] = []        # parts on the floor waiting to be carried
 var carry: Array[PartDef] = []
 var gofer_free: Array[float] = []
@@ -315,8 +315,8 @@ func _player() -> void:
 		var s = stations[player_task.station]
 		var p: PartDef = player_task.part
 		player_task = {}
-		if s != null and not s.parts.is_empty() and s.parts[0] == p:
-			s.parts.pop_front()
+		if s != null and p in s.parts:
+			s.parts.erase(p)
 			if p.weight == PartDef.Weight.HEAVY or gofer_free.is_empty():
 				carry.append(p)
 			else:
@@ -330,16 +330,20 @@ func _player() -> void:
 	if slots >= gs.carry_slots() or heavy:
 		_deliver()
 		return
-	# Work the first station no arm is on.
-	for i in range(_arms(), stations.size()):
+	# Work the first station no arm is on; then help an arm with the part after the one it is on.
+	var order: Array = range(_arms(), stations.size()) + range(0, _arms())
+	for i in order:
 		var s = stations[i]
+		var armed: bool = i < _arms()
 		if s == null or s.ready_at > t:
+			continue
+		if armed and s.parts.size() < 2:
 			continue
 		if s.parts.is_empty():
 			player_busy_until = t + HOLD_TO_SCRAP + AIM_PER_PART
 			_ship(i)
 			return
-		var p: PartDef = s.parts[0]
+		var p: PartDef = s.parts[1] if armed else s.parts[0]
 		var tool: ToolDef = gs.get_tool()
 		var passes := ceili(float(p.bolts.size()) / tool.bolts_at_once)
 		var aim := CHAIN_AIM if tool.chains else AIM_PER_BOLT

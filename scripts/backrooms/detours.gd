@@ -8,9 +8,15 @@ extends Node3D
 ## side of the passage's seam, where they were going all along.
 ##
 ## Rules: from day FIRST_DAY, only after the player has used that passage normally
-## MIN_CROSSINGS times, at most once every COOLDOWN seconds, never with under MIN_TIME_LEFT
-## on the shift clock or while a threat is live. The first one that can happen does;
+## MIN_CROSSINGS times, at most once every COOLDOWN seconds, never while a threat is live
+## or a powerup is running (a detour would eat it). The first one that can happen does;
 ## after that it's CHANCE per crossing.
+##
+## A detour must never cost the player their clock-out. It only starts when the shift has
+## enough time left to walk the whole hallway and then back to the time clock carrying an
+## engine, plus LATE_MARGIN to spare, and never in the last LATE_FRACTION of a shift. If the
+## clock runs down anyway (the player dawdles or gets lost in it), the hallway lets go once
+## there's only just enough time left to walk from the seam to the clock.
 ##
 ## Passage API used (hub thread): passage.detour_provider (Callable(passage, player,
 ## toward_area) -> bool, return true to take the player), passage.seam_transform(toward_area)
@@ -24,6 +30,16 @@ const CHANCE := 0.2
 const COOLDOWN := 300.0
 const MIN_CROSSINGS := 2
 const MIN_TIME_LEFT := 90.0
+## No detours in this last share of the shift, whatever the walking sums say.
+const LATE_FRACTION := 0.4
+## Spare seconds on top of the walk out of the hallway and back to the clock.
+const LATE_MARGIN := 45.0
+## Slowest walk a player can be stuck with: Player.WALK carrying something heavy.
+const SAFE_SPEED := 1.8
+## Once released early, the player still gets this many seconds' slack to reach the clock.
+const RELEASE_SLACK := 15.0
+## Used when the Workshop has no TimeClock to measure from (tests).
+const FALLBACK_CLOCK_DIST := 12.0
 ## Where the hallway is built: well under the Workshop.
 const ORIGIN := Vector3(0, -150, 0)
 const CELL := 3.0
@@ -76,14 +92,16 @@ func hook_passages() -> void:
 func provide(p_passage: Object, player: Node3D, p_toward_area: bool) -> bool:
 	var key := p_passage.get_instance_id()
 	crossings[key] = crossings.get(key, 0) + 1
-	if not should_detour(crossings[key]):
+	if not should_detour(crossings[key], p_passage):
 		return false
 	start(p_passage, player, p_toward_area)
 	return true
 
 
-func should_detour(count: int) -> bool:
-	if active or GameState.day < FIRST_DAY or not GameState.shift_active or GameState.shift_time_left < MIN_TIME_LEFT:
+func should_detour(count: int, p_passage: Object = null) -> bool:
+	if active or GameState.day < FIRST_DAY or not GameState.shift_active:
+		return false
+	if not has_time_for_detour(p_passage) or GameState.any_powerup_active():
 		return false
 	if count <= MIN_CROSSINGS or _now() - _last < COOLDOWN:
 		return false
@@ -93,6 +111,36 @@ func should_detour(count: int) -> bool:
 	if not GameState.flags.get("detour_seen", false):
 		return true
 	return _rng.randf() < CHANCE
+
+
+## Seconds the shift must still have for a detour through this passage to be fair.
+func time_needed(p_passage: Object = null) -> float:
+	var walk := PATH_CELLS.y * CELL / SAFE_SPEED
+	var need := walk + return_time(p_passage) + LATE_MARGIN
+	return maxf(maxf(need, MIN_TIME_LEFT), GameState.shift_length() * LATE_FRACTION)
+
+
+func has_time_for_detour(p_passage: Object = null) -> bool:
+	return GameState.shift_time_left >= time_needed(p_passage)
+
+
+## Seconds to walk, slowly and loaded, from this passage's seam back to the time clock:
+## the rest of the run, the Workshop-side leg, then across the Workshop floor.
+func return_time(p_passage: Object = null) -> float:
+	var dist := Passage.RUN + Passage.DEFAULT_LEG + FALLBACK_CLOCK_DIST
+	if p_passage != null and is_instance_valid(p_passage) and p_passage is Passage:
+		var door: Vector3 = p_passage.near_xf.origin
+		var clock: Variant = _clock_pos()
+		var across := FALLBACK_CLOCK_DIST if clock == null else Vector2(door.x - clock.x, door.z - clock.z).length()
+		dist = Passage.RUN + p_passage.near_leg + across
+	return dist / SAFE_SPEED
+
+
+func _clock_pos() -> Variant:
+	if workshop == null:
+		return null
+	var c := workshop.get_node_or_null("TimeClock") as Node3D
+	return c.global_position if c else null
 
 
 ## Builds a fresh hallway and moves the player into it, keeping where they were relative
@@ -132,8 +180,9 @@ func _process(_delta: float) -> void:
 	if p == null:
 		return
 	var reached := Vector2(p.global_position.x - exit_pos.x, p.global_position.z - exit_pos.z).length() < EXIT_REACH
-	# The Overtime doesn't wait: the hallway lets go when the shift's out of time.
-	if reached or GameState.shift_time_left <= 0.0 or not GameState.shift_active:
+	# The Overtime doesn't wait: the hallway lets go while there's still just time to walk
+	# from the seam to the clock, and always once the shift's out of time.
+	if reached or GameState.shift_time_left <= return_time(passage) + RELEASE_SLACK or not GameState.shift_active:
 		finish(p)
 
 

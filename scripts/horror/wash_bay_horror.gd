@@ -44,11 +44,17 @@ func _setup() -> void:
 func _glimpse() -> bool:
 	var p := player()
 	var options: Array = []
-	for s in director.spots_of(&"wash_glimpse"):
-		var d := view_dot(s + Vector3.UP)
-		var dist: float = s.distance_to(p.global_position)
-		if d > 0.3 and d < 0.92 and dist > 12.0:
-			options.append(s)
+	# Near the player first, at the edge of their view (never in a lane: it stands on the
+	# walkways); the far ends of the walkways only if nowhere's free.
+	var near = ScareSpot.near_view(p, &"wash_bay", 10.0, 22.0, 0.35, 0.9, _rng, func(q: Vector3) -> bool: return wash.lane_at(q) < 0)
+	if near != null:
+		options.append(near)
+	else:
+		for s in director.spots_of(&"wash_glimpse"):
+			var d := view_dot(s + Vector3.UP)
+			var dist: float = s.distance_to(p.global_position)
+			if d > 0.3 and d < 0.92 and dist > 12.0 and dist < 30.0:
+				options.append(s)
 	if options.is_empty():
 		return false
 	var at: Vector3 = options.pick_random()

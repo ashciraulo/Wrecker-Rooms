@@ -28,9 +28,9 @@ const WALL := 0.16
 const DOOR_W := 1.8
 const DOOR_H := 2.4
 const ENTRY_CELL := Vector2i(2, 4)
-## Cells with a car on a plinth, in bay order.
-const CAR_CELLS: Array[Vector2i] = [Vector2i(1, 3), Vector2i(3, 3), Vector2i(0, 1), Vector2i(2, 2),
-	Vector2i(4, 1), Vector2i(5, 3), Vector2i(1, 0), Vector2i(3, 0)]
+## Cells with a car on a plinth, in bay order: two, either side of the entrance room (Ash,
+## 2026-12-17: no area needs more than two cars; the rest of the maze stays empty).
+const CAR_CELLS: Array[Vector2i] = [Vector2i(1, 3), Vector2i(3, 3)]
 ## Cells with a sales office (desk, phone). The first three share a dressing.
 const OFFICE_CELLS: Array[Vector2i] = [Vector2i(0, 2), Vector2i(4, 2), Vector2i(2, 0), Vector2i(0, 4),
 	Vector2i(5, 1), Vector2i(4, 4), Vector2i(5, 0)]

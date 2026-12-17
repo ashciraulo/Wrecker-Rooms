@@ -13,3 +13,5 @@ price_growth = 1.0
 requires = &"gofer_speed"
 min_quota = 10
 automation = true
+shop_tab = &"skills"
+shop_group = "Gofers"

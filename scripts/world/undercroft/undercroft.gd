@@ -15,6 +15,8 @@ extends WreckArea
 
 const ORIGIN := Vector3(300, 0, 0)
 ## Cars down here, with weights. The dark end gets more utes (worth more).
+## Which painted spaces (north row, by x) have a car in them.
+const CAR_BAY_X := [0.0, 7.5]
 const CAR_MIX_LIT := {&"old_saloon": 0.7, &"old_ute": 0.3}
 const CAR_MIX_DARK := {&"old_saloon": 0.4, &"old_ute": 0.6}
 const CAR_COLORS := [Color(0.36, 0.3, 0.22), Color(0.45, 0.42, 0.3), Color(0.3, 0.33, 0.3), Color(0.5, 0.44, 0.36),
@@ -52,9 +54,10 @@ func _init() -> void:
 	arrive_event = "enter_undercroft"
 	entrance = UndercroftLayout.entrance()
 	grade = GRADE
-	for sz in [-1.0, 1.0]:
-		for x in UndercroftLayout.BAY_X:
-			bays.append({"pos": Vector3(x, 0, sz * UndercroftLayout.ROW_Z), "yaw": -sz * PI / 2})
+	# Two cars in the north row, one under the lit bank and one just past it in the dark
+	# (Ash, 2026-12-17: no area needs more than two; the other spaces stand empty).
+	for x in CAR_BAY_X:
+		bays.append({"pos": Vector3(x, 0, -UndercroftLayout.ROW_Z), "yaw": PI / 2})
 
 
 func _make_environment() -> Environment:

@@ -126,7 +126,7 @@ func test_air_lines() -> void:
 func test_layout() -> void:
 	var ws := await _workshop()
 	var pw := _pw(ws)
-	check(pw.cars.size() == 9 and pw.cars.all(func(c): return c is Car and c.def.id in [&"boiler_saloon", &"boiler_ute"]), "nine scalded cars")
+	check(pw.cars.size() == 2 and pw.cars.all(func(c): return c is Car and c.def.id in [&"boiler_saloon", &"boiler_ute"]), "two scalded cars")
 	check(pw.valves.size() == 18, "two valves a block (%d)" % pw.valves.size())
 	check(ws.area_at(pw.to_global(Vector3.ZERO)) == &"pipeworks", "the Pipeworks are their own area")
 	check(ws.area_at(pw.to_global(Vector3(Pipeworks.LONG_X, 0, Pipeworks.LONG_START - Pipeworks.LONG_LEN - 3.0))) == &"pipeworks", "the boiler room too")

@@ -304,7 +304,7 @@ func test_crane_respawn() -> void:
 	var bl: BackLot = ws.back_lot
 	gs.owned[&"yard_crane"] = 2
 	check(is_equal_approx(bl.respawn_delay(), BackLot.RESPAWN_DELAY / 4.0), "two levels of crane priority quarter the wait")
-	var car: Car = bl.cars[3]
+	var car: Car = bl.cars[1]
 	for _i in 30:
 		for id in car.parts.keys():
 			var p: Part = car.parts[id]
@@ -312,10 +312,10 @@ func test_crane_respawn() -> void:
 				_unbolt(p)
 	car.crush()
 	await get_tree().create_timer(1.6).timeout
-	check(bl.cars[3] == null, "the bay is empty after crushing")
+	check(bl.cars[1] == null, "the bay is empty after crushing")
 	check(gs.get_stat(&"yard_crushed") == 1, "yard crush counted")
 	await get_tree().create_timer(bl.respawn_delay() + BackLot.DROP_TIME + 2.0).timeout
-	var fresh: Car = bl.cars[3]
+	var fresh: Car = bl.cars[1]
 	check(fresh != null and fresh.visible, "the crane dropped a new car in")
 	check(fresh != null and is_equal_approx(fresh.position.y, 0.0), "it landed on the ground")
 	await _free(ws)
@@ -355,7 +355,7 @@ func test_yard_gofer() -> void:
 	var near := Part.create(def.get_part(&"rear_bumper"), Color.GRAY, def.id)
 	near.set_meta(&"area", &"back_lot")
 	ws.add_child(near)
-	near.global_position = bl.to_global(Vector3(9.0, 0.3, -6.0))  # in the north aisle
+	near.global_position = bl.to_global(Vector3(7.0, 0.3, -6.0))  # beside the north car
 	near.make_loose()
 	var bumper_value := near.def.value
 	# A part in the Workshop waits: the Yard Gofer does the yard first.
@@ -378,14 +378,20 @@ func test_yard_gofer() -> void:
 			break
 	check(gs.get_stat(&"gofer_deliveries") == 2, "then it helped out in the Workshop")
 	gs.shift_active = false
-	var r := bl.gofer_route(bl.to_global(Vector3(-13.5, 0, -12)), bl.to_global(Vector3(13.5, 0, 12)))
-	var crosses_hub := false
-	for i in r.size() - 1:
-		var a := bl.to_local(r[i])
-		var b := bl.to_local(r[i + 1])
-		if (a.z < -5.0) != (b.z < -5.0) and absf((a.x + b.x) / 2.0) < BackLot.HUB_HALF_X:
-			crosses_hub = true
-	check(not crosses_hub, "routes from the north row go round the hub")
+	# Out of the office door and straight over to the car: no detour past it and back.
+	var from := bl.to_global(BackLot.OFFICE_DOOR_IN + Vector3(2.0, 0, 0))
+	var to := bl.to_global(BackLot.BAYS[0] + Vector3(-2.2, 0, 0.5))
+	var r := bl.gofer_route(from, to)
+	var at := from
+	var direct := true
+	var length := 0.0
+	for q in r:
+		if not GoferPaths.clear(bl.get_world_3d().direct_space_state, at, q):
+			direct = false
+		length += Vector2(q.x - at.x, q.z - at.z).length()
+		at = q
+	check(direct, "every leg of the yard route is clear of cars and walls")
+	check(length < from.distance_to(to) * 1.5, "the route is close to straight (%.1f m for %.1f m)" % [length, from.distance_to(to)])
 	await _free(ws)
 
 
@@ -396,7 +402,7 @@ func test_save_roundtrip() -> void:
 	var bl: BackLot = ws.back_lot
 	gs.quota_index = 5
 	gs.owned[&"back_lot_key"] = 1
-	var car: Car = bl.cars[2]
+	var car: Car = bl.cars[1]
 	var kind := car.def.id
 	_unbolt(car.parts[&"front_bumper"])
 	await TestWalk.through(get_tree(), ws, ws.passages[&"back_lot"], true)
@@ -406,8 +412,8 @@ func test_save_roundtrip() -> void:
 	gs.reset()
 	var ws2 = await _workshop(path)
 	var bl2: BackLot = ws2.back_lot
-	check(bl2.cars[2].def.id == kind, "bay 3 keeps its car type")
-	check(not bl2.cars[2].has_part(&"front_bumper"), "removed parts stay removed")
+	check(bl2.cars[1].def.id == kind, "bay 2 keeps its car type")
+	check(not bl2.cars[1].has_part(&"front_bumper"), "removed parts stay removed")
 	check(bl2.player_inside, "loading a save made in the yard puts you back in the yard, with its sky")
 	check(ws2.get_node("PartsShelf").position.z > 3.0, "the shelf stays open")
 	await _free(ws2)

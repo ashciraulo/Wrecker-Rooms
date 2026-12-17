@@ -388,6 +388,15 @@ func _window_glimpse() -> bool:
 
 ## The Overtime, somewhere on the floor (see OvertimeLurker). One at a time.
 func _lurk(mode: OvertimeLurker.Mode) -> bool:
+	return lurk_in(mode, &"")
+
+
+## The same sighting in another area (zone = its id): it picks its spot from the floor round
+## the player, LURK_REACH metres each way, so it's always somewhere the player is working
+## (Ash, 2026-12-17: in the big areas the scares were happening where nobody looks).
+const LURK_REACH := 16.0
+
+func lurk_in(mode: OvertimeLurker.Mode, zone: StringName) -> bool:
 	if lurker and is_instance_valid(lurker):
 		return false
 	var p := _player()
@@ -399,11 +408,22 @@ func _lurk(mode: OvertimeLurker.Mode) -> bool:
 	l.blackout = blackout
 	l.allow_charge = GameState.day >= 3
 	l.rng.randomize()
+	if zone != &"":
+		l.zone = zone
+		var c := Vector2(p.global_position.x, p.global_position.z)
+		l.room_min = c - Vector2(LURK_REACH, LURK_REACH)
+		l.room_max = c + Vector2(LURK_REACH, LURK_REACH)
+		l.grid_step = 1.0
 	workshop.add_child(l)
 	if not l.begin(mode):
 		return false
 	lurker = l
 	return true
+
+
+## True while a sighting is out (anywhere).
+func lurker_out() -> bool:
+	return _lurker_out()
 
 
 ## Runs fn after a delay, unless this node is gone by then.

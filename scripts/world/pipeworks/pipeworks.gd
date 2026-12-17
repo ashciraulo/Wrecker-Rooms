@@ -4,7 +4,7 @@ extends WreckArea
 ## blocks of machinery, lagged pipes along every wall and ceiling, steam, valve wheels.
 ## Corridors run along four lines each way (LINES), so the floor is a 3 x 3 grid of
 ## blocks with corridors round and between them. Each block has a notch in one face with a
-## car wedged into it on a service rail.
+## service rail; two of them (CAR_BLOCKS) have a car wedged in.
 ##
 ## What's special here:
 ##   - valves (PipeValve) on the block faces: the area's rule (PressureRule) makes one knock;
@@ -25,7 +25,11 @@ const NOTCH_D := 3.6
 ## Each block (by its centre) and the face its notch opens on: 0 +Z, 1 -Z, 2 +X, 3 -X.
 const BLOCKS := [[Vector2(-14, -14), 0], [Vector2(0, -14), 1], [Vector2(14, -14), 0],
 	[Vector2(-14, 0), 2], [Vector2(0, 0), 0], [Vector2(14, 0), 3],
-	[Vector2(-14, 14), 1], [Vector2(0, 14), 1], [Vector2(14, 14), 1]]
+	[Vector2(-14, 14), 1], [Vector2(0, 14), 2], [Vector2(14, 14), 1]]
+## The blocks (indices into BLOCKS) with a car in their notch: two, both opening onto the
+## corridor that runs north from the entrance (Ash, 2026-12-17: no area needs more than two
+## cars). The other notches stand empty, their rails running into the wall.
+const CAR_BLOCKS := [7, 5]
 ## The long way: north from the outer wall at x = LONG_X.
 const LONG_X := -7.0
 ## The entrance, in the south wall, at the foot of a north-south corridor.
@@ -69,8 +73,8 @@ func _init() -> void:
 	arrive_event = "enter_pipeworks"
 	entrance = Transform3D(Basis(Vector3.UP, PI), Vector3(ENTRY_X, 0, OUTER + WALL_T))
 	bounds = Rect2(ORIGIN.x - OUTER - 1.0, ORIGIN.z - OUTER - LONG_LEN - 12.0, (OUTER + 1.0) * 2.0, OUTER * 2.0 + LONG_LEN + 26.0)
-	for b in BLOCKS:
-		var t := bay_transform(b[0], b[1])
+	for i in CAR_BLOCKS:
+		var t := bay_transform(BLOCKS[i][0], BLOCKS[i][1])
 		bays.append({"pos": t.origin, "yaw": t.basis.get_euler().y})
 
 
@@ -360,6 +364,28 @@ func _physics_process(_delta: float) -> void:
 
 ## Where the backrooms pockets may cut a doorway (LiminalLook): anywhere but the long way,
 ## which must stay seamless.
+## Along the corridors, junction to junction, never through the brick (GoferPaths).
+func gofer_route(from: Vector3, dest: Vector3) -> Array[Vector3]:
+	var nodes: Array = []
+	for x in LINES:
+		for z in LINES:
+			nodes.append(to_global(Vector3(x, 0, z)))
+	nodes.append(to_global(Vector3(ENTRY_X, 0, OUTER - 1.0)))
+	for b in BLOCKS:
+		var t := bay_transform(b[0], b[1])
+		var out := _notch_out(b[1])
+		# The notch mouth, on the corridor's centre line.
+		nodes.append(to_global(t.origin + out * (NOTCH_D / 2.0 + CORR)))
+		for side in [-1.0, 1.0]:
+			nodes.append(to_global(t.origin + out * (NOTCH_D / 2.0 + CORR) + Vector3(out.z, 0, out.x) * side * 3.0))
+	var space := get_world_3d().direct_space_state if is_inside_tree() else null
+	return GoferPaths.route(space, from, dest, nodes)
+
+
+static func _notch_out(face: int) -> Vector3:
+	return [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0)][face]
+
+
 func liminal_ok(local_pos: Vector3) -> bool:
 	return not (local_pos.z < LONG_START + 1.0 and absf(local_pos.x - LONG_X) < CORR + 5.0)
 

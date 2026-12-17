@@ -13,3 +13,5 @@ price_growth = 1.6
 requires = &"back_lot_key"
 min_quota = 5
 automation = true
+shop_tab = &"items"
+shop_group = "Helpers"

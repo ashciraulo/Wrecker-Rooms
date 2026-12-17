@@ -27,12 +27,17 @@ signal broken
 ## After the rule is dealt with, it can't come up again for at least this long. Stops a
 ## second trigger landing seconds after the player has just fixed the first one.
 @export var rearm_gap := 0.0
+## After a powerup runs out, the rule waits this long before it can come up. Rules never
+## start while a powerup is running: Coffee or Overdrive spent hiding from the siren or
+## waiting out a wash cycle is a wasted powerup.
+@export var powerup_grace := 6.0
 
 var active := false
 var director: HorrorDirector
 var _schedule: Array[float] = []
 var _shift_time := 0.0
 var _last_end := -INF
+var _since_powerup := INF
 var _rng := RandomNumberGenerator.new()
 
 
@@ -64,6 +69,7 @@ func _on_shift_started(day: int) -> void:
 	_schedule.clear()
 	_shift_time = 0.0
 	_last_end = -INF
+	_since_powerup = INF
 	if day < first_day:
 		return
 	var length: float = GameState.shift_length()
@@ -84,9 +90,17 @@ func _process(delta: float) -> void:
 	if not GameState.shift_active or GameState.shift_time_left <= 0.0 or (director and director.has_failed):
 		return
 	_shift_time += delta
+	_since_powerup = 0.0 if GameState.any_powerup_active() else _since_powerup + delta
 	if active or _schedule.is_empty() or _shift_time < _schedule[0]:
 		return
 	if _shift_time - _last_end < rearm_gap:
+		return
+	if _since_powerup < powerup_grace:
+		return
+	# Held back so long (by a powerup, or Prop talking) that it would now land in the last
+	# stretch of the shift: let it go rather than pin the player down as they head to clock out.
+	if GameState.shift_time_left < end_margin * 0.5:
+		_schedule.clear()
 		return
 	if Prop.is_speaking() or not _can_trigger():
 		return

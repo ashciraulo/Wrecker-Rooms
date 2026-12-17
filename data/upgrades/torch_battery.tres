@@ -13,3 +13,5 @@ price_growth = 2.2
 requires = &"undercroft_key"
 min_quota = 0
 min_area = "undercroft"
+shop_tab = &"skills"
+shop_group = "Tools"

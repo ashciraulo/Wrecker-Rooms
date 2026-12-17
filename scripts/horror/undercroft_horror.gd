@@ -85,7 +85,10 @@ func _beam_glimpse() -> bool:
 		return false
 	var p := _player()
 	var options: Array = []
-	for s in director.spots_of(&"under_glimpse"):
+	var near = ScareSpot.near_view(p, &"undercroft", 8.0, 18.0, 0.5, 0.93, _rng, func(q: Vector3) -> bool: return undercroft.is_dark_point(q))
+	if near != null:
+		options.append(near)
+	for s in ([] if near != null else director.spots_of(&"under_glimpse")):
 		var d := _view_dot(s + Vector3.UP)
 		var dist: float = s.distance_to(p.global_position)
 		if d > 0.5 and d < 0.93 and dist > 8.0 and dist < 22.0 and undercroft.is_dark_point(s):

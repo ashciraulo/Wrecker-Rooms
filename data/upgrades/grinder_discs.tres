@@ -11,4 +11,5 @@ description = "Better cutting discs. Each level takes a quarter off the extra ti
 max_level = 3
 price_growth = 1.8
 requires = &"angle_grinder"
-min_quota = 11
+min_quota = 1
+min_area = "wash_bay"

@@ -10,6 +10,8 @@ extends Resource
 @export var parts: Array[PartDef] = []
 ## Fraction of bolts rusted solid (they need the angle grinder; see Bolt.rusted).
 @export var rust: float = 0.0
+## Fraction of bolts glued down (they need the crowbar; see Bolt.glued).
+@export var glue: float = 0.0
 ## Cash paid for crushing the stripped shell.
 @export var shell_value: int = 15
 ## Body dimensions for bodies made by tools/make_cars.gd (length, width, cabin_front,

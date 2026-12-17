@@ -235,8 +235,12 @@ func _prompt_for(target: Object) -> String:
 			return "Take off the %s first" % " and ".join(blocked).to_lower()
 		if target.needs_grinder():
 			return "Rusted solid. Needs the angle grinder"
+		if target.needs_crowbar():
+			return "Glued down for display. Needs the crowbar"
 		if not held.is_empty():
 			return "Hands full  [Q] drop  [RMB] throw"
+		if target.glued:
+			return "[Hold LMB] Pry off glued bolt  (%s, %d left)" % [target.part.def.display_name.to_lower(), target.part.remaining_bolts().size()]
 		if target.rusted:
 			return "[Hold LMB] Grind off rusted bolt  (%s, %d left)" % [target.part.def.display_name.to_lower(), target.part.remaining_bolts().size()]
 		return "[Hold LMB] Unbolt %s  (%d left)" % [target.part.def.display_name.to_lower(), target.part.remaining_bolts().size()]
@@ -266,10 +270,10 @@ func _update_work(delta: float) -> void:
 	var want := input_enabled and Input.is_action_pressed(&"use") and held.is_empty() and GameState.shift_active
 	var working: Array[Bolt] = []
 	if want and _target is Bolt:
-		if _target.needs_grinder():
+		if _target.needs_tool() != &"":
 			if Input.is_action_just_pressed(&"use"):
 				Sfx.play_2d(&"deny", -12.0)
-				Prop.event("rust_hint")
+				Prop.event("rust_hint" if _target.needs_grinder() else "glue_hint")
 		elif _target.is_workable():
 			working = bolts_to_work(_target)
 		elif not _target.part.blocked_by().is_empty() and Input.is_action_just_pressed(&"use"):
@@ -279,7 +283,7 @@ func _update_work(delta: float) -> void:
 	# themselves, wherever you're aiming.
 	if want and working.is_empty() and GameState.get_tool().chains and _chain_part != null \
 			and is_instance_valid(_chain_part) and _chain_part.attached and not _chain_part.remaining_bolts().is_empty():
-		var next := _chain_part.remaining_bolts().filter(func(b): return not b.needs_grinder())
+		var next := _chain_part.remaining_bolts().filter(func(b): return b.needs_tool() == &"")
 		if not next.is_empty() and next[0].is_workable():
 			working = bolts_to_work(next[0])
 	if not want:
@@ -320,7 +324,7 @@ func bolts_to_work(primary: Bolt) -> Array[Bolt]:
 	var extra := GameState.get_tool().bolts_at_once - 1
 	if extra <= 0:
 		return list
-	var others := primary.part.remaining_bolts().filter(func(b): return not b.needs_grinder())
+	var others := primary.part.remaining_bolts().filter(func(b): return b.needs_tool() == &"")
 	others.erase(primary)
 	others.sort_custom(func(a, b): return a.global_position.distance_squared_to(primary.global_position) < b.global_position.distance_squared_to(primary.global_position))
 	for i in mini(extra, others.size()):

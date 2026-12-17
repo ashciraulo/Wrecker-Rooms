@@ -11,4 +11,5 @@ description = "Faster servos for every wrecker arm. Each level makes them 50% qu
 max_level = 3
 price_growth = 1.9
 requires = &"wash_arm"
-min_quota = 12
+min_quota = 2
+min_area = "wash_bay"

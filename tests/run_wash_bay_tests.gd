@@ -99,8 +99,8 @@ func test_quota_sets() -> void:
 			if first < 0:
 				first = i
 	check(count == 5, "five Wash Bay sets (got %d)" % count)
-	check(first == 10, "they come straight after the Back Lot's (index %d)" % first)
-	gs.quota_index = 10
+	check(first == gs.area_first_set("showroom") + 4, "they come straight after the Showroom's (index %d)" % first)
+	gs.quota_index = first
 	check(gs.current_quota().tasks[0].stat == "owned.wash_bay_key", "the first Wash Bay task is opening it")
 	for q in gs.quota_sets:
 		if q.area != "wash_bay":
@@ -114,20 +114,21 @@ func test_quota_sets() -> void:
 
 
 func test_shop_gating() -> void:
-	gs.quota_index = 9
+	var first: int = gs.area_first_set("wash_bay")
+	gs.quota_index = first - 1
 	gs.owned[&"back_lot_key"] = 1
 	var ids: Array = gs.shop_items().map(func(i): return i.id)
-	check(not ids.has(&"wash_bay_key"), "no Wash Bay key before the Back Lot is done")
-	gs.quota_index = 10
+	check(not ids.has(&"wash_bay_key"), "no Wash Bay key before the Showroom is done")
+	gs.quota_index = first
 	ids = gs.shop_items().map(func(i): return i.id)
-	check(ids.has(&"wash_bay_key"), "the key shows once the Back Lot is done")
+	check(ids.has(&"wash_bay_key"), "the key shows once the Showroom is done")
 	check(not ids.has(&"angle_grinder") and not ids.has(&"wash_gofer"), "Wash Bay items wait for the key")
 	gs.owned[&"wash_bay_key"] = 1
 	ids = gs.shop_items().map(func(i): return i.id)
 	check(ids.has(&"angle_grinder") and ids.has(&"wash_gofer"), "Wash Bay items show with the key")
-	gs.quota_index = 11
+	gs.quota_index = first + 1
 	ids = gs.shop_items().map(func(i): return i.id)
-	check(ids.has(&"rattle_gun") and ids.has(&"wash_arm"), "the rattle gun and arms come with set 12")
+	check(ids.has(&"rattle_gun") and ids.has(&"wash_arm"), "the rattle gun and arms come with the second set")
 
 
 # --- The area ---------------------------------------------------------------------------

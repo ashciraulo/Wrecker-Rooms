@@ -63,6 +63,12 @@ static func stream(id: StringName) -> AudioStream:
 		&"stinger": data = _stinger()
 		&"overtime_bell": data = _bell()
 		&"dread_swell": data = _swell()
+		&"dial_tone":
+			_cache[id] = PhoneSounds.dial()
+			return _cache[id]
+		&"phone_ring":
+			_cache[id] = PhoneSounds.ring()
+			return _cache[id]
 		_: return null
 	var s := _to_wav(data)
 	if id == &"dread_swell":

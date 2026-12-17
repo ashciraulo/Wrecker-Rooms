@@ -9,12 +9,17 @@ const RUST := Color(0.5, 0.26, 0.12)
 ## Cutting a rusted bolt with the angle grinder takes this many times as long as unbolting
 ## a clean one; each "grinder discs" level takes off a quarter of the extra.
 const RUST_FACTOR := 2.5
+const GLUE := Color(0.78, 0.72, 0.5)
+## Prying a glued bolt with the crowbar takes this many times as long as a clean one.
+const GLUE_FACTOR := 1.6
 
 var part: Part
 var progress := 0.0
 var removed := false
 ## Rusted solid: only the angle grinder (or a wrecker arm) gets it off. See Car rust.
 var rusted := false
+## Glued down (Showroom display cars): only the crowbar (or a wrecker arm) gets it off.
+var glued := false
 var _head: MeshInstance3D
 var _mat: StandardMaterial3D
 var _base_offset := 0.0
@@ -62,9 +67,31 @@ func set_rusted(on: bool) -> void:
 		_mat.roughness = 0.95 if on else 0.4
 
 
+func set_glued(on: bool) -> void:
+	glued = on
+	if _mat:
+		_mat.albedo_color = GLUE if on else COLOR
+		_mat.metallic = 0.2 if on else 0.6
+		_mat.roughness = 0.7 if on else 0.4
+
+
 ## True if the player can't touch this bolt yet: rusted, and no angle grinder.
 func needs_grinder() -> bool:
 	return rusted and not removed and not GameState.owns(&"angle_grinder")
+
+
+## True if the player can't touch this bolt yet: glued, and no crowbar.
+func needs_crowbar() -> bool:
+	return glued and not removed and not GameState.owns(&"crowbar")
+
+
+## The tool the player is missing for this bolt: &"angle_grinder", &"crowbar" or &"".
+func needs_tool() -> StringName:
+	if needs_grinder():
+		return &"angle_grinder"
+	if needs_crowbar():
+		return &"crowbar"
+	return &""
 
 
 ## How many times longer this bolt takes than a clean one.
@@ -73,7 +100,9 @@ static func rust_factor() -> float:
 
 
 func work_factor() -> float:
-	return rust_factor() if rusted else 1.0
+	if rusted:
+		return rust_factor()
+	return GLUE_FACTOR if glued else 1.0
 
 
 func is_workable() -> bool:
@@ -108,7 +137,7 @@ func set_highlight(state: int) -> void:
 			_mat.albedo_color = BLOCKED
 			_mat.emission_enabled = false
 		_:
-			_mat.albedo_color = RUST if rusted else COLOR
+			_mat.albedo_color = RUST if rusted else (GLUE if glued else COLOR)
 			_mat.emission_enabled = false
 
 
@@ -150,5 +179,7 @@ func _unscrew() -> void:
 	_head.visible = false
 	if rusted:
 		GameState.bump_stat(&"rust_cut")
+	if glued:
+		GameState.bump_stat(&"glue_pried")
 	if part:
 		part.on_bolt_removed(self)

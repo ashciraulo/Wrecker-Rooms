@@ -27,6 +27,29 @@ const BODIES := {
 			"bull_bar": 60, "radiator": 45, "battery": 35, "alternator": 55, "engine": 240,
 			"bench": 60, "exhaust": 30, "cat": 150, "toolbox": 80},
 	},
+	# Area 3, the Showroom: display cars, nearly new, trim glued down for the floor.
+	&"demo_saloon": {
+		"display_name": "Demo saloon", "style": "saloon", "color": Color(0.62, 0.12, 0.1), "value_scale": 3.0, "glue": 0.3,
+		"length": 4.7, "width": 1.78, "cabin_front": 0.9, "cabin_rear": -1.0,
+		"floor_y": 0.33, "belt_y": 0.93, "roof_y": 1.4,
+		"wheelbase": 1.45, "wheel_r": 0.33, "wheel_w": 0.23, "lugs": 5,
+		"engine": Vector3(0.6, 0.45, 0.7),
+		"shell_value": 60,
+		"values": {"wheel": 30, "front_door": 25, "rear_door": 22, "bonnet": 35, "boot_lid": 30,
+			"bumper": 20, "radiator": 35, "battery": 30, "alternator": 45, "engine": 160,
+			"seat": 20, "rear_seat": 30, "exhaust": 25, "cat": 120},
+	},
+	&"demo_ute": {
+		"display_name": "Demo ute", "style": "ute", "color": Color(0.9, 0.88, 0.82), "value_scale": 2.6, "glue": 0.3,
+		"length": 5.15, "width": 1.85, "cabin_front": 1.05, "cabin_rear": -0.33,
+		"floor_y": 0.46, "belt_y": 1.06, "roof_y": 1.64,
+		"wheelbase": 1.62, "wheel_r": 0.38, "wheel_w": 0.26, "lugs": 5,
+		"engine": Vector3(0.7, 0.5, 0.8),
+		"shell_value": 90,
+		"values": {"wheel": 40, "front_door": 35, "tailgate": 40, "bonnet": 45, "bumper": 25,
+			"bull_bar": 60, "radiator": 45, "battery": 35, "alternator": 55, "engine": 240,
+			"bench": 60, "exhaust": 30, "cat": 150, "toolbox": 80},
+	},
 	# Area 3, the Wash Bay: the saloon and ute shapes, older, rusted, worth about eight times as much.
 	&"estate": {
 		"display_name": "Estate", "style": "saloon", "color": Color(0.45, 0.4, 0.33), "value_scale": 8.0, "rust": 0.3,
@@ -127,6 +150,7 @@ static func build(id: StringName, b: Dictionary) -> CarDef:
 	def.shell_value = int(round(b.shell_value * scale))
 	## Fraction of bolts rusted solid (they need the angle grinder; see Bolt.rusted).
 	def.rust = b.get("rust", 0.0)
+	def.glue = b.get("glue", 0.0)
 	var L: float = b.length
 	var W: float = b.width
 	var cf: float = b.cabin_front

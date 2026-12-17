@@ -11,5 +11,6 @@ description = "A robot arm on a Wash Bay car. It unbolts the car by itself, slow
 max_level = 9
 price_growth = 1.35
 requires = &"wash_bay_key"
-min_quota = 11
+min_quota = 1
+min_area = "wash_bay"
 automation = true

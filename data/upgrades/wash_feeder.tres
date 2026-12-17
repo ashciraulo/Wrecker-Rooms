@@ -11,4 +11,5 @@ description = "Fresh cars come up into an empty wash lane faster. Each level hal
 max_level = 2
 price_growth = 2.0
 requires = &"wash_bay_key"
-min_quota = 11
+min_quota = 1
+min_area = "wash_bay"

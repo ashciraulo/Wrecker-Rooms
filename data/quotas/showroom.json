@@ -1,0 +1,44 @@
+{
+	"_comment": "Quota sets for the Showroom (area 3), played after the Back Lot's. Stat keys as in back_lot.json, plus show_earned (cash for Showroom parts), show_crushed, show.<category>, glue_pried (glued bolts pried off), phones_answered. Act 3: 'Just checking in!' Surveillance and micromanagement: the board starts tracking how quickly you pick up.",
+	"sets": [
+		{
+			"title": "PERFORMANCE GOALS",
+			"done_event": "show_quota_1_done",
+			"tasks": [
+				{"stat": "owned.showroom_key", "target": 1, "label": "Open the Showroom"},
+				{"stat": "owned.crowbar", "target": 1, "label": "Buy the crowbar"},
+				{"stat": "glue_pried", "target": 15, "label": "Pry off 15 glued bolts"},
+				{"stat": "show_earned", "target": 6000, "label": "Earn ${target} from the Showroom"}
+			]
+		},
+		{
+			"title": "PERFORMANCE GOALS",
+			"done_event": "show_quota_2_done",
+			"tasks": [
+				{"stat": "phones_answered", "target": 1, "label": "Answer the phone"},
+				{"stat": "show_crushed", "target": 4, "label": "Crush 4 display shells"},
+				{"stat": "show.cats", "target": 3, "label": "Deliver 3 Showroom catalytic converters"},
+				{"stat": "show_earned", "target": 18000, "stretch": 22000, "stretch_event": "show_stretch_1", "label": "Earn ${target} from the Showroom"}
+			]
+		},
+		{
+			"title": "PERFORMANCE REVIEW",
+			"done_event": "show_quota_3_done",
+			"tasks": [
+				{"stat": "owned.showroom_plinths", "target": 1, "label": "Buy turntable motors"},
+				{"stat": "phones_answered", "target": 4, "label": "Answer 4 calls. Promptly."},
+				{"stat": "show_crushed", "target": 9, "label": "Crush 9 display shells"},
+				{"stat": "show_earned", "target": 36000, "label": "Earn ${target} from the Showroom"}
+			]
+		},
+		{
+			"title": "PERFORMANCE IMPROVEMENT PLAN",
+			"done_event": "show_quota_4_done",
+			"tasks": [
+				{"stat": "show.engines", "target": 8, "label": "Deliver 8 Showroom engines"},
+				{"stat": "show_crushed", "target": 14, "stretch": 16, "stretch_event": "show_stretch_2", "label": "Crush {target} display shells"},
+				{"stat": "show_earned", "target": 56000, "label": "Earn ${target} from the Showroom"}
+			]
+		}
+	]
+}

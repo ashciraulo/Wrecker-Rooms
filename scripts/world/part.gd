@@ -81,6 +81,7 @@ func attach_to(owner_car: Car) -> void:
 	collision_mask = 0
 	position = def.position
 	var rust: float = owner_car.def.rust if owner_car.def else 0.0
+	var glue: float = owner_car.def.glue if owner_car.def else 0.0
 	for i in def.bolts.size():
 		var bolt := Bolt.new()
 		add_child(bolt)
@@ -89,6 +90,8 @@ func attach_to(owner_car: Car) -> void:
 		# comes back with the same ones.
 		if rust > 0.0 and posmod(hash("%s|%s|%d" % [owner_car.body_color.to_html(false), def.id, i]), 1000) < int(rust * 1000.0):
 			bolt.set_rusted(true)
+		elif glue > 0.0 and posmod(hash("%s|%s|%d|glue" % [owner_car.body_color.to_html(false), def.id, i]), 1000) < int(glue * 1000.0):
+			bolt.set_glued(true)
 		bolts.append(bolt)
 
 

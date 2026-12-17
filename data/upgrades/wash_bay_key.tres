@@ -11,4 +11,5 @@ description = "The far gate in the yard. There's a wash bay through there. It's 
 max_level = 1
 price_growth = 1.0
 requires = &"back_lot_key"
-min_quota = 10
+min_quota = 0
+min_area = "wash_bay"

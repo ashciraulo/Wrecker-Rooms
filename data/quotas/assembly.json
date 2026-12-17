@@ -7,7 +7,7 @@
 			"tasks": [
 				{"stat": "owned.assembly_key", "target": 1, "label": "Open the Assembly"},
 				{"stat": "line_shipped", "target": 3, "label": "Ship 3 cars down the line"},
-				{"stat": "line_earned", "target": 120000, "label": "Earn ${target} on the line"}
+				{"stat": "line_earned", "target": 1200000, "label": "Earn ${target} on the line"}
 			]
 		},
 		{
@@ -16,8 +16,8 @@
 			"tasks": [
 				{"stat": "owned.dual_rattle_guns", "target": 1, "label": "Buy the dual rattle guns"},
 				{"stat": "owned.line_arm", "target": 1, "label": "Put an arm on the line"},
-				{"stat": "line.seats", "target": 12, "label": "Deliver 12 seats. Don't look at them."},
-				{"stat": "line_earned", "target": 450000, "label": "Earn ${target} on the line"}
+				{"stat": "line.seats", "target": 8, "label": "Deliver 8 seats. Don't look at them."},
+				{"stat": "line_earned", "target": 3500000, "label": "Earn ${target} on the line"}
 			]
 		},
 		{
@@ -26,8 +26,8 @@
 			"tasks": [
 				{"stat": "owned.line_gofer", "target": 2, "label": "Run two Line Gofers"},
 				{"stat": "owned.line_arm", "target": 2, "label": "Arms on two stations"},
-				{"stat": "line.engines", "target": 15, "label": "Deliver 15 line engines"},
-				{"stat": "line_earned", "target": 1100000, "label": "Earn ${target} on the line"}
+				{"stat": "line.engines", "target": 10, "label": "Deliver 10 line engines"},
+				{"stat": "line_earned", "target": 8000000, "label": "Earn ${target} on the line"}
 			]
 		},
 		{
@@ -35,17 +35,17 @@
 			"done_event": "as_quota_4_done",
 			"tasks": [
 				{"stat": "owned.line_arm", "target": 3, "label": "Arms on three stations"},
-				{"stat": "line_shipped", "target": 40, "label": "Ship 40 cars"},
-				{"stat": "line_earned", "target": 1850000, "label": "Earn ${target} on the line"}
+				{"stat": "line_shipped", "target": 26, "label": "Ship 26 cars"},
+				{"stat": "line_earned", "target": 13000000, "label": "Earn ${target} on the line"}
 			]
 		},
 		{
 			"title": "FINAL OBLIGATION",
 			"done_event": "as_finale",
 			"tasks": [
-				{"stat": "line_shipped", "target": 60, "label": "Ship 60 cars"},
-				{"stat": "line.cats", "target": 50, "label": "Deliver 50 catalytic converters"},
-				{"stat": "line_earned", "target": 2700000, "label": "Earn ${target} on the line"}
+				{"stat": "line_shipped", "target": 38, "label": "Ship 38 cars"},
+				{"stat": "line.cats", "target": 32, "label": "Deliver 32 catalytic converters"},
+				{"stat": "line_earned", "target": 19000000, "label": "Earn ${target} on the line"}
 			]
 		}
 	]

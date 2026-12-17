@@ -231,7 +231,8 @@ func _physics_process(delta: float) -> void:
 	_rest_check -= delta
 	if _rest_check <= 0.0:
 		_rest_check = 1.0
-		if not attached and not held and not freeze and not consumed and linear_velocity.length() < 0.1:
+		# Slow is enough: a round part (an exhaust, a wheel) can creep under a car for seconds.
+		if not attached and not held and not freeze and not consumed and linear_velocity.length() < 0.6:
 			var world := get_tree().get_first_node_in_group(&"world")
 			if world and world.has_method(&"clear_of_cars"):
 				var out: Vector3 = world.clear_of_cars(global_position)

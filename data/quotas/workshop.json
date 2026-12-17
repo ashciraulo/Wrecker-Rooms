@@ -64,8 +64,8 @@
 				},
 				{
 					"stat": "earned",
-					"target": 1000,
-					"label": "Earn $1,000 in total"
+					"target": 800,
+					"label": "Earn $800 in total"
 				}
 			]
 		},
@@ -85,13 +85,13 @@
 				},
 				{
 					"stat": "delivered.engines",
-					"target": 3,
-					"label": "Deliver 3 engine blocks"
+					"target": 2,
+					"label": "Deliver 2 engine blocks"
 				},
 				{
 					"stat": "earned",
-					"target": 2000,
-					"label": "Earn $2,000 in total"
+					"target": 1600,
+					"label": "Earn $1,600 in total"
 				}
 			]
 		},
@@ -106,18 +106,18 @@
 				},
 				{
 					"stat": "gofer_deliveries",
-					"target": 40,
-					"label": "Let the Gofers deliver 40 parts"
+					"target": 20,
+					"label": "Let the Gofers deliver 20 parts"
 				},
 				{
 					"stat": "crushed",
-					"target": 15,
-					"label": "Crush 15 shells in total"
+					"target": 10,
+					"label": "Crush 10 shells in total"
 				},
 				{
 					"stat": "earned",
-					"target": 3500,
-					"label": "Earn $3,500 in total"
+					"target": 2300,
+					"label": "Earn $2,300 in total"
 				}
 			]
 		}

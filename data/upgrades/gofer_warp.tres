@@ -6,7 +6,7 @@
 script = ExtResource("1_up")
 id = &"gofer_warp"
 display_name = "Gofer warp"
-price = 40000
+price = 15000
 description = "Prop's own modification. Every Gofer sends the part it picks up straight down the Workshop Chute, from wherever it is. Don't ask where the part goes in between."
 max_level = 1
 price_growth = 1.0

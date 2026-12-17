@@ -6,7 +6,7 @@
 script = ExtResource("1_up")
 id = &"line_gofer"
 display_name = "Line Gofer"
-price = 150000
+price = 750000
 description = "Another Gofer. It works the line first and carries what falls off it back to the Workshop. Buy up to four."
 max_level = 4
 price_growth = 1.5

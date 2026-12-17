@@ -6,7 +6,7 @@
 script = ExtResource("1_up")
 id = &"assembly_key"
 display_name = "The Assembly"
-price = 1000000
+price = 700000
 description = "The key to the big door. Prop says nobody earns the Assembly."
 max_level = 1
 price_growth = 1.0

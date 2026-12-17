@@ -13,27 +13,28 @@ extends SceneTree
 const AIM_PER_BOLT := 0.5
 const CHAIN_AIM := 0.1           # a rattle gun runs on to the part's next bolt by itself
 const AIM_PER_PART := 1.5
-const WALK_TO_CHUTE := 18.0      # from an average bay, down the aisle to the Chute
+const WALK_TO_CHUTE := 44.0      # from an average bay to the doorway, the hallway, and the Workshop Chute
 const RUN_SPEED := 6.0
 const PICKUP_DEPOSIT := 1.5
 const HOLD_TO_SCRAP := 1.0
-const CLOCK_TRIP := 20.0         # the hub's time clock sits next to the Chute
+const CLOCK_TRIP := 90.0         # back down the hallway to the Workshop's clock, and back
 const SHOP_TRIP := 8.0
-const ARRIVAL := 45.0            # through the gate and the long corridor, and a look round
+const ARRIVAL := 30.0            # down the hallway from the Workshop, and a look round
 const DT := 0.25
 const MAX_MINUTES := 300.0
 ## The lane rule: about once every this many seconds of shift the bells ring and the player
 ## steps out of the lane for the run (window + run + return, minus the work done at the edge).
 const RULE_EVERY := 150.0
 const RULE_COST := 12.0
-## Kit and cash at the end of the Back Lot (pacing_sim.gd's final shop). Cash is the key's price
-## plus what's left over.
+## Kit and cash at the end of the Showroom (pacing_sim_area.gd area=showroom). Cash is the
+## key's price plus what's left over.
 const START_OWNED := {&"spanner": 1, &"dual_spanners": 1, &"ratchet": 1, &"dual_ratchets": 1,
+	&"showroom_key": 1, &"crowbar": 1, &"showroom_plinths": 2, &"gofer_warp": 1,
 	&"engine_hoist": 1, &"sack_trolley": 1, &"flatbed_cart": 1, &"back_lot_key": 1, &"gofer": 3, &"gofer_speed": 3,
 	&"yard_gofer": 4, &"yard_crane": 1, &"longer_shifts": 4, &"coffee": 1, &"coffee_strength": 2, &"coffee_duration": 2,
 	&"overdrive": 1, &"overdrive_strength": 2, &"overdrive_duration": 2}
-const START_CASH_OVER_KEY := 1500
-const START_DAY := 31
+const START_CASH_OVER_KEY := 2000
+const START_DAY := 27
 ## Shopping order: save up for the first thing that isn't affordable yet.
 const BUY_ORDER := [&"wash_bay_key", &"angle_grinder", &"wash_gofer", &"grinder_discs", &"rattle_gun", &"wash_arm",
 	&"wash_gofer", &"wash_arm", &"wash_feeder", &"wash_arm", &"arm_speed", &"wash_gofer", &"wash_arm", &"grinder_discs",
@@ -42,7 +43,8 @@ const BUY_ORDER := [&"wash_bay_key", &"angle_grinder", &"wash_gofer", &"grinder_
 
 const BAYS := 9
 const ARM_CRUSH_DELAY := 2.0
-const GOFER_TRIP := 2.0 * 17.0
+## Gofers park in the Workshop and walk the hallway (one way with gofer_warp).
+const GOFER_TRIP := 2.0 * 46.0
 const GOFER_HANDLING := 1.0
 const RUST_FACTOR := 2.5         # Bolt.RUST_FACTOR
 
@@ -91,6 +93,10 @@ func _run() -> void:
 		if gs.get_item(id) != null:
 			gs.owned[id] = START_OWNED[id]
 	gs.equip(gs.owned_tools()[-1].id)
+	# Every Gofer the player owns roams to wherever they're working.
+	for g in [&"gofer", &"yard_gofer"]:
+		for i in gs.level(g):
+			gofer_free.append(0.0)
 	gs.day = START_DAY
 	gs.cash = gs.price_of(&"wash_bay_key") + START_CASH_OVER_KEY
 	print("Start: day %d, %s, shift %d s, $%d" % [gs.day, gs.get_tool().display_name, int(gs.shift_length()), gs.cash])
@@ -272,7 +278,7 @@ func _tick() -> void:
 			if p.weight != PartDef.Weight.HEAVY:
 				loose.erase(p)
 				var speed: float = 2.2 * (1.0 + 0.3 * gs.level(&"gofer_speed")) * gs.powerup_multiplier(&"overdrive")
-				gofer_free[gi] = t + GOFER_TRIP / speed + GOFER_HANDLING
+				gofer_free[gi] = t + GOFER_TRIP * (0.5 if gs.owns(&"gofer_warp") else 1.0) / speed + GOFER_HANDLING
 				pending.append([gofer_free[gi], p])
 				break
 	# Arms, one each on the first bays. They take rust slowly, grinder or not.

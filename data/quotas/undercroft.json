@@ -16,8 +16,8 @@
 			"tasks": [
 				{"stat": "owned.torch_battery", "target": 1, "label": "Buy a bigger torch battery"},
 				{"stat": "owned.under_gofer", "target": 1, "label": "Hire an Undercroft Gofer"},
-				{"stat": "under_crushed", "target": 10, "label": "Crush 10 cars below"},
-				{"stat": "under_earned", "target": 600000, "stretch": 750000, "stretch_event": "uc_stretch_1", "label": "Earn ${target} below"}
+				{"stat": "under_crushed", "target": 8, "label": "Crush 8 cars below"},
+				{"stat": "under_earned", "target": 450000, "stretch": 520000, "stretch_event": "uc_stretch_1", "label": "Earn ${target} below"}
 			]
 		},
 		{
@@ -26,8 +26,8 @@
 			"tasks": [
 				{"stat": "owned.lift_line", "target": 1, "label": "Buy the car lift line"},
 				{"stat": "owned.under_gofer", "target": 2, "label": "Run two Undercroft Gofers"},
-				{"stat": "under.cats", "target": 25, "label": "Deliver 25 catalytic converters"},
-				{"stat": "under_earned", "target": 1300000, "label": "Earn ${target} below"}
+				{"stat": "under.cats", "target": 16, "label": "Deliver 16 catalytic converters"},
+				{"stat": "under_earned", "target": 850000, "label": "Earn ${target} below"}
 			]
 		},
 		{
@@ -36,17 +36,17 @@
 			"tasks": [
 				{"stat": "owned.under_gofer", "target": 3, "label": "Run three Undercroft Gofers"},
 				{"stat": "owned.torch_battery", "target": 2, "label": "Torch battery, level 2"},
-				{"stat": "under.engines", "target": 40, "label": "Deliver 40 engines below"},
-				{"stat": "under_earned", "target": 2200000, "label": "Earn ${target} below"}
+				{"stat": "under.engines", "target": 24, "label": "Deliver 24 engines below"},
+				{"stat": "under_earned", "target": 1300000, "label": "Earn ${target} below"}
 			]
 		},
 		{
 			"title": "AFTER EVERYTHING",
 			"done_event": "uc_quota_5_done",
 			"tasks": [
-				{"stat": "under_crushed", "target": 60, "label": "Crush 60 cars below"},
-				{"stat": "under.belongings", "target": 55, "label": "Clear out 55 people's things"},
-				{"stat": "under_earned", "target": 3000000, "stretch": 3400000, "stretch_event": "uc_stretch_2", "label": "Earn ${target} below"}
+				{"stat": "under_crushed", "target": 26, "label": "Crush 26 cars below"},
+				{"stat": "under.belongings", "target": 26, "label": "Clear out 26 people's things"},
+				{"stat": "under_earned", "target": 1350000, "stretch": 1500000, "stretch_event": "uc_stretch_2", "label": "Earn ${target} below"}
 			]
 		}
 	]

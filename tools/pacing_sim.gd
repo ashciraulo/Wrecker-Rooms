@@ -9,7 +9,7 @@ extends SceneTree
 const AIM_PER_BOLT := 0.5        # finding and aiming at the next bolt
 const AIM_PER_PART := 1.5        # walking around the car to the next part
 const WALK_TO_CHUTE := 10.0      # from an average bay to the Chute
-const YARD_WALK_TO_CHUTE := 13.0 # the yard is bigger; the Chute is in the middle
+const YARD_WALK_TO_CHUTE := 42.0 # yard bay to its doorway, the hallway, and on to the Workshop Chute
 const YARD_ARRIVAL := 30.0       # first walk out to the Back Lot and a look round
 const RUN_SPEED := 6.0           # empty-handed
 const PICKUP_DEPOSIT := 1.5      # picking up and feeding the Chute, per trip
@@ -19,18 +19,18 @@ const HOLD_TO_SCRAP := 1.0
 ## Shopping happens between shifts only. The sim buys in this priority order and saves
 ## up for the first thing it can't afford yet, rather than frittering cash on cheap items.
 ## Back Lot items are only offered once the Workshop is done; the key goes first then.
-const BUY_ORDER := [&"dual_spanners", &"engine_hoist", &"ratchet", &"back_lot_key", &"dual_ratchets", &"flatbed_cart",
-	&"coffee", &"sack_trolley", &"gofer", &"yard_gofer", &"yard_crane", &"longer_shifts", &"gofer", &"gofer_speed",
+const BUY_ORDER := [&"dual_spanners", &"engine_hoist", &"ratchet", &"back_lot_key", &"dual_ratchets", &"sack_trolley",
+	&"gofer", &"yard_gofer", &"yard_crane", &"flatbed_cart", &"yard_gofer", &"coffee", &"gofer", &"longer_shifts", &"gofer_speed",
 	&"coffee_strength", &"overdrive", &"longer_shifts", &"coffee_duration", &"gofer", &"gofer_speed",
 	&"overdrive_strength", &"overdrive_duration"]
 ## Back Lot cars, in the order the sim meets them (roughly the yard's 62/38 saloon/ute mix).
 const YARD_CARS := [&"saloon", &"ute", &"saloon", &"saloon", &"ute", &"saloon", &"ute", &"saloon"]
 const CLOCK_TRIP := 12.0         # walking to the time clock and back to the cars
-const YARD_CLOCK_TRIP := 50.0    # from the yard: through the office door to the Workshop's clock and back
+const YARD_CLOCK_TRIP := 80.0    # from the yard: down the hallway to the Workshop's clock and back
 ## Gofers: a round trip is out and back plus handling. The player leaves a part to the
 ## Gofers if one will be free within this many seconds, otherwise carries it.
 const GOFER_TRIP_DISTANCE := 2.0 * 11.0
-const YARD_GOFER_TRIP_DISTANCE := 2.0 * 14.0
+const YARD_GOFER_TRIP_DISTANCE := 2.0 * 44.0  # Gofers park in the Workshop and walk the hallway
 const GOFER_HANDLING := 1.0
 const GOFER_WAIT := 25.0
 const MAX_MINUTES := 300.0
@@ -88,6 +88,7 @@ func _run() -> void:
 	_log("Workshop sets took %d min; Back Lot sets took %d min (%d yard cars)" % [int(workshop_done_at / 60.0), int((t - workshop_done_at) / 60.0), yard_cars])
 	_log("Finished on day %d: %d cars stripped, $%d earned, %d by Gofers, quotas %s" % [gs.day, cars, gs.get_stat(&"earned"),
 		gs.get_stat(&"gofer_deliveries"), "all done" if not _in_sim_areas() else "NOT done"])
+	_log("Cash at the end: $%d (the Showroom key is $%d)" % [gs.cash, gs.price_of(&"showroom_key")])
 	print("\n".join(log_lines))
 	quit()
 
@@ -164,7 +165,8 @@ func _strip_car(car: CarDef) -> void:
 
 
 func _hand_to_gofer(p: PartDef) -> bool:
-	var pool := yard_gofer_free if in_yard else gofer_free
+	# One pool: every Gofer roams to wherever the player is working (Workshop.sync_gofers).
+	var pool := gofer_free
 	if p.weight == PartDef.Weight.HEAVY or pool.is_empty():
 		return false
 	var best := 0
@@ -175,7 +177,10 @@ func _hand_to_gofer(p: PartDef) -> bool:
 		return false
 	var start := maxf(t, pool[best])
 	var speed: float = 2.2 * (1.0 + 0.3 * gs.level(&"gofer_speed")) * gs.powerup_multiplier(&"overdrive")
-	pool[best] = start + (YARD_GOFER_TRIP_DISTANCE if in_yard else GOFER_TRIP_DISTANCE) / speed + GOFER_HANDLING
+	var trip: float = YARD_GOFER_TRIP_DISTANCE if in_yard else GOFER_TRIP_DISTANCE
+	if gs.owns(&"gofer_warp"):
+		trip *= 0.5  # the part warps to the Chute; the Gofer only walks out
+	pool[best] = start + trip / speed + GOFER_HANDLING
 	pending.append([pool[best], p, in_yard])
 	return true
 
@@ -219,7 +224,13 @@ func _use_powerups() -> void:
 
 func _shop() -> void:
 	var offered: Array = gs.shop_items().map(func(i): return i.id)
-	for id in BUY_ORDER:
+	# What the board asks you to buy comes first (a player reads the board).
+	var wanted: Array = []
+	for task in gs.current_quota().get("tasks", []):
+		var stat := String(task.stat)
+		if stat.begins_with("owned.") and gs.get_stat(StringName(stat)) < gs.task_target(task):
+			wanted.append(StringName(stat.substr(6)))
+	for id in wanted + BUY_ORDER:
 		if id in offered and not gs.is_maxed(id) and not gs.can_buy(id):
 			break  # save up for this one
 		if id in offered and gs.can_buy(id):
@@ -230,6 +241,6 @@ func _shop() -> void:
 			if id == &"gofer":
 				gofer_free.append(t)
 			elif id == &"yard_gofer":
-				yard_gofer_free.append(t)
+				gofer_free.append(t)
 			offered = gs.shop_items().map(func(i): return i.id)
 	t += SHOP_TRIP

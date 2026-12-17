@@ -31,32 +31,32 @@ const AREAS := {
 	"showroom": {
 		"cars": {&"demo_saloon": 0.6, &"demo_ute": 0.4}, "bays": 8, "walk": 52.0, "clock": 45.0,
 		"rule_every": 170.0, "rule_cost": 22.0, "stuck": &"crowbar", "respawn": &"showroom_plinths", "respawn_base": 12.0,
-		"day": 22, "over": 1500,
+		"day": 22, "over": 1000,
 		"owned": {&"spanner": 1, &"dual_spanners": 1, &"ratchet": 1, &"dual_ratchets": 1, &"engine_hoist": 1,
 			&"sack_trolley": 1, &"flatbed_cart": 1, &"back_lot_key": 1, &"gofer": 3, &"gofer_speed": 3, &"yard_gofer": 4,
 			&"yard_crane": 1, &"longer_shifts": 4, &"coffee": 1, &"coffee_strength": 2, &"coffee_duration": 2,
 			&"overdrive": 1, &"overdrive_strength": 2, &"overdrive_duration": 2},
-		"buy": [&"showroom_key", &"crowbar", &"showroom_plinths", &"showroom_plinths"],
+		"buy": [&"showroom_key", &"crowbar", &"showroom_plinths", &"gofer_warp", &"showroom_plinths"],
 	},
 	"quarters": {
 		"cars": {&"staff_saloon": 0.55, &"staff_ute": 0.45}, "bays": 9, "walk": 48.0, "clock": 45.0,
 		"rule_every": 170.0, "rule_cost": 14.0, "stuck": &"", "respawn": &"night_porters", "respawn_base": 12.0,
-		"day": 40, "over": 8000,
+		"day": 32, "over": 8000,
 		"owned": {&"spanner": 1, &"dual_spanners": 1, &"ratchet": 1, &"dual_ratchets": 1, &"rattle_gun": 1, &"engine_hoist": 1,
 			&"sack_trolley": 1, &"flatbed_cart": 1, &"back_lot_key": 1, &"showroom_key": 1, &"crowbar": 1, &"showroom_plinths": 2,
-			&"wash_bay_key": 1, &"angle_grinder": 1, &"grinder_discs": 3, &"wash_gofer": 4, &"wash_arm": 9, &"arm_speed": 3,
-			&"wash_feeder": 2, &"gofer": 3, &"gofer_speed": 3, &"yard_gofer": 4, &"yard_crane": 1, &"longer_shifts": 4,
+			&"wash_bay_key": 1, &"angle_grinder": 1, &"grinder_discs": 3, &"wash_gofer": 3, &"wash_arm": 4, &"arm_speed": 3,
+			&"wash_feeder": 2, &"gofer_warp": 1, &"gofer": 3, &"gofer_speed": 3, &"yard_gofer": 4, &"yard_crane": 1, &"longer_shifts": 4,
 			&"coffee": 1, &"coffee_strength": 2, &"coffee_duration": 2, &"overdrive": 1, &"overdrive_strength": 2, &"overdrive_duration": 2},
 		"buy": [&"quarters_key", &"parts_magnet", &"night_porters", &"night_porters"],
 	},
 	"pipeworks": {
 		"cars": {&"boiler_saloon": 0.55, &"boiler_ute": 0.45}, "bays": 9, "walk": 58.0, "clock": 50.0,
 		"rule_every": 170.0, "rule_cost": 24.0, "stuck": &"angle_grinder", "respawn": &"service_rails", "respawn_base": 12.0,
-		"day": 70, "over": 40000,
+		"day": 38, "over": 40000,
 		"owned": {&"spanner": 1, &"dual_spanners": 1, &"ratchet": 1, &"dual_ratchets": 1, &"rattle_gun": 1, &"engine_hoist": 1,
 			&"sack_trolley": 1, &"flatbed_cart": 1, &"back_lot_key": 1, &"showroom_key": 1, &"crowbar": 1, &"showroom_plinths": 2,
 			&"wash_bay_key": 1, &"angle_grinder": 1, &"grinder_discs": 3, &"wash_gofer": 4, &"wash_arm": 9, &"arm_speed": 3,
-			&"wash_feeder": 2, &"quarters_key": 1, &"parts_magnet": 1, &"night_porters": 2, &"undercroft_key": 1,
+			&"wash_feeder": 2, &"gofer_warp": 1, &"quarters_key": 1, &"parts_magnet": 1, &"night_porters": 2, &"undercroft_key": 1,
 			&"torch_battery": 3, &"under_gofer": 4, &"lift_line": 2, &"gofer": 3, &"gofer_speed": 3, &"yard_gofer": 4,
 			&"yard_crane": 1, &"longer_shifts": 4, &"coffee": 1, &"coffee_strength": 2, &"coffee_duration": 2,
 			&"overdrive": 1, &"overdrive_strength": 2, &"overdrive_duration": 2},
@@ -286,7 +286,9 @@ func _tick() -> void:
 			if p.weight != PartDef.Weight.HEAVY:
 				loose.erase(p)
 				var speed: float = 2.2 * (1.0 + 0.3 * gs.level(&"gofer_speed")) * gs.powerup_multiplier(&"overdrive")
-				gofer_free[gi] = t + 2.0 * cfg.walk / speed + GOFER_HANDLING
+				# With gofer_warp the part goes straight down the Chute: the Gofer only walks out.
+				var trip: float = (1.0 if gs.owns(&"gofer_warp") else 2.0) * cfg.walk
+				gofer_free[gi] = t + trip / speed + GOFER_HANDLING
 				pending.append([gofer_free[gi], p])
 				break
 	if shift_t >= next_rule:

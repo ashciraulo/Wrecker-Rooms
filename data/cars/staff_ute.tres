@@ -1,0 +1,279 @@
+[gd_resource type="Resource" script_class="CarDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/part_def.gd" id="1_0sp3n"]
+[ext_resource type="Script" path="res://scripts/data/car_def.gd" id="2_2ldbt"]
+
+[sub_resource type="Resource" id="Resource_y5d4v"]
+script = ExtResource("1_0sp3n")
+id = &"wheel_fl"
+display_name = "Wheel"
+shape = "wheel"
+size = Vector3(0.74, 0.74, 0.25)
+position = Vector3(1.58, 0.37, -0.92)
+color = Color(0.12, 0.12, 0.13, 1)
+value = 840
+bolts = PackedVector3Array(0.07071068, 0.07071068, -0.125, -0.04539905, 0.08910065, -0.125, -0.09876884, -0.015643446, -0.125, -0.015643446, -0.09876884, -0.125, 0.08910065, -0.04539905, -0.125)
+bolt_normal = Vector3(0, 0, -1)
+requires = PackedStringArray()
+category = &"wheels"
+
+[sub_resource type="Resource" id="Resource_f7b63"]
+script = ExtResource("1_0sp3n")
+id = &"wheel_fr"
+display_name = "Wheel"
+shape = "wheel"
+size = Vector3(0.74, 0.74, 0.25)
+position = Vector3(1.58, 0.37, 0.92)
+color = Color(0.12, 0.12, 0.13, 1)
+value = 840
+bolts = PackedVector3Array(0.07071068, 0.07071068, 0.125, -0.04539905, 0.08910065, 0.125, -0.09876884, -0.015643446, 0.125, -0.015643446, -0.09876884, 0.125, 0.08910065, -0.04539905, 0.125)
+bolt_normal = Vector3(0, 0, 1)
+requires = PackedStringArray()
+category = &"wheels"
+
+[sub_resource type="Resource" id="Resource_t4fu5"]
+script = ExtResource("1_0sp3n")
+id = &"wheel_rl"
+display_name = "Wheel"
+shape = "wheel"
+size = Vector3(0.74, 0.74, 0.25)
+position = Vector3(-1.58, 0.37, -0.92)
+color = Color(0.12, 0.12, 0.13, 1)
+value = 840
+bolts = PackedVector3Array(0.07071068, 0.07071068, -0.125, -0.04539905, 0.08910065, -0.125, -0.09876884, -0.015643446, -0.125, -0.015643446, -0.09876884, -0.125, 0.08910065, -0.04539905, -0.125)
+bolt_normal = Vector3(0, 0, -1)
+requires = PackedStringArray()
+category = &"wheels"
+
+[sub_resource type="Resource" id="Resource_byt83"]
+script = ExtResource("1_0sp3n")
+id = &"wheel_rr"
+display_name = "Wheel"
+shape = "wheel"
+size = Vector3(0.74, 0.74, 0.25)
+position = Vector3(-1.58, 0.37, 0.92)
+color = Color(0.12, 0.12, 0.13, 1)
+value = 840
+bolts = PackedVector3Array(0.07071068, 0.07071068, 0.125, -0.04539905, 0.08910065, 0.125, -0.09876884, -0.015643446, 0.125, -0.015643446, -0.09876884, 0.125, 0.08910065, -0.04539905, 0.125)
+bolt_normal = Vector3(0, 0, 1)
+requires = PackedStringArray()
+category = &"wheels"
+
+[sub_resource type="Resource" id="Resource_tm8ir"]
+script = ExtResource("1_0sp3n")
+id = &"front_door_l"
+display_name = "Front door"
+size = Vector3(1.34, 0.49, 0.06)
+position = Vector3(0.31, 0.795, -0.94)
+color = Color(0.48, 0.44, 0.36, 1)
+value = 735
+bolts = PackedVector3Array(0.61, 0.147, -0.03, 0.61, -0.147, -0.03)
+bolt_normal = Vector3(0, 0, -1)
+requires = PackedStringArray()
+category = &"doors"
+
+[sub_resource type="Resource" id="Resource_gxdj0"]
+script = ExtResource("1_0sp3n")
+id = &"front_door_r"
+display_name = "Front door"
+size = Vector3(1.34, 0.49, 0.06)
+position = Vector3(0.31, 0.795, 0.94)
+color = Color(0.48, 0.44, 0.36, 1)
+value = 735
+bolts = PackedVector3Array(0.61, 0.147, 0.03, 0.61, -0.147, 0.03)
+bolt_normal = Vector3(0, 0, 1)
+requires = PackedStringArray()
+category = &"doors"
+
+[sub_resource type="Resource" id="Resource_tga5v"]
+script = ExtResource("1_0sp3n")
+id = &"bonnet"
+display_name = "Bonnet"
+size = Vector3(1.385, 0.05, 1.7)
+position = Vector3(1.7525, 1.065, 0)
+color = Color(0.48, 0.44, 0.36, 1)
+value = 945
+bolts = PackedVector3Array(-0.5925, 0.025, -0.71, -0.5925, 0.025, 0.71)
+requires = PackedStringArray()
+category = &"panels"
+
+[sub_resource type="Resource" id="Resource_sxilw"]
+script = ExtResource("1_0sp3n")
+id = &"tailgate"
+display_name = "Tailgate"
+size = Vector3(0.06, 0.42, 1.66)
+position = Vector3(-2.435, 0.71, 0)
+color = Color(0.48, 0.44, 0.36, 1)
+value = 840
+bolts = PackedVector3Array(-0.03, -0.13, -0.66, -0.03, -0.13, 0.66)
+bolt_normal = Vector3(-1, 0, 0)
+requires = PackedStringArray()
+category = &"panels"
+
+[sub_resource type="Resource" id="Resource_unh1w"]
+script = ExtResource("1_0sp3n")
+id = &"toolbox"
+display_name = "Tray toolbox"
+size = Vector3(0.45, 0.4, 1.46)
+position = Vector3(-0.68, 0.7, 0)
+color = Color(0.62, 0.64, 0.66, 1)
+value = 1680
+bolts = PackedVector3Array(0.12, 0.2, -0.56, 0.12, 0.2, 0.56)
+requires = PackedStringArray()
+category = &"boxes"
+
+[sub_resource type="Resource" id="Resource_c21g6"]
+script = ExtResource("1_0sp3n")
+id = &"front_bumper"
+display_name = "Front bumper"
+size = Vector3(0.15, 0.25, 1.88)
+position = Vector3(2.575, 0.6, 0)
+color = Color(0.2, 0.2, 0.2, 1)
+weight = 0
+value = 525
+bolts = PackedVector3Array(0.075, 0, -0.79, 0.075, 0, -0.26333332, 0.075, 0, 0.26333332, 0.075, 0, 0.79)
+bolt_normal = Vector3(1, 0, 0)
+requires = PackedStringArray("bull_bar")
+category = &"panels"
+
+[sub_resource type="Resource" id="Resource_roi3r"]
+script = ExtResource("1_0sp3n")
+id = &"rear_bumper"
+display_name = "Rear bumper"
+size = Vector3(0.15, 0.25, 1.88)
+position = Vector3(-2.575, 0.6, 0)
+color = Color(0.2, 0.2, 0.2, 1)
+weight = 0
+value = 525
+bolts = PackedVector3Array(-0.075, 0, -0.79, -0.075, 0, -0.26333332, -0.075, 0, 0.26333332, -0.075, 0, 0.79)
+bolt_normal = Vector3(-1, 0, 0)
+requires = PackedStringArray()
+category = &"panels"
+
+[sub_resource type="Resource" id="Resource_7uys5"]
+script = ExtResource("1_0sp3n")
+id = &"bull_bar"
+display_name = "Bull bar"
+size = Vector3(0.1, 0.6, 1.62)
+position = Vector3(2.755, 0.85, 0)
+color = Color(0.55, 0.56, 0.58, 1)
+value = 1260
+bolts = PackedVector3Array(0.05, -0.2, -0.6, 0.05, -0.2, 0.6, 0.05, 0.2, -0.6, 0.05, 0.2, 0.6)
+bolt_normal = Vector3(1, 0, 0)
+requires = PackedStringArray()
+category = &"panels"
+
+[sub_resource type="Resource" id="Resource_vhnxn"]
+script = ExtResource("1_0sp3n")
+id = &"radiator"
+display_name = "Radiator"
+size = Vector3(0.1, 0.4, 1.32)
+position = Vector3(2.375, 0.79, 0)
+color = Color(0.3, 0.3, 0.3, 1)
+weight = 0
+value = 945
+bolts = PackedVector3Array(0.05, 0.15, -0.45, 0.05, 0.15, 0.45, 0.05, -0.15, -0.45, 0.05, -0.15, 0.45)
+bolt_normal = Vector3(1, 0, 0)
+requires = PackedStringArray("front_bumper", "bonnet")
+category = &"engine_bay"
+
+[sub_resource type="Resource" id="Resource_1dirk"]
+script = ExtResource("1_0sp3n")
+id = &"battery"
+display_name = "Battery"
+size = Vector3(0.25, 0.2, 0.2)
+position = Vector3(1.8125, 0.65, 0.58)
+color = Color(0.15, 0.15, 0.15, 1)
+weight = 0
+value = 735
+bolts = PackedVector3Array(-0.08, 0.1, 0, 0.08, 0.1, 0)
+requires = PackedStringArray("bonnet")
+category = &"engine_bay"
+
+[sub_resource type="Resource" id="Resource_ir1mm"]
+script = ExtResource("1_0sp3n")
+id = &"alternator"
+display_name = "Alternator"
+size = Vector3(0.18, 0.16, 0.14)
+position = Vector3(1.9425, 0.825, 0.33)
+color = Color(0.55, 0.55, 0.5, 1)
+weight = 0
+value = 1155
+bolts = PackedVector3Array(-0.05, 0.08, 0, 0.05, 0.08, 0)
+requires = PackedStringArray("bonnet")
+category = &"engine_bay"
+
+[sub_resource type="Resource" id="Resource_mcgdb"]
+script = ExtResource("1_0sp3n")
+id = &"cat"
+display_name = "Catalytic converter"
+shape = "pipe"
+size = Vector3(0.42, 0.17, 0.17)
+position = Vector3(1.7125, 0.67, -0.68)
+color = Color(0.62, 0.6, 0.56, 1)
+weight = 0
+value = 3150
+bolts = PackedVector3Array(-0.13, 0.085, 0, 0.13, 0.085, 0)
+requires = PackedStringArray("bonnet")
+category = &"cats"
+
+[sub_resource type="Resource" id="Resource_ivoe4"]
+script = ExtResource("1_0sp3n")
+id = &"engine"
+display_name = "Engine block"
+size = Vector3(0.7, 0.5, 0.8)
+position = Vector3(1.7125, 0.75, -0.15)
+color = Color(0.35, 0.33, 0.3, 1)
+weight = 2
+value = 5040
+bolts = PackedVector3Array(-0.26999998, 0.25, -0.3, -0.26999998, 0.25, 0.3, -0.089999996, 0.25, -0.3, -0.089999996, 0.25, 0.3, 0.089999996, 0.25, -0.3, 0.089999996, 0.25, 0.3, 0.26999998, 0.25, -0.3, 0.26999998, 0.25, 0.3)
+requires = PackedStringArray("bonnet", "radiator", "battery", "alternator", "cat")
+needs_upgrade = &"engine_hoist"
+category = &"engines"
+
+[sub_resource type="Resource" id="Resource_nhfsh"]
+script = ExtResource("1_0sp3n")
+id = &"bench"
+display_name = "Bench seat"
+shape = "seat"
+size = Vector3(0.5, 0.75, 1.42)
+position = Vector3(0.02, 0.875, 0)
+color = Color(0.3, 0.27, 0.22, 1)
+value = 1260
+bolts = PackedVector3Array(0.18, -0.15, -0.56, 0.18, -0.15, 0.56, -0.05, -0.15, -0.56, -0.05, -0.15, 0.56)
+requires = PackedStringArray("front_door_l")
+category = &"seats"
+
+[sub_resource type="Resource" id="Resource_mu2ph"]
+script = ExtResource("1_0sp3n")
+id = &"exhaust"
+display_name = "Exhaust"
+shape = "pipe"
+size = Vector3(1.2, 0.1, 0.1)
+position = Vector3(-2.025, 0.28, 0.45)
+color = Color(0.5, 0.45, 0.4, 1)
+value = 630
+bolts = PackedVector3Array(-0.54, 0.05, 0)
+requires = PackedStringArray("rear_bumper")
+category = &"exhaust"
+
+[resource]
+script = ExtResource("2_2ldbt")
+id = &"staff_ute"
+display_name = "Staff ute"
+body_color = Color(0.48, 0.44, 0.36, 1)
+shell_boxes = PackedVector3Array(0, 0.45, 0, 4.85, 0.1, 1.76, 0.85, 0.94, 0, 0.15, 0.2, 1.62, 1, 0.745, 0, 0.06, 0.59, 1.7, -0.38, 1.025, 0, 0.06, 1.15, 1.7, 0.285, 1.6, 0, 1.27, 0.06, 1.72, 1.7025, 0.9, -0.87, 1.405, 0.28, 0.06, -1.4075, 0.84, -0.87, 1.995, 0.16, 0.06, 0.31, 0.51, -0.87, 1.38, 0.12, 0.06, 0.9, 1.32, -0.87, 0.08, 0.56, 0.06, -0.36, 1.32, -0.87, 0.08, 0.56, 0.06, 1.7025, 0.9, 0.87, 1.405, 0.28, 0.06, -1.4075, 0.84, 0.87, 1.995, 0.16, 0.06, 0.31, 0.51, 0.87, 1.38, 0.12, 0.06, 0.9, 1.32, 0.87, 0.08, 0.56, 0.06, -0.36, 1.32, 0.87, 0.08, 0.56, 0.06)
+parts = Array[ExtResource("1_0sp3n")]([SubResource("Resource_y5d4v"), SubResource("Resource_f7b63"), SubResource("Resource_t4fu5"), SubResource("Resource_byt83"), SubResource("Resource_tm8ir"), SubResource("Resource_gxdj0"), SubResource("Resource_tga5v"), SubResource("Resource_sxilw"), SubResource("Resource_unh1w"), SubResource("Resource_c21g6"), SubResource("Resource_roi3r"), SubResource("Resource_7uys5"), SubResource("Resource_vhnxn"), SubResource("Resource_1dirk"), SubResource("Resource_ir1mm"), SubResource("Resource_mcgdb"), SubResource("Resource_ivoe4"), SubResource("Resource_nhfsh"), SubResource("Resource_mu2ph")])
+shell_value = 1890
+body = {
+"belt_y": 1.04,
+"cabin_front": 1.0,
+"cabin_rear": -0.38,
+"floor_y": 0.45,
+"length": 5.05,
+"roof_y": 1.6,
+"style": "ute",
+"wheel_r": 0.37,
+"wheelbase": 1.58,
+"width": 1.82
+}

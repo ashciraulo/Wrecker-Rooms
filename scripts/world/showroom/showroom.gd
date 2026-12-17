@@ -26,7 +26,7 @@ const ROWS := 5
 const HEIGHT := 3.0
 const WALL := 0.16
 const DOOR_W := 1.8
-const DOOR_H := 2.3
+const DOOR_H := 2.4
 const ENTRY_CELL := Vector2i(2, 4)
 ## Cells with a car on a plinth, in bay order.
 const CAR_CELLS: Array[Vector2i] = [Vector2i(1, 3), Vector2i(3, 3), Vector2i(0, 1), Vector2i(2, 2),

@@ -7,6 +7,8 @@ signal work_progress(value: float, active: bool)
 signal hands_changed
 
 const REACH := 2.4
+## With the parts magnet, loose parts can be picked up from this far.
+const MAGNET_REACH := 7.0
 const WALK := 4.0
 const SPRINT := 6.5
 const ACCEL := 12.0
@@ -201,6 +203,8 @@ func _resolve(collider: Object) -> Object:
 func _update_target() -> void:
 	var hit := _ray()
 	var target := _resolve(hit.get("collider")) if not hit.is_empty() else null
+	if target == null and GameState.owns(&"parts_magnet"):
+		target = _magnet_target()
 	# Looking at an attached part's body counts as looking at its nearest workable bolt.
 	if target is Part and target.attached:
 		var nearest := _nearest_bolt(target, hit.position)
@@ -211,6 +215,18 @@ func _update_target() -> void:
 	if prompt != _prompt:
 		_prompt = prompt
 		target_changed.emit(prompt)
+
+
+## A loose part further off than REACH, in reach of the parts magnet.
+func _magnet_target() -> Part:
+	var from := camera.global_position
+	var to := from - camera.global_basis.z * MAGNET_REACH
+	var q := PhysicsRayQueryParameters3D.create(from, to, Greybox.LAYER_WORLD | Greybox.LAYER_LOOSE, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return null
+	var c = hit.get("collider")
+	return c if c is Part and not c.attached else null
 
 
 func _nearest_bolt(part: Part, point: Vector3) -> Bolt:

@@ -58,6 +58,11 @@ const UPGRADE_PATHS := [
 	"res://data/upgrades/wash_arm.tres",
 	"res://data/upgrades/grinder_discs.tres",
 	"res://data/upgrades/arm_speed.tres",
+	# Area 5, the Staff Quarters
+	"res://data/upgrades/quarters_key.tres",
+	"res://data/upgrades/parts_magnet.tres",
+	"res://data/upgrades/night_porters.tres",
+	# Area 6, the Undercroft
 	"res://data/upgrades/undercroft_key.tres",
 	"res://data/upgrades/torch_battery.tres",
 	"res://data/upgrades/under_gofer.tres",
@@ -75,6 +80,7 @@ const POWERUP_PATHS := [
 const QUOTA_PATHS := {"workshop": "res://data/quotas/workshop.json", "back_lot": "res://data/quotas/back_lot.json",
 	"showroom": "res://data/quotas/showroom.json",
 	"wash_bay": "res://data/quotas/wash_bay.json",
+	"quarters": "res://data/quotas/quarters.json",
 	"undercroft": "res://data/quotas/undercroft.json",
 	"assembly": "res://data/quotas/assembly.json"}
 

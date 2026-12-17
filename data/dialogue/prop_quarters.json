@@ -1,0 +1,44 @@
+{
+	"_comment": "Prop's PA lines for the Staff Quarters. Act 5: 'Why go home? Everything you need is here.' Erasing the line between work and home. Prop is warm, practical, and has already moved your things in. Each key is an event; lines play in order.",
+	"bought_quarters_key": [
+		"The Staff Quarters! You've been working so hard. You deserve somewhere to rest.",
+		"The door's on the front wall. Your things are already there. I took the liberty."
+	],
+	"enter_quarters": [
+		"Home sweet home. Lockers, showers, a bed. Everything you need.",
+		"No commute! Think of the time you'll save. Think of what you'll do with it. Work, I expect.",
+		"Oh, and listen out for the whistle. We do a head count. Families do."
+	],
+	"your_locker": [
+		"That's yours. Your overalls, your spare socks, a photo of someone. I assumed they were yours too."
+	],
+	"bought_parts_magnet": [
+		"A magnet. Now you don't even have to walk over. Stay right where you are."
+	],
+	"bought_night_porters": [
+		"Night porters. They'll bring cars in while you sleep. You won't see them. Don't look for them."
+	],
+	"roll_call_intro": [
+		"Roll call! Find a number on the floor and stand on it. Any number. Quick as you can.",
+		"Then keep still while we count. Still. Like a good night's sleep."
+	],
+	"quarters_quota_1_done": [
+		"Settling in nicely. I've put your name down for the next rota. And the one after."
+	],
+	"quarters_stretch_1": [
+		"The rota's been extended. Nobody was using those hours anyway."
+	],
+	"quarters_quota_2_done": [
+		"Present and correct. I do love a full head count. It's never quite full, mind."
+	],
+	"quarters_quota_3_done": [
+		"Nights went well. Days went well. They're the same now. Easier for everyone."
+	],
+	"quarters_stretch_2": [
+		"Two more. Then bed. Then two more."
+	],
+	"quarters_quota_4_done": [
+		"You've really made it your own here. The Undercroft key is in the catalogue.",
+		"Don't worry about packing. You won't need to. You'll be back every night."
+	]
+}

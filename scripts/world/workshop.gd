@@ -271,7 +271,10 @@ func _add_areas() -> void:
 	var wash := add_area(WashBay.new()) as WashBay
 	wash.build_back_lot_door()
 
-	# Area 4, the Undercroft:
+	# Area 5, the Staff Quarters:
+	var quarters := add_area(Quarters.new()) as Quarters
+	quarters.build_temp_doors()
+	# Area 6, the Undercroft:
 	add_area(Undercroft.new())
 	# Area 5, the Assembly:
 	add_area(Assembly.new())
@@ -284,7 +287,9 @@ func _add_area_horror() -> void:
 	# Area 4, the Wash Bay:
 	add_child(WashBayHorror.new(self, get_area(&"wash_bay")))
 
-	# Area 4, the Undercroft:
+	# Area 5, the Staff Quarters:
+	add_child(QuartersHorror.new(self, get_area(&"quarters")))
+	# Area 6, the Undercroft:
 	add_child(UndercroftHorror.new(self, get_area(&"undercroft")))
 	# Area 5, the Assembly:
 	add_child(AssemblyHorror.new(self, get_area(&"assembly")))
@@ -314,6 +319,8 @@ func area_at(pos: Vector3) -> StringName:
 static func area_id_at(pos: Vector3) -> StringName:
 	if pos.x < -140.0 and pos.z < -140.0:
 		return &"showroom"
+	if pos.x > 140.0 and pos.z < -140.0:
+		return &"quarters"
 	if pos.x < -140.0:
 		return &"back_lot"
 	if pos.z < -140.0:

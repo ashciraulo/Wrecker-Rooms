@@ -36,6 +36,16 @@ const YARD_SHOTS := [
 ]
 ## Views in areas 3 onwards, keyed by area id; positions in that area's space.
 const AREA_SHOTS := {
+	"quarters": [
+		["arrive", Vector3(0.0, 0.1, 22.5), 0.0, -2.0],
+		["corridor", Vector3(0.0, 0.1, 12.0), 0.0, -2.0],
+		["dorm", Vector3(-4.0, 0.1, -2.0), 120.0, -8.0],
+		["showers", Vector3(-3.5, 0.1, -20.5), 120.0, -10.0],
+		["canteen", Vector3(4.0, 0.1, 2.0), -60.0, -6.0],
+		["loop", Vector3(0.0, 0.1, -50.0), 0.0, -2.0],
+		["lockers", Vector3(-4.0, 0.1, 14.0), 110.0, -6.0],
+		["end_room", Vector3(0.0, 0.1, -105.0), 0.0, -8.0],
+	],
 	"showroom": [
 		["arrive", Vector3(-4.0, 0.1, 18.5), 0.0, -2.0],
 		["entrance_back", Vector3(-4.0, 0.1, 14.0), 180.0, 2.0],

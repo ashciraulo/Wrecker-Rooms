@@ -609,6 +609,12 @@ func powerup_multiplier(id: StringName) -> float:
 	return powerup_strength(id) if powerup_time.has(id) else 1.0
 
 
+## True while any powerup is running. Area rules and detours hold off until it's over, so a
+## powerup isn't spent dodging the crane or lost in a hallway.
+func any_powerup_active() -> bool:
+	return not powerup_time.is_empty()
+
+
 func can_use_powerup(id: StringName) -> bool:
 	return shift_active and owns(id) and not powerups_used.has(id) and get_powerup(id) != null
 

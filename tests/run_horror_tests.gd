@@ -22,7 +22,7 @@ func _run() -> void:
 			&"test_blackout_restores", &"test_overtime_clock_out_in_time", &"test_overtime_catches_player",
 			&"test_generated_sounds", &"test_radio_rule_spacing", &"test_overtime_peek_ducks_or_vanishes",
 			&"test_overtime_stand_and_cross", &"test_overtime_charge_is_harmless", &"test_lurker_gives_way_to_rule",
-			&"test_lurker_cues", &"test_sighting_every_shift"]:
+			&"test_lurker_cues", &"test_sighting_every_shift", &"test_rule_waits_for_powerup"]:
 		current = t
 		GameState.reset()
 		failed_reasons.clear()
@@ -548,4 +548,38 @@ func test_sighting_every_shift() -> void:
 	h._shift_clock = h.sighting_due
 	await get_tree().process_frame
 	check(h.sightings_this_shift == 1 and h.sighting_due == INF, "no second one booked on top")
+	await _free(ws)
+
+
+## A rule never starts while Coffee or Overdrive is running, waits a little after it ends,
+## and is dropped if it's been held into the last stretch of the shift.
+func test_rule_waits_for_powerup() -> void:
+	var ws = await _workshop()
+	var h: WorkshopHorror = ws.get_node("Horror")
+	var rule := h.radio_rule
+	GameState.day = 3
+	GameState.start_shift()
+	GameState.powerup_time[&"coffee"] = 5.0
+	rule.schedule_in(0.0)
+	await _wait(0.3)
+	check(not rule.active and h.radio.is_on, "no outage while a powerup is running")
+	GameState.powerup_time.clear()
+	await _wait(0.3)
+	check(not rule.active, "still waits just after the powerup ends")
+	rule._since_powerup = rule.powerup_grace
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(rule.active, "comes up once the grace is over")
+	rule.interact(null)
+	# Held into the end of the shift: dropped rather than landing on the clock-out.
+	rule._last_end = -INF
+	GameState.powerup_time[&"coffee"] = 5.0
+	rule.schedule_in(0.0)
+	await get_tree().process_frame
+	GameState.powerup_time.clear()
+	rule._since_powerup = INF
+	GameState.shift_time_left = rule.end_margin * 0.4
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(not rule.active and rule._schedule.is_empty(), "a rule held to the last stretch is dropped")
 	await _free(ws)

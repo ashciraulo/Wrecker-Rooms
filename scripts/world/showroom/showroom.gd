@@ -519,6 +519,15 @@ func set_eotw_wrong(on: bool) -> void:
 		eotw.material_override = _mat("eotw_other" if on else "eotw_you")
 
 
+## Where the backrooms pockets may cut a doorway (LiminalLook): only the outer walls (the
+## inner ones move and are rebuilt), and not the entrance wall.
+func liminal_ok(local_pos: Vector3) -> bool:
+	var hx := COLS * CELL / 2.0
+	var hz := ROWS * CELL / 2.0
+	var on_outer := absf(absf(local_pos.x) - hx) < 1.0 or absf(local_pos.z + hz) < 1.0
+	return on_outer
+
+
 # --- Save -------------------------------------------------------------------------------------
 
 func _save_extra() -> Dictionary:

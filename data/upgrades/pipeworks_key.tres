@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"pipeworks_key"
+display_name = "The Pipeworks"
+price = 900000
+description = "A key on a ring of keys, all the same. The door is on the Workshop's right wall, near the back. Prop says the building needs looking after from the inside."
+max_level = 1
+price_growth = 1.0
+requires = &""
+min_quota = 0
+min_area = "pipeworks"

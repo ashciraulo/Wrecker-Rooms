@@ -88,6 +88,12 @@ jobs:
           ~/godot/godot --headless res://tests/run_undercroft_tests.tscn 2>&1 | tee undercroft-tests.log
           ! grep -E "SCRIPT ERROR" undercroft-tests.log
 
+      - name: Run Pipeworks tests
+        run: |
+          set -o pipefail
+          ~/godot/godot --headless res://tests/run_pipeworks_tests.tscn 2>&1 | tee pipeworks-tests.log
+          ! grep -E "SCRIPT ERROR" pipeworks-tests.log
+
       - name: Run Assembly tests
         run: |
           set -o pipefail

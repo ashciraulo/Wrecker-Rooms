@@ -67,6 +67,11 @@ const UPGRADE_PATHS := [
 	"res://data/upgrades/torch_battery.tres",
 	"res://data/upgrades/under_gofer.tres",
 	"res://data/upgrades/lift_line.tres",
+	# Area 7, the Pipeworks
+	"res://data/upgrades/pipeworks_key.tres",
+	"res://data/upgrades/air_lines.tres",
+	"res://data/upgrades/service_rails.tres",
+	# Area 8, the Assembly
 	"res://data/upgrades/assembly_key.tres",
 	"res://data/upgrades/line_arm.tres",
 	"res://data/upgrades/line_gofer.tres",
@@ -82,6 +87,7 @@ const QUOTA_PATHS := {"workshop": "res://data/quotas/workshop.json", "back_lot":
 	"wash_bay": "res://data/quotas/wash_bay.json",
 	"quarters": "res://data/quotas/quarters.json",
 	"undercroft": "res://data/quotas/undercroft.json",
+	"pipeworks": "res://data/quotas/pipeworks.json",
 	"assembly": "res://data/quotas/assembly.json"}
 
 var tools: Array[ToolDef] = []
@@ -386,7 +392,15 @@ func cycle_tool(step: int) -> void:
 
 ## Seconds to remove one bolt with the given tool (Coffee speeds it up).
 func bolt_time(tool: ToolDef = get_tool()) -> float:
-	return BASE_BOLT_TIME / tool.speed / powerup_multiplier(&"coffee")
+	return BASE_BOLT_TIME / tool.speed / powerup_multiplier(&"coffee") / air_multiplier()
+
+
+## Air lines (bought in the Pipeworks) speed up every tool: +AIR_STEP per level.
+const AIR_STEP := 0.25
+
+
+func air_multiplier() -> float:
+	return 1.0 + AIR_STEP * level(&"air_lines")
 
 
 # --- Stats and quotas -------------------------------------------------------

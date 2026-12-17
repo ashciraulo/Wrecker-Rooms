@@ -467,6 +467,12 @@ func _physics_process(_delta: float) -> void:
 		loops += 1
 
 
+## Where the backrooms pockets may cut a doorway (LiminalLook): anywhere but the endless
+## corridor and its end room, which must stay seamless.
+func liminal_ok(local_pos: Vector3) -> bool:
+	return not (local_pos.z < LOOP_START + 1.0 and absf(local_pos.x) < CORR + 3.0)
+
+
 # --- Your locker ----------------------------------------------------------------------------
 
 func get_prompt(_player) -> String:

@@ -96,6 +96,29 @@ const BODIES := {
 			"bull_bar": 60, "radiator": 45, "battery": 35, "alternator": 55, "engine": 240,
 			"bench": 60, "exhaust": 30, "cat": 150, "toolbox": 80},
 	},
+	# Area 7, the Pipeworks: wedged into the service corridors, scalded, worth a fortune.
+	&"boiler_saloon": {
+		"display_name": "Scalded saloon", "style": "saloon", "color": Color(0.4, 0.3, 0.26), "value_scale": 140.0, "rust": 0.15,
+		"length": 4.7, "width": 1.78, "cabin_front": 0.9, "cabin_rear": -1.05,
+		"floor_y": 0.34, "belt_y": 0.94, "roof_y": 1.42,
+		"wheelbase": 1.45, "wheel_r": 0.32, "wheel_w": 0.22, "lugs": 4,
+		"engine": Vector3(0.6, 0.45, 0.7),
+		"shell_value": 60,
+		"values": {"wheel": 30, "front_door": 25, "rear_door": 22, "bonnet": 35, "boot_lid": 30,
+			"bumper": 20, "radiator": 35, "battery": 30, "alternator": 45, "engine": 160,
+			"seat": 20, "rear_seat": 30, "exhaust": 25, "cat": 120},
+	},
+	&"boiler_ute": {
+		"display_name": "Scalded ute", "style": "ute", "color": Color(0.5, 0.36, 0.28), "value_scale": 120.0, "rust": 0.15,
+		"length": 5.0, "width": 1.82, "cabin_front": 1.0, "cabin_rear": -0.36,
+		"floor_y": 0.45, "belt_y": 1.05, "roof_y": 1.6,
+		"wheelbase": 1.58, "wheel_r": 0.37, "wheel_w": 0.25, "lugs": 5,
+		"engine": Vector3(0.7, 0.5, 0.8),
+		"shell_value": 90,
+		"values": {"wheel": 40, "front_door": 35, "tailgate": 40, "bonnet": 45, "bumper": 25,
+			"bull_bar": 60, "radiator": 45, "battery": 35, "alternator": 55, "engine": 240,
+			"bench": 60, "exhaust": 30, "cat": 150, "toolbox": 80},
+	},
 	# The Assembly's cars: the same bodies, worn and personal, worth far more. value_scale
 	# multiplies every value (shell included). The area adds the name tags and lanyards.
 	&"line_saloon": {

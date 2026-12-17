@@ -123,6 +123,25 @@ func copy_of(pos: Vector3) -> int:
 	return 0
 
 
+## How far along the hallway a world position is: 0 at the Workshop's door, 1 at the
+## area's door, and the same number on both sides of the seam (it matches at the seam), so
+## it runs smoothly from one end of the walk to the other. Used to blend the sky and light.
+func progress(pos: Vector3) -> float:
+	var total := near_leg + far_leg + 2.0 * RUN
+	match copy_of(pos):
+		1:
+			return _along(near_xf.affine_inverse() * pos, near_leg) / total
+		2:
+			return 1.0 - _along(far_xf.affine_inverse() * pos, far_leg) / total
+	return 0.0
+
+
+## Metres walked from a copy's door, for a point in that copy's frame: down the leg, then
+## along the run (each part clamped, so it never jumps).
+func _along(l: Vector3, leg: float) -> float:
+	return clampf(-l.z, 0.0, leg) + clampf(l.x * turn, 0.0, RUN)
+
+
 ## World AABBs of both copies (for Workshop.area_at).
 func world_bounds() -> Array[AABB]:
 	return [near_xf * _local_bounds(near_leg), far_xf * _local_bounds(far_leg)]

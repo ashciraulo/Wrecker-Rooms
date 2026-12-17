@@ -14,6 +14,10 @@ const SPRINT := 6.5
 const ACCEL := 12.0
 const JUMP := 4.6
 const EYE := 1.6
+## How far the camera draws. Every area is fogged out well before this, and the nearest
+## other area is ~140 m away, so this stops the renderer drawing areas hundreds of metres
+## off behind walls (which it otherwise does whenever they're in front of you).
+const VIEW_DISTANCE := 120.0
 
 var mouse_sensitivity := 0.0025
 var pad_sensitivity := 3.0
@@ -58,6 +62,7 @@ func _ready() -> void:
 	camera.position.y = EYE
 	camera.fov = 75.0
 	camera.near = 0.03
+	camera.far = VIEW_DISTANCE
 	camera.current = true
 	add_child(camera)
 	hold_point = Node3D.new()

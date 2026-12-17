@@ -161,24 +161,17 @@ func owns_point(pos: Vector3) -> bool:
 	return absf(l.x) <= extent.x and absf(l.z) <= extent.y
 
 
-## Swaps sky, light, grade and ambience to match where the player is. Workshop.sync_areas()
+## Swaps ambience (and tells the area) to match where the player is. Sky, light and grade
+## are AreaLooks'. Workshop.sync_areas()
 ## calls the Back Lot's first (which resets everything to the Workshop's), then each area.
 func sync_player_area() -> void:
 	var p := workshop.player
 	var inside := p != null and workshop.area_at(p.global_position) == area_id
+	# Sky, grade and key light: Workshop.looks (AreaLooks) blends them down the hallway.
 	if inside:
-		var we := workshop.world_environment()
-		if we:
-			we.environment = env
-		var post := workshop.post_material()
-		if post:
-			for k in grade:
-				post.set_shader_parameter(k, grade[k])
 		var wa := workshop.get_node_or_null("Ambience") as WorkshopAmbience
 		if wa and wa.room_tone:
 			wa.room_tone.stream_paused = true
-	if key_light:
-		key_light.visible = inside
 	if ambience and ambience.has_method(&"set_active"):
 		ambience.set_active(inside)
 	if inside != player_inside:

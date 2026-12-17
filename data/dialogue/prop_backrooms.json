@@ -1,0 +1,41 @@
+{
+	"_comment": "Prop's PA lines for the backrooms layer (scripts/backrooms/). Each key is an event; lines play in order.",
+	"exit_hall_open": [
+		"Don't mind that door. It does that. Draughts."
+	],
+	"exit_hall_first": [
+		"Ah, no, no. That's not for you yet.",
+		"You'll see that door at the end of your contract. Not before."
+	],
+	"exit_hall_nag": [
+		"Not yet.",
+		"Shift's not over, sweetheart.",
+		"That door's for after. You've still got work to do.",
+		"You can't leave yet. You know that.",
+		"Where are you off to? The cars are back that way.",
+		"Long way to walk for nothing.",
+		"It's further than it looks. It's always further than it looks."
+	],
+	"exit_hall_insist": [
+		"You're still walking. Why are you still walking?",
+		"There's no outside to get to. Not today.",
+		"I'm docking this from your break. You don't get a break. I'm docking it anyway.",
+		"Turn around. The Workshop's right behind you. It always is.",
+		"Everybody tries it once. Everybody comes back."
+	],
+	"phantom_door": [
+		"That's not a door. Don't push on things that aren't doors."
+	],
+	"phantom_door_again": [
+		"It's a wall. Look again.",
+		"Painted on. Somebody's idea of a joke."
+	],
+	"detour_first": [
+		"Hm. That's not the usual way. Keep walking, you'll get there."
+	],
+	"detour_again": [
+		"Scenic route today.",
+		"The building's stretching its legs. Keep going.",
+		"Follow the signs. Or don't. They're not very good signs."
+	]
+}

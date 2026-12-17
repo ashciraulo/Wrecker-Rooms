@@ -163,7 +163,7 @@ func test_maze() -> void:
 func test_layout() -> void:
 	var ws := await _workshop()
 	var sr := _show(ws)
-	check(sr != null and sr.cars.size() == Showroom.CAR_CELLS.size(), "eight plinths with cars")
+	check(sr != null and sr.cars.size() == Showroom.CAR_CELLS.size(), "two plinths with cars")
 	check(sr.cars.all(func(c): return c is Car and c.def.id in [&"demo_saloon", &"demo_ute"]), "every plinth has a display car")
 	check(sr.phones.size() == Showroom.OFFICE_CELLS.size(), "a phone in every office")
 	check(ws.area_at(sr.to_global(Vector3.ZERO)) == &"showroom", "the Showroom is its own area")

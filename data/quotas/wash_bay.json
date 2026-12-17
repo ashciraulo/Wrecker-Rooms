@@ -82,8 +82,8 @@
 			"tasks": [
 				{
 					"stat": "owned.wash_arm",
-					"target": 3,
-					"label": "Run three wrecker arms"
+					"target": 2,
+					"label": "Run two wrecker arms"
 				},
 				{
 					"stat": "wash.cats",

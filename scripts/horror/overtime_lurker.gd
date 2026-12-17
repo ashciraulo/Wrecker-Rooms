@@ -46,6 +46,14 @@ const ROOM_MAX := Vector2(9.2, 6.6)
 const GRID_STEP := 0.8
 
 var mode := Mode.PEEK
+## The floor it may use (world XZ). The Workshop's room by default; in other areas, a box
+## round the player (see WorkshopHorror.lurk_in).
+var room_min := ROOM_MIN
+var room_max := ROOM_MAX
+var grid_step := GRID_STEP
+## In an area other than the Workshop: the area's id, so every spot is checked to be in it
+## and to have floor under it.
+var zone: StringName = &""
 var player: Node3D
 var director: HorrorDirector
 var blackout: Blackout
@@ -124,16 +132,16 @@ func find_spot(m: Mode) -> Dictionary:
 	var cam := _cam_pos()
 	var fwd := _cam_fwd()
 	var options: Array[Dictionary] = []
-	var x := ROOM_MIN.x
-	while x <= ROOM_MAX.x + 0.001:
-		var z := ROOM_MIN.y
-		while z <= ROOM_MAX.y + 0.001:
+	var x := room_min.x
+	while x <= room_max.x + 0.001:
+		var z := room_min.y
+		while z <= room_max.y + 0.001:
 			var p := Vector3(x, 0.0, z)
 			var o := _try_spot(m, p, cam, fwd)
 			if not o.is_empty():
 				options.append(o)
-			z += GRID_STEP
-		x += GRID_STEP
+			z += grid_step
+		x += grid_step
 	if options.is_empty():
 		return {}
 	return options[rng.randi() % options.size()]
@@ -157,7 +165,7 @@ func _try_spot(m: Mode, p: Vector3, cam: Vector3, fwd: Vector3) -> Dictionary:
 		Mode.CHARGE:
 			if d < 7.5 or d > 12.0 or dot > -0.2:
 				return {}
-	if not _body_fits(p):
+	if not _body_fits(p) or not _on_floor(p):
 		return {}
 	match m:
 		Mode.PEEK:
@@ -194,7 +202,17 @@ func _try_spot(m: Mode, p: Vector3, cam: Vector3, fwd: Vector3) -> Dictionary:
 
 
 func _in_room(p: Vector3) -> bool:
-	return p.x >= ROOM_MIN.x and p.x <= ROOM_MAX.x and p.z >= ROOM_MIN.y and p.z <= ROOM_MAX.y
+	return p.x >= room_min.x and p.x <= room_max.x and p.z >= room_min.y and p.z <= room_max.y and _on_floor(p)
+
+
+## In its area, with floor under it (always true in the Workshop's own room).
+func _on_floor(p: Vector3) -> bool:
+	if zone == &"":
+		return true
+	if Workshop.area_id_at(p) != zone:
+		return false
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.4, p + Vector3.DOWN * 0.4, Greybox.LAYER_WORLD)
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 ## Nothing solid where the figure would stand.

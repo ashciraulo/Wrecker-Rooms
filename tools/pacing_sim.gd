@@ -9,7 +9,7 @@ extends SceneTree
 const AIM_PER_BOLT := 0.5        # finding and aiming at the next bolt
 const AIM_PER_PART := 1.5        # walking around the car to the next part
 const WALK_TO_CHUTE := 10.0      # from an average bay to the Chute
-const YARD_WALK_TO_CHUTE := 42.0 # yard bay to its doorway, the hallway, and on to the Workshop Chute
+const YARD_WALK_TO_CHUTE := 32.0 # yard bay (both just across from the office) to its doorway, the hallway, and on to the Workshop Chute
 const YARD_ARRIVAL := 30.0       # first walk out to the Back Lot and a look round
 const RUN_SPEED := 6.0           # empty-handed
 const PICKUP_DEPOSIT := 1.5      # picking up and feeding the Chute, per trip

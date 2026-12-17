@@ -13,7 +13,7 @@ extends SceneTree
 const AIM_PER_BOLT := 0.5
 const CHAIN_AIM := 0.1           # a rattle gun runs on to the part's next bolt by itself
 const AIM_PER_PART := 1.5
-const WALK_TO_CHUTE := 44.0      # from an average bay to the doorway, the hallway, and the Workshop Chute
+const WALK_TO_CHUTE := 32.0      # from an average bay to the doorway, the hallway, and the Workshop Chute
 const RUN_SPEED := 6.0
 const PICKUP_DEPOSIT := 1.5
 const HOLD_TO_SCRAP := 1.0
@@ -37,11 +37,10 @@ const START_CASH_OVER_KEY := 2000
 const START_DAY := 27
 ## Shopping order: save up for the first thing that isn't affordable yet.
 const BUY_ORDER := [&"wash_bay_key", &"angle_grinder", &"wash_gofer", &"grinder_discs", &"rattle_gun", &"wash_arm",
-	&"wash_gofer", &"wash_arm", &"wash_feeder", &"wash_arm", &"arm_speed", &"wash_gofer", &"wash_arm", &"grinder_discs",
-	&"wash_arm", &"arm_speed", &"wash_arm", &"wash_gofer", &"wash_feeder", &"wash_arm", &"wash_arm", &"wash_arm",
-	&"grinder_discs", &"arm_speed"]
+	&"wash_gofer", &"wash_arm", &"wash_feeder", &"arm_speed", &"wash_gofer", &"grinder_discs",
+	&"arm_speed", &"wash_gofer", &"wash_feeder", &"grinder_discs", &"arm_speed"]
 
-const BAYS := 9
+const BAYS := 2
 const ARM_CRUSH_DELAY := 2.0
 ## Gofers park in the Workshop and walk the hallway (one way with gofer_warp).
 const GOFER_TRIP := 2.0 * 46.0
@@ -333,17 +332,24 @@ func _player() -> void:
 	if slots >= gs.carry_slots() or heavy:
 		_deliver()
 		return
-	# Work the bays no arm is on: scrap a bare shell, else the first part that can come off.
+	# Work the bays no arm is on first: scrap a bare shell, else the first part that can come
+	# off. Then help an arm on its car (not the part it's on; it sends the bare shell itself).
 	var blocked := false
-	for i in range(_arms(), BAYS):
+	var order: Array = range(_arms(), BAYS) + range(0, _arms())
+	for i in order:
 		var s = bays[i]
+		var armed: bool = i < _arms()
 		if s == null or s.ready_at > t:
 			continue
 		if s.parts.is_empty():
+			if armed:
+				continue
 			player_busy_until = t + HOLD_TO_SCRAP + AIM_PER_PART
 			_crush(i)
 			return
 		for e in s.parts:
+			if armed and e == s.parts[0]:
+				continue
 			if not _workable(s, e):
 				blocked = true
 				continue

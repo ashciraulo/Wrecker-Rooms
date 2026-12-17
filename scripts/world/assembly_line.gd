@@ -1,6 +1,6 @@
 class_name AssemblyLine
 extends Node3D
-## The Assembly's machinery: the belt running out of the fog, the four station plates, the
+## The Assembly's machinery: the belt running out of the fog, the two station plates, the
 ## crusher at the head, the strip curtain at the entry, the SEND lever, the backlog gauge
 ## and rush lamps over the middle, and the pendant lamps. The cars themselves belong to the
 ## Assembly (a WreckArea); this node only draws and drives the machine around them.
@@ -10,8 +10,9 @@ extends Node3D
 const ENTRY_X := -34.0
 const CRUSHER_X := 26.0
 const BELT_HALF_W := 1.35
-## Station centres, head first (bay 0 is the head, next to the SEND lever).
-const STATIONS := [Vector3(15, 0, 0), Vector3(5, 0, 0), Vector3(-5, 0, 0), Vector3(-15, 0, 0)]
+## Station centres, head first (bay 0 is the head, next to the SEND lever). Two stations
+## (Ash, 2026-12-17: no area needs more than two cars); the belt still runs out of the fog.
+const STATIONS := [Vector3(15, 0, 0), Vector3(5, 0, 0)]
 const CAR_COLORS := [Color(0.5, 0.5, 0.48), Color(0.3, 0.32, 0.35), Color(0.45, 0.2, 0.17), Color(0.62, 0.6, 0.55),
 	Color(0.24, 0.3, 0.26), Color(0.4, 0.36, 0.3)]
 ## First names for the tags on the steering wheels. Prop says not to read them.

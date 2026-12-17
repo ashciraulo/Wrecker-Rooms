@@ -5,8 +5,8 @@ extends WreckArea
 ## either side of it:
 ##
 ##   west                      corridor      east
-##   Showers (pool, 2 cars)       |          Laundry (1 car)          z -36 .. -18
-##   Dorm A (bunks, 2 cars)       |          Dorm B (bunks, 2 cars)   z -18 .. 0
+##   Showers (pool)               |          Laundry                  z -36 .. -18
+##   Dorm A (bunks)               |          Dorm B (bunks)           z -18 .. 0
 ##   Locker room (1 car)          |          Canteen (1 car)          z   0 .. 18
 ##                              lobby, entrance in the south wall       z  18 .. 24
 ##
@@ -42,6 +42,10 @@ const COLORS := [Color(0.3, 0.32, 0.36), Color(0.48, 0.44, 0.36), Color(0.22, 0.
 const GRADE := {"shadow_tone": Vector3(0.82, 0.95, 0.88), "highlight_tone": Vector3(0.96, 1.04, 1.0),
 	"saturation": 0.78, "contrast": 1.06}
 const LOCKER_GREEN := Color(0.33, 0.47, 0.36)
+## Bays: (pos, yaw), cars face +X in car space. The locker room and the canteen.
+const BAYS := [[Vector3(-12.6, 0, 9.0), 0.0], [Vector3(13.0, 0, 9.0), PI]]
+## The corridor's doorways (z), the same on both sides.
+const CORR_DOORS := [9.0, -9.0, -27.0]
 
 ## Roll-call spots, area space, each with its number. Built by _build_spots.
 var spots: Array = []  # of {"pos": Vector3, "n": int}
@@ -71,11 +75,9 @@ func _init() -> void:
 	entrance = Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, LOBBY_Z + WALL / 2.0))
 	bounds = Rect2(ORIGIN.x - extent.x, ORIGIN.z + END_ROOM.x - 2.0, extent.x * 2.0, LOBBY_Z - END_ROOM.x + 14.0)
 	# Bays: (pos, yaw). Cars face +X in car space.
-	for b in [[Vector3(-12.6, 0, 9.0), 0.0], [Vector3(13.0, 0, 9.0), PI],
-			[Vector3(-12.6, 0, -4.5), 0.0], [Vector3(-12.6, 0, -13.5), 0.0],
-			[Vector3(12.6, 0, -4.5), PI], [Vector3(12.6, 0, -13.5), PI],
-			[Vector3(-13.0, 0, -23.8), 0.0], [Vector3(-13.0, 0, -31.0), 0.0],
-			[Vector3(12.6, 0, -27.0), PI]]:
+	# Two cars, in the first rooms off the corridor (Ash, 2026-12-17: no area needs more than
+	# two; the rest of the Quarters stays empty).
+	for b in BAYS:
 		bays.append({"pos": b[0], "yaw": b[1]})
 
 
@@ -176,7 +178,9 @@ func _slab(x0: float, x1: float, z0: float, z1: float, floor_mat: Material, room
 
 func _wall(center: Vector3, size: Vector3, tiled := false) -> void:
 	Art.solid(self, center, size, _mat("tile_wall") if tiled else _mat("wall"))
-	if not tiled:
+	# The green lower band only on pieces that reach the floor: never across a doorway
+	# under a lintel.
+	if not tiled and center.y - size.y / 2.0 < 0.05:
 		var band := size + Vector3(0.04 if size.x < 1.0 else 0.0, 0, 0.04 if size.z < 1.0 else 0.0)
 		band.y = 1.1
 		Art.box(self, Vector3(center.x, 0.55, center.z), band, _mat("wall_low"))
@@ -220,7 +224,7 @@ func _build_shell() -> void:
 
 
 func _build_corridor() -> void:
-	var doors := [9.0, -9.0, -27.0]
+	var doors := CORR_DOORS
 	_wall_z(-CORR, LOOP_START, 18.0, doors)
 	_wall_z(CORR, LOOP_START, 18.0, doors)
 	var z := 18.0
@@ -271,9 +275,8 @@ func _build_locker_room() -> void:
 	_slab(-ROOM_X, -CORR, 0.0, 18.0, _mat("floor"), "locker_room", [-18.0, -7.0], [4.5, 13.5])
 	for z in [3.0, 15.0]:
 		_locker_row(Vector3(-ROOM_X + 0.3, 0, 0), z - 2.5, z + 2.5, 1.0)
-	# Benches down the middle.
-	for x in [-20.0, -5.5]:
-		Art.solid(self, Vector3(x, 0.42, 9.0), Vector3(0.4, 0.06, 5.0), _mat("table"))
+	# One bench, by the far wall: nothing between the doorway and the car.
+	Art.solid(self, Vector3(-20.0, 0.42, 15.0), Vector3(0.4, 0.06, 3.0), _mat("table"))
 	# Your locker: next to the door, with your name on it. Well. With "YOURS" on it.
 	your_locker = Node3D.new()
 	your_locker.name = "YourLocker"
@@ -405,6 +408,24 @@ func _build_signs() -> void:
 
 
 # --- Doors (until the Workshop hub's passages land) ------------------------------------
+
+# --- Gofers --------------------------------------------------------------------------------
+
+## Through the doorways and down the corridor, never through a wall (GoferPaths): the lobby,
+## the corridor at each doorway, and a point either side of every doorway.
+func gofer_route(from: Vector3, dest: Vector3) -> Array[Vector3]:
+	var nodes: Array = [to_global(Vector3(0, 0, 21.0)), to_global(Vector3(0, 0, 16.0))]
+	for dz in CORR_DOORS:
+		nodes.append(to_global(Vector3(0, 0, dz)))
+		for side in [-1.0, 1.0]:
+			nodes.append(to_global(Vector3(side * (CORR + 1.4), 0, dz)))
+			nodes.append(to_global(Vector3(side * (CORR + 6.0), 0, dz)))
+	for b in BAYS:
+		for c in GoferPaths.car_corners(b[0], b[1], Vector2(2.75, 1.1)):
+			nodes.append(to_global(c))
+	var space := get_world_3d().direct_space_state if is_inside_tree() else null
+	return GoferPaths.route(space, from, dest, nodes)
+
 
 # --- The nearest roll-call spot ---------------------------------------------------------------
 

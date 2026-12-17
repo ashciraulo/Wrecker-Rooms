@@ -299,7 +299,7 @@ func test_area_built() -> void:
 	var a := _asm(ws)
 	check(a != null, "the Assembly is in the world")
 	check(Workshop.area_id_at(a.global_position) == &"assembly", "it's out in the Assembly's spot")
-	check(a.cars.size() == 4 and a.cars.all(func(c): return c is Car), "a car at each of the four stations")
+	check(a.cars.size() == 2 and a.cars.all(func(c): return c is Car), "a car at each of the two stations")
 	check(a.cars.all(func(c): return c.def.id in [&"line_saloon", &"line_ute"]), "line cars only")
 	check(a.cars.all(func(c): return c.has_meta(&"name_tag") and c.get_node_or_null("Personal") != null), "every car has a name tag and a lanyard")
 	check(a.find_children("*", "Chute", true, false).is_empty() and a.find_children("*", "TimeClock", true, false).is_empty(), "no Chute or clock on the island: everything goes back to the Workshop")
@@ -345,7 +345,7 @@ func test_strip_ship_and_close_gap() -> void:
 	check(second.position.distance_to(a.bays[0].pos) < 0.05, "and it's in place")
 	await _wait(Assembly.ARRIVE_TIME * 1.2 + 0.8)
 	check(a.cars.all(func(c): return c is Car and is_instance_valid(c)), "a new car rolled in at the back")
-	check(a.cars[3].position.distance_to(a.bays[3].pos) < 0.05, "the new car reached the back station")
+	check(a.cars[1].position.distance_to(a.bays[1].pos) < 0.05, "the new car reached the back station")
 	await _free(ws)
 
 
@@ -413,13 +413,13 @@ func test_save_roundtrip() -> void:
 	var ws := await _workshop()
 	var a := _asm(ws)
 	GameState.start_shift()
-	var car: Car = a.cars[2]
+	var car: Car = a.cars[1]
 	for b in car.parts[&"wheel_fl"].remaining_bolts():
 		b.work(1.0)
 	var kind := car.def.id
 	GameState.shift_active = false
 	var d := ws.get_save_state()
-	check(d.has("assembly") and d.assembly.bays.size() == 4, "the Assembly saves its stations")
+	check(d.has("assembly") and d.assembly.bays.size() == 2, "the Assembly saves its stations")
 	await _free(ws)
 	var ws2 := await _workshop()
 	var a2 := _asm(ws2)
@@ -427,8 +427,8 @@ func test_save_roundtrip() -> void:
 		c.free()
 	a2.cars.fill(null)
 	a2.restore(d.assembly)
-	check(a2.cars[2].def.id == kind and not a2.cars[2].has_part(&"wheel_fl"), "the car at station 3 comes back as it was")
-	check(a2.cars[2].has_meta(&"name_tag"), "with its name tag")
+	check(a2.cars[1].def.id == kind and not a2.cars[1].has_part(&"wheel_fl"), "the car at station 2 comes back as it was")
+	check(a2.cars[1].has_meta(&"name_tag"), "with its name tag")
 	await _free(ws2)
 
 

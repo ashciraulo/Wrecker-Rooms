@@ -43,6 +43,21 @@ func _ready() -> void:
 		overtime.started.connect(_on_overtime_started)
 		overtime.ended.connect(_on_overtime_ended)
 	_setup()
+	add_lurker_scares(self, wh, area.area_id, director, in_area)
+
+
+## The Overtime sighting (OvertimeLurker) in an area: peeking round the player's car,
+## standing out on the empty floor, crossing a gap, and from day 3 the charge. Always
+## somewhere round the player, never at the far end of a room nobody looks at.
+static func add_lurker_scares(owner: Node, wh: Node, zone: StringName, director: HorrorDirector, inside: Callable) -> void:
+	if wh == null or director == null or not wh.has_method(&"lurk_in"):
+		return
+	var ok := func() -> bool: return owner.is_inside_tree() and inside.call() and not wh.lurker_out()
+	var prefix := String(zone) + "_"
+	director.register_event(StringName(prefix + "overtime_peek"), func() -> bool: return ok.call() and wh.lurk_in(OvertimeLurker.Mode.PEEK, zone), 0.9, 2, 150.0)
+	director.register_event(StringName(prefix + "overtime_stand"), func() -> bool: return ok.call() and wh.lurk_in(OvertimeLurker.Mode.STAND, zone), 0.7, 2, 200.0)
+	director.register_event(StringName(prefix + "overtime_cross"), func() -> bool: return ok.call() and wh.lurk_in(OvertimeLurker.Mode.CROSS, zone), 0.6, 2, 200.0)
+	director.register_event(StringName(prefix + "overtime_charge"), func() -> bool: return ok.call() and wh.lurk_in(OvertimeLurker.Mode.CHARGE, zone), 0.4, 3, 400.0)
 
 
 ## Override: add the area's rule and scares.

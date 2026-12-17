@@ -34,7 +34,7 @@
 			"title": "OBLIGATIONS",
 			"done_event": "as_quota_4_done",
 			"tasks": [
-				{"stat": "owned.line_arm", "target": 3, "label": "Arms on three stations"},
+				{"stat": "owned.line_gofer", "target": 3, "label": "Run three Line Gofers"},
 				{"stat": "line_shipped", "target": 26, "label": "Ship 26 cars"},
 				{"stat": "line_earned", "target": 13000000, "label": "Earn ${target} on the line"}
 			]

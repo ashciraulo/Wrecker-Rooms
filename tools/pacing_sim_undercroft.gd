@@ -22,16 +22,16 @@ const TOOL_SPEED := 6.0
 const TOOL_BOLTS_AT_ONCE := 1
 const AIM_PER_BOLT := 0.2        # chaining: barely any re-aiming within a part
 const AIM_PER_PART := 1.6
-const WALK_TO_CHUTE := 46.0      # average bay to the doorway, the hallway, and the Workshop Chute
+const WALK_TO_CHUTE := 44.0      # average bay to the doorway, the hallway, and the Workshop Chute
 const RUN_SPEED := 6.0
 const PICKUP_DEPOSIT := 1.5
 const SHOP_TRIP := 10.0
 const HOLD_TO_SCRAP := 1.0
 const CLOCK_TRIP := 90.0         # down the hallway to the Workshop's clock, and back
 const ARRIVAL_LOOK := 40.0       # first walk round, Prop's intro
-## Bays: 4 lit hub/A bays of 12 are lit, 6 dark (B and the Deep), 2 in A that fail now and
-## then. Average share of a car's time spent in the dark, before section failures.
-const DARK_SHARE := 0.55
+## Bays: two, one under section A's lamps (which fail now and then) and one in the dark of
+## B. Average share of a car's time spent in the dark, before section failures.
+const DARK_SHARE := 0.5
 ## Seconds a section failure adds in the dark per shift, on average.
 const FAILURE_DARK := 25.0
 ## A trip from a dark bay to a lit pillar and back, on top of the charging itself.

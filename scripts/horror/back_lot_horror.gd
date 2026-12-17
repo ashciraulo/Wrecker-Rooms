@@ -65,6 +65,7 @@ func _ready() -> void:
 		director.register_event(&"far_horn", _far_horn, 0.8, 2)
 		director.register_event(&"floodlight_flicker", _floodlight_flicker, 0.8, 1)
 		director.register_event(&"lane_footsteps", _lane_footsteps, 1.0, 1)
+		AreaHorror.add_lurker_scares(self, wh, &"back_lot", director, _in_yard)
 
 
 func _process(_delta: float) -> void:
@@ -125,11 +126,16 @@ func _yard_glimpse() -> bool:
 		return false
 	var p: Node3D = workshop.player
 	var options: Array = []
-	for s in director.spots_of(&"yard_glimpse"):
-		var d := _view_dot(s + Vector3.UP)
-		var dist: float = s.distance_to(p.global_position)
-		if d > 0.35 and d < 0.9 and dist > 14.0 and dist < 40.0:
-			options.append(s)
+	# Near the player first, at the edge of their view; the far stacks only if nowhere's free.
+	var near = ScareSpot.near_view(p, &"back_lot", 11.0, 24.0, 0.4, 0.88, _rng)
+	if near != null:
+		options.append(near)
+	else:
+		for s in director.spots_of(&"yard_glimpse"):
+			var d := _view_dot(s + Vector3.UP)
+			var dist: float = s.distance_to(p.global_position)
+			if d > 0.35 and d < 0.9 and dist > 14.0 and dist < 30.0:
+				options.append(s)
 	if options.is_empty():
 		return false
 	var at: Vector3 = options.pick_random()

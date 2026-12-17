@@ -1,7 +1,7 @@
 class_name WashBay
 extends WreckArea
 ## Area 3: the Wash Bay. A huge tiled car wash under teal fluorescent light: three wash lanes
-## running north-south with three cars in each, a brush gantry parked at the north end of
+## running north-south with two cars between them, a brush gantry parked at the north end of
 ## every lane, drains, steam, and a flooded fourth lane on the west side with a wreck sunk in
 ## it. Reached through a gate in the Back Lot's south fence once the Wash Bay key is bought.
 ##
@@ -10,7 +10,7 @@ extends WreckArea
 ##
 ## Layout, in this node's space (+Z is south, the cars face north):
 ##   - lanes at x = -11, 0, 11, each 4.2 m wide, from z = -16 to z = 6.5
-##   - bays at z = -12, -5, 2 in each lane
+##   - two bays at z = 2, in the middle and east lanes
 ##   - a cross aisle at z = 9, and the hub (Chute, board, clock, catalogue) on the south wall
 ##   - the doorway to the hallway back to the Workshop on the east wall, near the hub
 ##   - the flooded lane along the west wall
@@ -23,7 +23,9 @@ const LANES := [-11.0, 0.0, 11.0]
 const LANE_HALF := 2.1
 const LANE_NORTH := -16.0
 const LANE_SOUTH := 6.5
-const BAY_Z := [-12.0, -5.0, 2.0]
+## Two cars, at the south end of the middle and east lanes, nearest the door and the way
+## back (Ash, 2026-12-17: no area needs more than two; the rest of the hall stays empty).
+const BAYS := [Vector3(0.0, 0, 2.0), Vector3(11.0, 0, 2.0)]
 const AISLE_Z := 9.0
 const GANTRY_PARK := -16.6
 const CHUTE_POS := Vector3(0, 0, 16.9)
@@ -66,14 +68,13 @@ func _init() -> void:
 	entrance = Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(HALL.x + 0.2, 0, DOOR_POS.z))
 	grade = {"shadow_tone": Vector3(0.86, 1.0, 0.98), "highlight_tone": Vector3(0.94, 1.02, 1.0),
 		"saturation": 0.8, "contrast": 1.06}
-	for z in BAY_Z:
-		for x in LANES:
-			bays.append({"pos": Vector3(x, 0, z), "yaw": PI / 2})
+	for b in BAYS:
+		bays.append({"pos": b, "yaw": PI / 2})
 
 
-## Lane of each bay (bays are listed row by row, lanes west to east).
+## Lane of each bay.
 static func lane_of_bay(i: int) -> int:
-	return i % LANES.size()
+	return LANES.find(BAYS[i].x)
 
 
 func _make_environment() -> Environment:
@@ -341,18 +342,11 @@ func _build_lights() -> void:
 
 
 func _build_decor() -> void:
-	# Spare brushes hanging from the roof along the east wall, a hose reel, a mop bucket.
-	for i in 3:
-		var p := Vector3(18.2, 4.6, -12.0 + i * 3.0)
-		Art.cylinder(self, p + Vector3(0, 1.4, 0), 0.02, 1.6, Art.surface("steel_dark"), 4)
-		Art.cylinder(self, p, 0.42, 2.2, _mat("brush"), 10)
-	Art.cylinder(self, Vector3(19.6, 1.4, -2.0), 0.5, 0.25, Art.paint(Color(0.75, 0.2, 0.12), "painted_metal"), 12, Vector3(0, 0, PI / 2))
-	Art.solid(self, Vector3(16.5, 0.25, 4.5), Vector3(0.5, 0.5, 0.5), Art.paint(Color(0.85, 0.7, 0.1), "painted_metal"))
 	# Drain channel along the south cross aisle.
 	Art.box(self, Vector3(0, 0.012, AISLE_Z + 1.2), Vector3(36.0, 0.01, 0.3), _mat("grate"))
 	# Puddles everywhere.
 	var wet := Art.surface("oil_stain", Color(0.6, 0.85, 0.85))
-	for i in 18:
+	for i in 8:
 		var p := Vector3(_rng.randf_range(-12, 18), 0.006 + i * 0.0004, _rng.randf_range(-15, 12))
 		var s := _rng.randf_range(0.6, 1.8)
 		Art.floor_decal(self, p, Vector2(s, s * 0.7), wet, _rng.randf() * TAU)

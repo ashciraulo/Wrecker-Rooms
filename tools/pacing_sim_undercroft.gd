@@ -4,7 +4,7 @@ extends SceneTree
 ## ARRIVAL), and plays the Undercroft's quota sets with a scripted "average player":
 ##   godot --headless -s res://tools/pacing_sim_undercroft.gd
 ## It uses the real GameState (prices, shop unlocks, quotas, the payslip formula), so balance
-## changes in data/ show up here. Target: 90 to 110 minutes for the five sets.
+## changes in data/ show up here. Target: 50 to 60 minutes for the five sets.
 ##
 ## What's modelled beyond the Back Lot sim: the torch (time in the dark drains it; trips to a
 ## lit pillar to charge, logged as breaks), section failures (some lit bays go dark for a
@@ -13,18 +13,21 @@ extends SceneTree
 # --- What the player has on arrival (end of the Wash Bay) ---
 const ARRIVAL := {"dual_ratchets": 1, "engine_hoist": 1, "flatbed_cart": 1, "longer_shifts": 4,
 	"coffee": 1, "coffee_strength": 3, "coffee_duration": 3, "overdrive": 1, "overdrive_strength": 3,
-	"overdrive_duration": 3, "gofer_speed": 3, "undercroft_key": 1}
+	"overdrive_duration": 3, "gofer_speed": 3, "undercroft_key": 1, "gofer": 3, "yard_gofer": 4, "wash_gofer": 3,
+	"gofer_warp": 1}
+## Cash left after buying the key, from the end of the Staff Quarters (pacing_sim_area.gd).
+const START_CASH := 350000
 ## The Wash Bay's tool at the end of it: the rattle gun (6x, chains to the next bolt).
 const TOOL_SPEED := 6.0
 const TOOL_BOLTS_AT_ONCE := 1
 const AIM_PER_BOLT := 0.2        # chaining: barely any re-aiming within a part
 const AIM_PER_PART := 1.6
-const WALK_TO_CHUTE := 16.0      # average bay to the hub Chute
+const WALK_TO_CHUTE := 46.0      # average bay to the doorway, the hallway, and the Workshop Chute
 const RUN_SPEED := 6.0
 const PICKUP_DEPOSIT := 1.5
 const SHOP_TRIP := 10.0
 const HOLD_TO_SCRAP := 1.0
-const CLOCK_TRIP := 18.0
+const CLOCK_TRIP := 90.0         # down the hallway to the Workshop's clock, and back
 const ARRIVAL_LOOK := 40.0       # first walk round, Prop's intro
 ## Bays: 4 lit hub/A bays of 12 are lit, 6 dark (B and the Deep), 2 in A that fail now and
 ## then. Average share of a car's time spent in the dark, before section failures.
@@ -35,7 +38,7 @@ const FAILURE_DARK := 25.0
 const CHARGE_WALK := 9.0
 ## Charge when the battery would run out within this many seconds.
 const CHARGE_MARGIN := 12.0
-const GOFER_TRIP_DISTANCE := 2.0 * 17.0
+const GOFER_TRIP_DISTANCE := 2.0 * 48.0  # from the Workshop, down the hallway (halved by gofer_warp)
 const GOFER_HANDLING := 1.0
 const GOFER_WAIT := 25.0
 const MAX_MINUTES := 300.0
@@ -76,6 +79,11 @@ func _run() -> void:
 		gs.stats[StringName("owned." + id)] = ARRIVAL[id]
 	gs.quota_index = _first_set()
 	gs.equipped = &"dual_ratchets"
+	gs.cash = START_CASH
+	# Every Gofer the player owns roams to wherever they're working.
+	for g in [&"gofer", &"yard_gofer", &"wash_gofer"]:
+		for i in gs.level(g):
+			gofer_free.append(0.0)
 	battery = _capacity()
 	var defs := {}
 	for id in CARS:
@@ -107,6 +115,7 @@ func _run() -> void:
 	print("Average car: $%d. Cash per minute over the area: $%d; in the last set: about $%d." % [
 		(defs[&"old_saloon"].total_value() + defs[&"old_ute"].total_value()) / 2, int(earned / maxf(mins, 1.0)),
 		int(_last_set_earned(first) / (last / 60.0))])
+	print("Cash at the end: $%d (the Pipeworks key is $%d)" % [gs.cash, gs.price_of(&"pipeworks_key")])
 	quit()
 
 
@@ -207,7 +216,7 @@ func _hand_to_gofer(p: PartDef) -> bool:
 		return false
 	var start := maxf(t, gofer_free[best])
 	var speed: float = 2.2 * (1.0 + 0.3 * gs.level(&"gofer_speed")) * gs.powerup_multiplier(&"overdrive")
-	gofer_free[best] = start + GOFER_TRIP_DISTANCE / speed + GOFER_HANDLING
+	gofer_free[best] = start + GOFER_TRIP_DISTANCE * (0.5 if gs.owns(&"gofer_warp") else 1.0) / speed + GOFER_HANDLING
 	pending.append([gofer_free[best], p])
 	return true
 

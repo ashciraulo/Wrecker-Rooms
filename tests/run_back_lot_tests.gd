@@ -174,17 +174,17 @@ func test_quota_sets() -> void:
 func test_stretch_targets() -> void:
 	gs.quota_index = 6
 	var task: Dictionary = gs.current_quota().tasks[3]
-	check(gs.task_target(task) == 7000, "earn target starts at 7,000")
-	check(gs.task_label(task) == "Earn $7,000 in the yard", "label shows the target (got %s)" % gs.task_label(task))
+	check(gs.task_target(task) == 5000, "earn target starts at 5,000")
+	check(gs.task_label(task) == "Earn $5,000 in the yard", "label shows the target (got %s)" % gs.task_label(task))
 	gs.owned[&"dual_ratchets"] = 1
 	gs.owned[&"yard_gofer"] = 1
-	gs.bump_stat(&"yard_crushed", 5)
+	gs.bump_stat(&"yard_crushed", 4)
 	gs.bump_stat(&"owned.dual_ratchets")
 	gs.bump_stat(&"owned.yard_gofer")
-	gs.bump_stat(&"yard_earned", 7000)
-	check(gs.quota_index == 6, "hitting 7,000 doesn't finish the set: the goalposts move")
-	check(gs.task_target(task) == 9000, "the target moved to 9,000")
-	gs.bump_stat(&"yard_earned", 2000)
+	gs.bump_stat(&"yard_earned", 5000)
+	check(gs.quota_index == 6, "hitting 5,000 doesn't finish the set: the goalposts move")
+	check(gs.task_target(task) == 6000, "the target moved to 6,000")
+	gs.bump_stat(&"yard_earned", 1000)
 	check(gs.quota_index == 7, "the set finishes at the stretched target")
 
 
@@ -235,9 +235,9 @@ func test_unlock_and_travel() -> void:
 	check(not door.is_open, "a locked door doesn't open")
 	gs.quota_index = 5
 	check(door.is_locked(), "the door stays locked once the key is in the catalogue")
-	gs.add_cash(1200)
+	gs.add_cash(500)
 	ws.hud.open_shop()
-	check(gs.buy(&"back_lot_key"), "can buy the key for $1,200")
+	check(gs.buy(&"back_lot_key"), "can buy the key for $500")
 	await get_tree().create_timer(2.0).timeout
 	check(shelf.position == Vector3.ZERO, "the shelf waits until the catalogue is closed")
 	check(door.is_locked(), "the door waits for the shelf")

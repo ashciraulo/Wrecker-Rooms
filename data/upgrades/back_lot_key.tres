@@ -6,7 +6,7 @@
 script = ExtResource("1_up")
 id = &"back_lot_key"
 display_name = "Back Lot key"
-price = 1200
+price = 500
 description = "The key to the door behind the parts shelf. More room, bigger cars. Staff discount applied."
 max_level = 1
 price_growth = 1.0

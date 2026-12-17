@@ -16,8 +16,8 @@
 			"tasks": [
 				{"stat": "owned.dual_ratchets", "target": 1, "label": "Buy the dual ratchets"},
 				{"stat": "owned.yard_gofer", "target": 1, "label": "Hire a Yard Gofer"},
-				{"stat": "yard_crushed", "target": 5, "label": "Crush 5 yard shells"},
-				{"stat": "yard_earned", "target": 7000, "stretch": 9000, "stretch_event": "stretch_1", "label": "Earn ${target} in the yard"}
+				{"stat": "yard_crushed", "target": 4, "label": "Crush 4 yard shells"},
+				{"stat": "yard_earned", "target": 5000, "stretch": 6000, "stretch_event": "stretch_1", "label": "Earn ${target} in the yard"}
 			]
 		},
 		{
@@ -26,8 +26,8 @@
 			"tasks": [
 				{"stat": "owned.flatbed_cart", "target": 1, "label": "Buy the flatbed cart"},
 				{"stat": "owned.yard_gofer", "target": 2, "label": "Run two Yard Gofers"},
-				{"stat": "yard.engines", "target": 6, "stretch": 8, "stretch_event": "stretch_2", "label": "Deliver {target} yard engines"},
-				{"stat": "yard_earned", "target": 16000, "label": "Earn ${target} in the yard"}
+				{"stat": "yard.engines", "target": 4, "stretch": 5, "stretch_event": "stretch_2", "label": "Deliver {target} yard engines"},
+				{"stat": "yard_earned", "target": 9000, "label": "Earn ${target} in the yard"}
 			]
 		},
 		{
@@ -35,18 +35,17 @@
 			"done_event": "bl_quota_4_done",
 			"tasks": [
 				{"stat": "owned.yard_crane", "target": 1, "label": "Buy crane priority"},
-				{"stat": "owned.yard_gofer", "target": 3, "label": "Run three Yard Gofers"},
-				{"stat": "yard.cats", "target": 20, "label": "Deliver 20 catalytic converters"},
-				{"stat": "yard_earned", "target": 26000, "label": "Earn ${target} in the yard"}
+				{"stat": "yard.cats", "target": 10, "label": "Deliver 10 catalytic converters"},
+				{"stat": "yard_earned", "target": 12000, "label": "Earn ${target} in the yard"}
 			]
 		},
 		{
 			"title": "STRETCH TARGETS",
 			"done_event": "bl_quota_5_done",
 			"tasks": [
-				{"stat": "yard_crushed", "target": 36, "label": "Crush 36 yard shells"},
-				{"stat": "yard.engines", "target": 22, "label": "Deliver 22 yard engines"},
-				{"stat": "yard_earned", "target": 34000, "stretch": 39000, "stretch_event": "stretch_3", "label": "Earn ${target} in the yard"}
+				{"stat": "yard_crushed", "target": 15, "label": "Crush 15 yard shells"},
+				{"stat": "yard.engines", "target": 8, "label": "Deliver 8 yard engines"},
+				{"stat": "yard_earned", "target": 14000, "stretch": 16000, "stretch_event": "stretch_3", "label": "Earn ${target} in the yard"}
 			]
 		}
 	]

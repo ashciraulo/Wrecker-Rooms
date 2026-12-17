@@ -6,7 +6,7 @@
 script = ExtResource("1_up")
 id = &"yard_gofer"
 display_name = "Yard Gofer"
-price = 1500
+price = 1000
 description = "Another Gofer. It starts each day out in the Back Lot and helps elsewhere when the yard's clear. Buy up to four."
 max_level = 4
 price_growth = 1.6

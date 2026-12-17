@@ -6,7 +6,7 @@
 script = ExtResource("1_up")
 id = &"crowbar"
 display_name = "Crowbar"
-price = 1500
+price = 1000
 description = "Display cars have their trim glued down so nobody walks off with it. The crowbar pries glued bolts loose. Slower than a spanner, faster than glue."
 max_level = 1
 price_growth = 1.0

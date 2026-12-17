@@ -108,11 +108,20 @@ jobs:
       - name: Pacing simulator
         run: ~/godot/godot --headless -s res://tools/pacing_sim.gd 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: Showroom pacing simulator
+        run: ~/godot/godot --headless -s res://tools/pacing_sim_area.gd -- area=showroom 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Wash Bay pacing simulator
         run: ~/godot/godot --headless -s res://tools/pacing_sim_wash_bay.gd 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: Staff Quarters pacing simulator
+        run: ~/godot/godot --headless -s res://tools/pacing_sim_area.gd -- area=quarters 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Undercroft pacing simulator
         run: ~/godot/godot --headless -s res://tools/pacing_sim_undercroft.gd 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Pipeworks pacing simulator
+        run: ~/godot/godot --headless -s res://tools/pacing_sim_area.gd -- area=pipeworks 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Assembly pacing simulator
         run: ~/godot/godot --headless -s res://tools/pacing_sim_assembly.gd 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"

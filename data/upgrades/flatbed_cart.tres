@@ -6,7 +6,7 @@
 script = ExtResource("1_up")
 id = &"flatbed_cart"
 display_name = "Flatbed cart"
-price = 1800
+price = 1400
 description = "Carry six hands' worth of parts, and nothing short of an engine slows you down."
 max_level = 1
 price_growth = 1.0

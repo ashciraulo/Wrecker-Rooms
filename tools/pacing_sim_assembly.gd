@@ -11,21 +11,22 @@ extends SceneTree
 const AIM_PER_BOLT := 0.5
 const CHAIN_AIM := 0.1           # a rattle gun runs on to the part's next bolt by itself
 const AIM_PER_PART := 1.5
-const WALK_TO_CHUTE := 10.0      # from an average station to the island's Chute
+const WALK_TO_CHUTE := 38.0      # from an average station to the doorway, the hallway, and the Workshop Chute
 const RUN_SPEED := 6.0
 const PICKUP_DEPOSIT := 1.5
 const HOLD_TO_SCRAP := 1.0
-const CLOCK_TRIP := 14.0
+const CLOCK_TRIP := 80.0         # down the hallway to the Workshop's clock, and back
 const SHOP_TRIP := 8.0
 const ARRIVAL := 40.0            # first walk in through the door and a look round
 const DT := 0.25
 const MAX_MINUTES := 300.0
 ## The kit and cash a player brings from the Undercroft. Cash is about the key's price.
 const START_OWNED := {&"spanner": 1, &"dual_spanners": 1, &"ratchet": 1, &"dual_ratchets": 1, &"rattle_gun": 1,
-	&"engine_hoist": 1, &"sack_trolley": 1, &"flatbed_cart": 1, &"gofer": 3, &"gofer_speed": 2, &"longer_shifts": 4,
+	&"engine_hoist": 1, &"sack_trolley": 1, &"flatbed_cart": 1, &"gofer": 3, &"gofer_speed": 3, &"longer_shifts": 4,
+	&"yard_gofer": 4, &"wash_gofer": 3, &"under_gofer": 4, &"gofer_warp": 1,
 	&"coffee": 1, &"coffee_strength": 2, &"overdrive": 1, &"overdrive_strength": 1, &"arm_speed": 2}
 const START_CASH_OVER_KEY := 50000
-const START_DAY := 60
+const START_DAY := 43
 ## Shopping order: save up for the first thing that isn't affordable yet.
 const BUY_ORDER := [&"assembly_key", &"line_gofer", &"dual_rattle_guns", &"line_arm", &"line_gofer", &"line_arm",
 	&"line_gofer", &"line_arm", &"line_arm", &"line_gofer"]
@@ -33,7 +34,8 @@ const BUY_ORDER := [&"assembly_key", &"line_gofer", &"dual_rattle_guns", &"line_
 const MOVE_TIME := 2.6
 const ARRIVE_TIME := 4.0
 const ARM_CRUSH_DELAY := 2.0
-const GOFER_TRIP := 2.0 * 12.0
+## Gofers come from the Workshop down the hallway (one way with gofer_warp).
+const GOFER_TRIP := 2.0 * 40.0
 const GOFER_HANDLING := 1.0
 ## Rushes: the meter fills in this long, and a car shipped takes this much off.
 const FILL_TIME := 120.0
@@ -87,6 +89,10 @@ func _run() -> void:
 		if gs.get_item(id) != null:
 			gs.owned[id] = START_OWNED[id]
 	gs.equip(gs.owned_tools()[-1].id)
+	# Every Gofer the player owns roams to wherever they're working.
+	for g in [&"gofer", &"yard_gofer", &"wash_gofer", &"under_gofer"]:
+		for i in gs.level(g):
+			gofer_free.append(0.0)
 	gs.day = START_DAY
 	gs.cash = gs.price_of(&"assembly_key") + START_CASH_OVER_KEY
 	print("Start: day %d, %s, shift %d s, $%d" % [gs.day, gs.get_tool().display_name, int(gs.shift_length()), gs.cash])
@@ -253,7 +259,7 @@ func _tick() -> void:
 			if p.weight != PartDef.Weight.HEAVY:
 				loose.erase(p)
 				var speed: float = 2.2 * (1.0 + 0.3 * gs.level(&"gofer_speed")) * gs.powerup_multiplier(&"overdrive")
-				gofer_free[gi] = t + GOFER_TRIP / speed + GOFER_HANDLING
+				gofer_free[gi] = t + GOFER_TRIP * (0.5 if gs.owns(&"gofer_warp") else 1.0) / speed + GOFER_HANDLING
 				pending.append([gofer_free[gi], p])
 				break
 	# Arms.

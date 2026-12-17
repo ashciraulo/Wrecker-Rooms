@@ -6,7 +6,7 @@
 script = ExtResource("1_up")
 id = &"under_gofer"
 display_name = "Undercroft Gofer"
-price = 120000
+price = 80000
 description = "Another Gofer. It works the car park first, lights or no lights. Buy up to four."
 max_level = 4
 price_growth = 1.6

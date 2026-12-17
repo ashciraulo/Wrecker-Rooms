@@ -97,7 +97,7 @@ static func make_endless_set(n: int, from: Dictionary) -> Dictionary:
 		"tasks": [
 			{"stat": "line_shipped", "target": int(from.get("line_shipped", 0)) + int(round(12 * grow)),
 				"label": "Ship {target} cars, total"},
-			{"stat": "line_earned", "target": int(from.get("line_earned", 0)) + int(round(400000 * grow / 1000.0)) * 1000,
+			{"stat": "line_earned", "target": int(from.get("line_earned", 0)) + int(round(4000000 * grow / 1000.0)) * 1000,
 				"label": "Earn ${target} on the line, total"},
 		],
 	}

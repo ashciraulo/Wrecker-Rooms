@@ -6,7 +6,7 @@
 script = ExtResource("1_up")
 id = &"angle_grinder"
 display_name = "Angle grinder"
-price = 3000
+price = 2000
 description = "Cuts through rusted bolts the spanners can't shift. Slower than unbolting. Wear goggles. We don't sell goggles."
 max_level = 1
 price_growth = 1.0

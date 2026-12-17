@@ -6,7 +6,7 @@
 script = ExtResource("1_up")
 id = &"line_arm"
 display_name = "Line wrecker arm"
-price = 250000
+price = 1250000
 description = "A wrecker arm for a station on the line, head first. It unbolts everything it can reach and sends the shell on. Buy up to four."
 max_level = 4
 price_growth = 1.45

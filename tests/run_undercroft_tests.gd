@@ -212,8 +212,6 @@ func test_area_built() -> void:
 	check(u.layout.chargers.size() == UndercroftLayout.CHARGERS.size(), "the chargers are on the pillars")
 	check(u.torch != null and u.torch.beam != null, "the torch is on the player's camera")
 	check(u.get_node_or_null("AuditorClue_undercroft") is AuditorClue, "the Auditor left a time card down here")
-	if ws.get_area(&"assembly"):
-		check(u.has_node("AssemblyDoor"), "the way on to the Assembly is at the end of the Deep")
 	for id in [&"under_gofer", &"lift_line"]:
 		check(gs.get_item(id).automation, "%s counts as automation" % id)
 	await _free(ws)
@@ -222,21 +220,15 @@ func test_area_built() -> void:
 func test_door_and_travel() -> void:
 	var ws := await _workshop()
 	var u := _u(ws)
-	var door := u.entry_door
-	check(door != null and door.is_inside_tree(), "there's a door down to the Undercroft")
-	check(not door.is_open(), "it's locked without the key")
-	if ws.get_area(&"wash_bay"):
-		check(ws.area_at(door.global_position) == &"wash_bay", "the door down is in the Wash Bay")
-	gs.owned[&"undercroft_key"] = 1
-	door.interact(ws.player)
-	await get_tree().create_timer(1.3).timeout
-	check(ws.player_area() == &"undercroft" and u.player_inside, "through the door and down the stairs")
+	var p: Passage = ws.passages.get(&"undercroft")
+	check(p != null and p.near_door.is_locked(), "the hallway to the Undercroft is locked without the key")
+	check(ws.area_at(p.far_xf * Vector3(0, 1, 1.5)) == &"undercroft", "it comes out in the car park")
+	await TestWalk.through(get_tree(), ws, p, true)
+	check(ws.player_area() == &"undercroft" and u.player_inside, "through the door into the car park")
 	check(ws.world_environment().environment == u.env, "the car park's darkness is swapped in")
 	check(not u.is_dark_point(ws.player.global_position), "you arrive under the lights")
-	var up: AreaDoor = u.get_node("StairsUp")
-	up.interact(ws.player)
-	await get_tree().create_timer(1.3).timeout
-	check(ws.player_area() != &"undercroft", "and back up the stairs")
+	await TestWalk.through(get_tree(), ws, p, false)
+	check(ws.player_area() == &"workshop", "and back to the Workshop")
 	await _free(ws)
 
 

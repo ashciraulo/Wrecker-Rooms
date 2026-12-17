@@ -49,6 +49,19 @@ var arm_upgrade: StringName = &""
 ## Where the player arrives through the door (area space) and which way they face.
 var arrive_pos := Vector3.ZERO
 var arrive_yaw := 0.0
+## The doorway the hallway from the Workshop comes in by (area space): centre of the gap
+## at floor level on the outer face of the area's wall, local -Z pointing OUT of the area.
+## The area leaves a gap AreaDoor.DOORWAY_W x DOORWAY_H there, and keeps free, outside it,
+## local x from -1.4 to turn * 11.4 and z from 0 to -(entrance_leg + 3.8), where turn is
+## Workshop.DOOR_SLOTS[area_id].turn. Set has_entrance = false to build no hallway.
+var entrance := Transform3D.IDENTITY
+var entrance_leg := 4.0
+var has_entrance := true
+## The part of the world (XZ rectangle) that counts as this area. Default: 140 m around
+## origin (areas are 300 m apart).
+var bounds := Rect2()
+## Prop event the first time the player walks in.
+var arrive_event := ""
 ## Grade for the retro_post shader while inside (keys as in BackLot.GRADE). Empty: leave it.
 var grade: Dictionary = {}
 
@@ -65,6 +78,11 @@ var key_light: DirectionalLight3D
 var ambience: Node
 var player_inside := false
 var _rng := RandomNumberGenerator.new()
+
+
+func _enter_tree() -> void:
+	if bounds.size == Vector2.ZERO:
+		bounds = Rect2(origin.x - 140.0, origin.z - 140.0, 280.0, 280.0)
 
 
 func _ready() -> void:
@@ -149,6 +167,11 @@ func add_hub(chute_pos: Vector3, facing: float) -> void:
 
 
 # --- Area switching -------------------------------------------------------------------
+
+## An area-space transform in world space (works before the area is in the tree).
+func to_global_xf(xf: Transform3D) -> Transform3D:
+	return Transform3D(Basis(), origin) * xf
+
 
 func owns_point(pos: Vector3) -> bool:
 	var l := to_local(pos)

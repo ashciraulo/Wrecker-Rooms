@@ -72,9 +72,9 @@ func _run() -> void:
 	var b: Dictionary = c.def.body
 	_view(Vector3(c.position.x + float(b.cabin_front) + 1.0, 0.05, -0.38), -90.0, -18.0)
 	await _shot("name_tag")
-	# The Workshop's new door.
-	ws.player.global_position = Vector3(7.5, 0.05, -5.2)
-	ws.player.rotation.y = deg_to_rad(-90.0)
+	# The Workshop's door to the Assembly hallway (back wall).
+	ws.player.global_position = Vector3(3.2, 0.05, -4.5)
+	ws.player.rotation.y = 0.0
 	ws.player.camera.rotation.x = 0.0
 	ws.sync_areas()
 	await _shot("workshop_door")

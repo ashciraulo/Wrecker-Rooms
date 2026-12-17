@@ -12,6 +12,21 @@ const RESPAWN_DELAY := 4.0
 const CAR_COLORS := [Color(0.55, 0.22, 0.16), Color(0.25, 0.33, 0.45), Color(0.62, 0.5, 0.2),
 	Color(0.35, 0.4, 0.28), Color(0.62, 0.58, 0.5), Color(0.3, 0.3, 0.32)]
 
+## Where each area's hallway leaves the Workshop. pos: the doorway's centre on the wall's
+## outer face; yaw: turns local -Z to point out of the room; turn: which way the hallway
+## bends (+1 = the doorway's local +X); leg: metres straight out before the bend. The slots
+## are laid out so no two hallways (or the backrooms hallway behind the left roller door,
+## x -10..-2, z < -8) overlap. Every area's own end bends the same way (see Passage).
+const DOOR_SLOTS := {
+	&"back_lot": {"pos": Vector3(-10.2, 0, -4.0), "yaw": PI / 2, "turn": 1.0, "leg": 4.0},
+	&"showroom": {"pos": Vector3(-10.2, 0, 5.5), "yaw": PI / 2, "turn": -1.0, "leg": 7.0},
+	&"wash_bay": {"pos": Vector3(-4.0, 0, 8.2), "yaw": PI, "turn": 1.0, "leg": 8.0},
+	&"quarters": {"pos": Vector3(3.9, 0, 8.2), "yaw": PI, "turn": -1.0, "leg": 4.0},
+	&"undercroft": {"pos": Vector3(10.2, 0, -5.5), "yaw": -PI / 2, "turn": -1.0, "leg": 8.0},
+	&"pipeworks": {"pos": Vector3(10.2, 0, 5.5), "yaw": -PI / 2, "turn": 1.0, "leg": 8.0},
+	&"assembly": {"pos": Vector3(3.2, 0, -8.2), "yaw": 0.0, "turn": 1.0, "leg": 4.0},
+}
+
 const CONCRETE := Color(0.42, 0.41, 0.38)
 const WALL_UPPER := Color(0.66, 0.63, 0.52)
 const WALL_LOWER := Color(0.3, 0.38, 0.34)
@@ -32,8 +47,15 @@ var gofers: Array[Gofer] = []
 var back_lot: BackLot
 ## Areas 3 onwards (WreckArea), in play order. Each is built far off and reached by an AreaDoor.
 var areas: Array[WreckArea] = []
+## Area id -> Passage (the hallway from the Workshop to that area).
+var passages: Dictionary = {}
 var _idle_cooldown := 0.0
 var _fade: ColorRect
+var _last_player_area: StringName = &"workshop"
+
+## Every Workshop's areas and hallways, for the static area_id_at(): [Rect2 (world XZ), id].
+static var _area_zones: Array = []
+static var _passage_list: Array = []
 
 
 func _ready() -> void:
@@ -41,11 +63,15 @@ func _ready() -> void:
 	_build_environment()
 	_build_room()
 	_build_props()
+	_area_zones.clear()
+	_passage_list.clear()
 	back_lot = BackLot.new()
 	back_lot.workshop = self
 	add_child(back_lot)
+	register_area(&"back_lot", back_lot.bounds())
 	back_lot.build_workshop_door()
 	_add_areas()
+	_plug_unused_slots()
 	player = Player.new()
 	player.name = "Player"
 	add_child(player)
@@ -101,6 +127,34 @@ func _ready() -> void:
 	GameState.clocked_out.connect(_on_clocked_out)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _exit_tree() -> void:
+	_area_zones.clear()
+	_passage_list.clear()
+
+
+func _physics_process(_delta: float) -> void:
+	# Doors are walked through now: swap sky, light and sound whenever the player crosses
+	# into another area (or a hallway).
+	if player == null:
+		return
+	var now := player_area()
+	if now != _last_player_area:
+		var was := _last_player_area
+		_last_player_area = now
+		sync_areas()
+		_on_player_moved_area(was, now)
+
+
+## First time the player walks into an area: its arrival line.
+func _on_player_moved_area(_was: StringName, now: StringName) -> void:
+	if now == &"back_lot":
+		Prop.event("enter_back_lot")
+	elif now != &"workshop" and now != &"passage":
+		var a := get_area(now)
+		if a and a.arrive_event != "":
+			Prop.event(a.arrive_event)
 
 
 func _process(delta: float) -> void:
@@ -265,8 +319,7 @@ func new_game() -> void:
 
 func _add_areas() -> void:
 	# Area 3, the Wash Bay:
-	var wash := add_area(WashBay.new()) as WashBay
-	wash.build_back_lot_door()
+	add_area(WashBay.new())
 
 	# Area 4, the Undercroft:
 	add_area(Undercroft.new())
@@ -286,12 +339,35 @@ func _add_area_horror() -> void:
 	pass
 
 
-## Adds an area (call from _add_areas, in play order).
+## Adds an area (call from _add_areas, in play order) and builds its hallway from the
+## Workshop if it has a door slot (DOOR_SLOTS) and an entrance.
 func add_area(a: WreckArea) -> WreckArea:
 	a.workshop = self
 	add_child(a)
 	areas.append(a)
+	register_area(a.area_id, a.bounds)
+	if DOOR_SLOTS.has(a.area_id) and a.has_entrance:
+		add_passage(a.area_id, a.to_global_xf(a.entrance), a.display_name.to_upper().trim_prefix("THE "), a.key_id, a.entrance_leg)
 	return a
+
+
+## Claims a rectangle of the world (XZ) for an area, for area_at().
+func register_area(id: StringName, rect: Rect2) -> void:
+	_area_zones.append([rect, id])
+
+
+## Builds the hallway from the area's door slot in the Workshop to `entrance` (world; the
+## area's doorway, local -Z pointing out of the area). Returns the Passage.
+func add_passage(id: StringName, entrance: Transform3D, label: String, key: StringName, far_leg := Passage.DEFAULT_LEG) -> Passage:
+	var slot: Dictionary = DOOR_SLOTS[id]
+	var near := Transform3D(Basis(Vector3.UP, slot.yaw), slot.pos)
+	var p := Passage.new().setup(self, id, near, slot.turn, slot.leg, entrance, far_leg)
+	p.display_name = label
+	p.key_id = key
+	add_child(p)
+	passages[id] = p
+	_passage_list.append(p)
+	return p
 
 
 func get_area(id: StringName) -> WreckArea:
@@ -301,12 +377,21 @@ func get_area(id: StringName) -> WreckArea:
 	return null
 
 
-## Which area a world position is in: &"workshop", &"back_lot", or an area's id.
+## Which area a world position is in: &"workshop", &"back_lot", an area's id, or &"passage"
+## for the hallways between them (which use the Workshop's sky and sound).
 func area_at(pos: Vector3) -> StringName:
 	return area_id_at(pos)
 
 
 static func area_id_at(pos: Vector3) -> StringName:
+	for p in _passage_list:
+		if is_instance_valid(p) and p.contains(pos):
+			return &"passage"
+	var xz := Vector2(pos.x, pos.z)
+	for z in _area_zones:
+		if (z[0] as Rect2).has_point(xz):
+			return z[1]
+	# Fallback when no Workshop is built (some tests): the old fixed placement.
 	if pos.x < -140.0:
 		return &"back_lot"
 	if pos.z < -140.0:
@@ -418,16 +503,33 @@ func _build_room() -> void:
 	var trim := Art.paint(Color(0.2, 0.28, 0.24), "painted_metal", 3.0)
 	Art.solid(self, Vector3(0, -0.1, 0), Vector3(W * 2, 0.2, D * 2), Art.surface("concrete"))
 	Art.solid(self, Vector3(0, H + 0.1, 0), Vector3(W * 2, 0.2, D * 2), Art.surface("ceiling"))
-	# Walls: pale painted block, a darker green band at the bottom with a metal trim on top.
-	for w in [[Vector3(0, H / 2, -D - 0.1), Vector3(W * 2, H, 0.2)], [Vector3(0, H / 2, D + 0.1), Vector3(W * 2, H, 0.2)],
-			[Vector3(-W - 0.1, H / 2, 0), Vector3(0.2, H, D * 2)], [Vector3(W + 0.1, H / 2, 0), Vector3(0.2, H, D * 2)]]:
-		Art.solid(self, w[0], w[1], wall)
-		var band_size: Vector3 = w[1] + Vector3(0.08, 0, 0.08)
-		band_size.y = 1.3
-		Art.box(self, Vector3(w[0].x, 0.65, w[0].z), band_size, wall_lower)
-		var trim_size: Vector3 = w[1] + Vector3(0.12, 0, 0.12)
-		trim_size.y = 0.05
-		Art.box(self, Vector3(w[0].x, 1.3, w[0].z), trim_size, trim)
+	# Walls: pale painted block, a darker green band at the bottom with a metal trim on top,
+	# with a doorway cut wherever an area's hallway leaves (DOOR_SLOTS).
+	for w in [[Vector3(0, H / 2, -D - 0.1), true], [Vector3(0, H / 2, D + 0.1), true],
+			[Vector3(-W - 0.1, H / 2, 0), false], [Vector3(W + 0.1, H / 2, 0), false]]:
+		var c: Vector3 = w[0]
+		var along_x: bool = w[1]
+		var half := W if along_x else D
+		var gaps: Array[float] = []
+		for id in DOOR_SLOTS:
+			var sp: Vector3 = DOOR_SLOTS[id].pos
+			if along_x and absf(sp.z - c.z) < 0.5:
+				gaps.append(sp.x)
+			elif not along_x and absf(sp.x - c.x) < 0.5:
+				gaps.append(sp.z)
+		gaps.sort()
+		var edges: Array[float] = [-half]
+		for g in gaps:
+			edges.append(g - AreaDoor.DOORWAY_W / 2)
+			edges.append(g + AreaDoor.DOORWAY_W / 2)
+		edges.append(half)
+		for i in range(0, edges.size(), 2):
+			var a: float = edges[i]
+			var b: float = edges[i + 1]
+			_wall_piece(c, along_x, a, b, 0.0, H, wall, wall_lower, trim)
+		for g in gaps:
+			# Lintel over the doorway (no band or trim up there).
+			_wall_piece(c, along_x, g - AreaDoor.DOORWAY_W / 2, g + AreaDoor.DOORWAY_W / 2, AreaDoor.DOORWAY_H, H, wall, null, null)
 	_build_roof(W, D, H)
 	# Roller doors behind each bay. They don't open.
 	var door := Art.surface("roller_door")
@@ -490,12 +592,56 @@ func _build_room() -> void:
 				_add_flicker(light, tube_mat)
 
 
+func _near_side_slot(x: float, z: float) -> bool:
+	for id in DOOR_SLOTS:
+		var p: Vector3 = DOOR_SLOTS[id].pos
+		if absf(p.x - x) < 0.3 and absf(p.z - z) < 1.0:
+			return true
+	return false
+
+
+## One stretch of wall from a to b along the wall, between heights y0 and y1, with the
+## lower band and its trim when it reaches the floor.
+func _wall_piece(c: Vector3, along_x: bool, a: float, b: float, y0: float, y1: float, wall: Material, band: Material, trim: Material) -> void:
+	if b - a < 0.01:
+		return
+	var mid := (a + b) / 2
+	var pos := Vector3(mid, (y0 + y1) / 2, c.z) if along_x else Vector3(c.x, (y0 + y1) / 2, mid)
+	var size := Vector3(b - a, y1 - y0, 0.2) if along_x else Vector3(0.2, y1 - y0, b - a)
+	Art.solid(self, pos, size, wall)
+	if band == null or y0 > 0.0:
+		return
+	var thick := Vector3(0, 0, 0.08) if along_x else Vector3(0.08, 0, 0)
+	var band_size := size + thick
+	band_size.y = 1.3
+	Art.box(self, Vector3(pos.x, 0.65, pos.z), band_size, band)
+	var trim_size := size + thick * 1.5
+	trim_size.y = 0.05
+	Art.box(self, Vector3(pos.x, 1.3, pos.z), trim_size, trim)
+
+
+## Fills the doorway of any slot whose area isn't in the game (yet).
+func _plug_unused_slots() -> void:
+	for id in DOOR_SLOTS:
+		if passages.has(id):
+			continue
+		var slot: Dictionary = DOOR_SLOTS[id]
+		var xf := Transform3D(Basis(Vector3.UP, slot.yaw), slot.pos)
+		var plug := Art.solid(self, Vector3.ZERO, Vector3(AreaDoor.DOORWAY_W + 0.02, AreaDoor.DOORWAY_H, 0.2), Art.surface("wall"))
+		plug.name = "DoorPlug" + String(id).to_pascal_case()
+		plug.transform = xf * Transform3D(Basis(), Vector3(0, AreaDoor.DOORWAY_H / 2, 0.1))
+		var band := Art.box(plug, Vector3(0, 0.65 - AreaDoor.DOORWAY_H / 2, 0.0), Vector3(AreaDoor.DOORWAY_W + 0.02, 1.3, 0.28), Art.surface("wall_lower"))
+		band.name = "Band"
+
+
 func _build_roof(W: float, D: float, H: float) -> void:
 	# Steel portal trusses across the room and purlins along it.
 	var beam := Art.paint(Color(0.36, 0.3, 0.22), "painted_metal", 2.0)
 	for z in [-6.0, -2.0, 2.0, 6.0]:
 		Art.box(self, Vector3(0, H - 0.18, z), Vector3(W * 2, 0.3, 0.16), beam)
 		for side in [-1.0, 1.0]:
+			if _near_side_slot(side * (W + 0.2), z):
+				continue  # a doorway is here; the beam ends at the eaves
 			Art.box(self, Vector3(side * (W - 0.1), H / 2, z), Vector3(0.2, H, 0.2), beam)
 	for x in [-7.5, -2.5, 2.5, 7.5]:
 		Art.box(self, Vector3(x, H - 0.05, 0), Vector3(0.1, 0.1, D * 2), beam)
@@ -613,18 +759,18 @@ func _build_props() -> void:
 	var wc := Greybox.label(self, "7:58", Vector3(0, 4.25, -D + 0.1), 0.008, Color(0.1, 0.1, 0.1), 48)
 	wc.name = "WallClock"
 	# Posters: Prop's idea of morale.
-	Art.quad(self, Vector3(-4.1, 2.0, D - 0.01), Vector2(0.6, 0.9), Art.surface("poster_employee"), Vector3(0, PI, 0))
-	Art.quad(self, Vector3(-3.0, 2.0, -D + 0.01), Vector2(0.6, 0.9), Art.surface("poster_safety"))
+	Art.quad(self, Vector3(-W + 0.01, 2.0, 0.0), Vector2(0.6, 0.9), Art.surface("poster_employee"), Vector3(0, PI / 2, 0))
+	Art.quad(self, Vector3(-2.4, 2.0, -D + 0.01), Vector2(0.6, 0.9), Art.surface("poster_safety"))
 	# Fire extinguisher by the back wall.
 	var red := Art.paint(Color(0.72, 0.1, 0.07), "painted_metal", 4.0)
-	Art.cylinder(self, Vector3(3.0, 0.75, -D + 0.18), 0.1, 0.55, red, 8)
-	Art.box(self, Vector3(3.0, 1.08, -D + 0.18), Vector3(0.06, 0.1, 0.06), Art.surface("plastic_dark"))
-	Art.box(self, Vector3(3.0, 1.5, -D + 0.01), Vector3(0.3, 0.3, 0.01), red)
+	Art.cylinder(self, Vector3(-3.6, 0.75, -D + 0.18), 0.1, 0.55, red, 8)
+	Art.box(self, Vector3(-3.6, 1.08, -D + 0.18), Vector3(0.06, 0.1, 0.06), Art.surface("plastic_dark"))
+	Art.box(self, Vector3(-3.6, 1.5, -D + 0.01), Vector3(0.3, 0.3, 0.01), red)
 	# A tyre stack and an oil drum for scale.
 	var tyre := Art.surface("tyre")
 	for i in 4:
-		Art.cylinder(self, Vector3(8.6 + (i % 2) * 0.04, 0.11 + i * 0.22, -6.6), 0.33, 0.22, tyre, 12)
-	var drum := Greybox.solid(self, Vector3(-8.7, 0.45, 6.8), Vector3(0.6, 0.9, 0.6), Color(0.2, 0.32, 0.5))
+		Art.cylinder(self, Vector3(8.4 + (i % 2) * 0.04, 0.11 + i * 0.22, -7.4), 0.33, 0.22, tyre, 12)
+	var drum := Greybox.solid(self, Vector3(-9.2, 0.45, 7.3), Vector3(0.6, 0.9, 0.6), Color(0.2, 0.32, 0.5))
 	for c in drum.get_children():
 		if c is MeshInstance3D:
 			c.visible = false

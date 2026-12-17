@@ -21,6 +21,7 @@ class TestArea extends WreckArea:
 		gofer_upgrade = &"test_gofer"
 		arm_upgrade = &"test_arm"
 		arrive_pos = Vector3(0, 0.1, 8)
+		entrance = Transform3D(Basis(), Vector3(0, 0, -15.0))
 		bays = [{"pos": Vector3(-4, 0, -4), "yaw": PI / 2}, {"pos": Vector3(4, 0, -4), "yaw": PI / 2}]
 
 	func _make_environment() -> Environment:
@@ -81,6 +82,11 @@ func _with_area(ws: Workshop) -> TestArea:
 				_detached.append(n)
 		real.get_parent().remove_child(real)
 		_detached.append(real)
+		var old: Passage = ws.passages.get(&"wash_bay")
+		if old:
+			Workshop._passage_list.erase(old)
+			old.get_parent().remove_child(old)
+			_detached.append(old)
 	var a := TestArea.new()
 	ws.add_area(a)
 	a.restore({})
@@ -106,6 +112,34 @@ func test_area_lookup() -> void:
 	check(Workshop.area_id_at(Vector3(300, 0, 0)) == &"undercroft", "the Undercroft is east")
 	check(Workshop.area_id_at(Vector3(0, 0, 300)) == &"assembly", "the Assembly is south")
 	check(BackLot.is_back_lot_point(BackLot.ORIGIN + Vector3(0, 0, -24)), "the fence lane is still the Back Lot")
+	var ws := await _workshop()
+	for id in ws.passages:
+		var p: Passage = ws.passages[id]
+		check(ws.area_at(p.near_xf * Vector3(0, 1, -2)) == &"passage" and ws.area_at(p.far_xf * Vector3(0, 1, -2)) == &"passage",
+			"both ends of the %s hallway count as hallway" % id)
+		check(ws.area_at(p.near_xf * Vector3(0, 1, 1.5)) == &"workshop", "in front of the %s door is the Workshop" % id)
+		check(ws.area_at(p.far_xf * Vector3(0, 1, 1.5)) == id, "past the %s door is the area" % id)
+	check(ws.passages.size() == 4, "a hallway each to the Back Lot, Wash Bay, Undercroft and Assembly")
+	# No two hallways (near copies) come within a hallway's width of each other, and none
+	# reaches into the Workshop. Checked on every slot, so new areas' slots are covered too.
+	var lines := {}
+	for id in Workshop.DOOR_SLOTS:
+		var slot: Dictionary = Workshop.DOOR_SLOTS[id]
+		lines[id] = _centerline(Transform3D(Basis(Vector3.UP, slot.yaw), slot.pos), slot.turn, slot.leg)
+	var ids := lines.keys()
+	for x in ids.size():
+		var inside := 0
+		for q in lines[ids[x]].slice(1):
+			if absf(q.x) < 10.0 and absf(q.z) < 8.0:
+				inside += 1
+		check(inside == 0, "the %s hallway stays outside the Workshop" % ids[x])
+		for y in range(x + 1, ids.size()):
+			var closest := INF
+			for a in lines[ids[x]]:
+				for b in lines[ids[y]]:
+					closest = minf(closest, Vector2(a.x - b.x, a.z - b.z).length())
+			check(closest > Passage.WIDTH + 2 * Passage.WALL + 0.1, "the %s and %s hallways keep apart (%.2f m)" % [ids[x], ids[y], closest])
+	await _free(ws)
 
 
 func test_area_build_and_travel() -> void:
@@ -115,35 +149,62 @@ func test_area_build_and_travel() -> void:
 	check(a.cars.size() == 2 and a.cars[0] is Car and a.cars[1] is Car, "a car in each bay")
 	check(a.chute != null and a.clock != null and a.board != null and a.shop_terminal != null, "the hub has a Chute, clock, board and catalogue")
 	check(a.clock.is_in_group(&"time_clock"), "the area clock is a time clock")
-	ws.travel(a.to_global(a.arrive_pos), 0.0)
-	await get_tree().create_timer(1.3).timeout
-	check(ws.player_area() == &"wash_bay", "the player is in the area")
+	var p: Passage = ws.passages.get(&"wash_bay")
+	check(p != null and p.far_copy != null, "the area has a hallway from the Workshop")
+	await walk_through(ws, p, true)
+	check(ws.player_area() == &"wash_bay", "the player walked into the area")
 	check(a.player_inside, "the area knows the player is inside")
 	check(ws.world_environment().environment == a.env, "the sky is the area's")
-	check(ws.player.input_enabled, "control comes back after travelling")
-	ws.travel(Vector3(0, 0.05, 5), 0.0)
-	await get_tree().create_timer(1.3).timeout
+	await walk_through(ws, p, false)
+	check(ws.player_area() == &"workshop", "and walked back")
 	check(not a.player_inside and ws.world_environment().environment != a.env, "back in the Workshop with its own sky")
 	await _free(ws)
 
 
+func walk_through(ws: Workshop, p: Passage, inward: bool) -> void:
+	await TestWalk.through(get_tree(), ws, p, inward)
+
+
+## Points every 0.25 m along a hallway copy's middle: leg, run, and the stub past the far bend.
+func _centerline(xf: Transform3D, turn: float, leg: float) -> Array[Vector3]:
+	var corners := [Vector3(0, 0, 0), Vector3(0, 0, -leg), Vector3(turn * 2 * Passage.RUN, 0, -leg),
+		Vector3(turn * 2 * Passage.RUN, 0, -leg - Passage.WIDTH / 2 - Passage.STUB)]
+	var out: Array[Vector3] = []
+	for k in corners.size() - 1:
+		var a: Vector3 = corners[k]
+		var b: Vector3 = corners[k + 1]
+		var n := int(ceil(a.distance_to(b) / 0.25))
+		for j in n + 1:
+			out.append(xf * a.lerp(b, float(j) / n))
+	return out
+
+
 func test_door_lock() -> void:
 	var ws := await _workshop()
-	var a := _with_area(ws)
 	var door := AreaDoor.new()
-	door.workshop = ws
 	door.key_id = &"wash_bay_key_test"
-	door.target_pos = a.to_global(a.arrive_pos)
 	ws.add_child(door)
-	check(not door.is_open() and door.get_prompt(ws.player) == door.locked_text, "locked without the key")
+	door.position = Vector3(0, 0, 3)
+	check(door.is_locked() and door.get_prompt(ws.player) == door.locked_text, "locked without the key")
 	door.interact(ws.player)
-	await get_tree().create_timer(1.3).timeout
-	check(ws.player_area() == &"workshop", "a locked door goes nowhere")
+	check(not door.is_open, "a locked door stays shut")
 	gs.owned[&"wash_bay_key_test"] = 1
-	check(door.is_open(), "the key opens it")
+	check(not door.is_locked(), "the key unlocks it")
+	ws.player.global_position = Vector3(0, 0.05, 4.5)
 	door.interact(ws.player)
-	await get_tree().create_timer(1.3).timeout
-	check(ws.player_area() == &"wash_bay", "through the door into the area")
+	await get_tree().create_timer(AreaDoor.SWING_TIME + 0.2).timeout
+	check(door.is_open and absf(door.hinge.rotation.y) > 1.5, "it swings open")
+	check(door.to_local(door.leaf.global_transform * Vector3(0.6, 1, 0)).z < -0.5, "away from the player")
+	check(door.get_prompt(ws.player) == door.close_text, "and offers to close")
+	door.interact(ws.player)
+	await get_tree().create_timer(AreaDoor.SWING_TIME + 0.2).timeout
+	check(not door.is_open and absf(door.hinge.rotation.y) < 0.01, "and shuts again")
+	# A door that only opens once something else allows it.
+	var held := [true]
+	door.lock_check = func(): return held[0]
+	check(door.is_locked(), "the extra lock holds it")
+	held[0] = false
+	check(not door.is_locked(), "until it lets go")
 	await _free(ws)
 
 

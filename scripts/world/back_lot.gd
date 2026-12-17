@@ -54,6 +54,8 @@ const ARRIVE_POS := Vector3(22.6, 0.1, 0.0)
 const OFFICE := Rect2(18.6, -3.4, 5.4, 6.8)  # x, z, size
 const WORKSHOP_DOOR := Vector3(-9.97, 0, -4.0)  # in the Workshop, behind the parts shelf
 const WORKSHOP_ARRIVE := Vector3(-8.9, 0.05, -4.0)
+const SHELF_OPEN := Vector3(0, 0, 3.6)
+const SHELF_SLIDE_TIME := 3.0
 
 var workshop: Workshop
 var chute: Chute
@@ -81,6 +83,10 @@ var _dropping := false
 var _fade: ColorRect
 var _mats: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
+## True while the shelf is waiting for the catalogue to close, or sliding.
+var shelf_moving := false
+var _door_lamp: OmniLight3D
+var _door_bulb: MeshInstance3D
 
 
 func _ready() -> void:
@@ -408,20 +414,60 @@ func _on_item_bought(id: StringName) -> void:
 		sync_gofers()
 
 
-## Slides the Workshop's parts shelf aside to show the door.
+## Slides the Workshop's parts shelf aside to show the door. When animated, the slide waits
+## until the catalogue is closed so the player actually sees it: a creak, a long scrape, a
+## little shake, then the lamp over the door flickers on.
 func open_shelf(animate: bool) -> void:
 	var shelf := workshop.get_node_or_null("PartsShelf") as Node3D
 	if shelf == null:
 		return
-	var open_pos := Vector3(0, 0, 3.6)
 	if not animate:
-		shelf.position = open_pos
+		shelf.position = SHELF_OPEN
+		set_door_lamp(true)
 		return
+	shelf_moving = true
+	var hud := workshop.hud
+	if hud != null and hud.shop != null and hud.shop.visible:
+		await hud.shop_closed
+	if not is_instance_valid(shelf):
+		return
+	var at := workshop.to_global(WORKSHOP_DOOR + Vector3(0.6, 1.2, 0))
 	var tw := shelf.create_tween()
-	tw.tween_interval(0.6)
-	tw.tween_callback(func(): Sfx.play_3d(&"building_creak", workshop.to_global(WORKSHOP_DOOR + Vector3(0.5, 1.2, 0)), -2.0, 0.8))
-	tw.tween_property(shelf, "position", open_pos, 2.4).set_trans(Tween.TRANS_SINE)
-	tw.tween_callback(func(): Sfx.play_3d(&"clunk", workshop.to_global(WORKSHOP_DOOR + Vector3(0.5, 0.5, 2.0)), -4.0, 0.7))
+	tw.tween_interval(0.5)
+	tw.tween_callback(func(): Sfx.play_3d(&"building_creak", at, 0.0, 0.7))
+	tw.tween_interval(0.4)
+	tw.tween_callback(func(): _shake(0.15))
+	tw.tween_property(shelf, "position", SHELF_OPEN, SHELF_SLIDE_TIME).set_trans(Tween.TRANS_SINE)
+	for i in 3:
+		tw.parallel().tween_callback(func(): Sfx.play_3d(&"building_creak", at + Vector3(0, 0, 1.2 * i), -3.0, 0.55 + 0.05 * i)).set_delay(0.9 * i)
+		tw.parallel().tween_callback(func(): _shake(0.08)).set_delay(0.9 * i + 0.3)
+	tw.tween_callback(func():
+		Sfx.play_3d(&"clunk", workshop.to_global(WORKSHOP_DOOR + Vector3(0.5, 0.5, 2.0)), 0.0, 0.7)
+		_shake(0.2))
+	tw.tween_interval(0.5)
+	tw.tween_callback(_flicker_lamp_on)
+
+
+func _shake(amount: float) -> void:
+	var p := workshop.player
+	if p != null and is_instance_valid(p) and not player_inside:
+		p.add_shake(amount)
+
+
+func _flicker_lamp_on() -> void:
+	var tw := create_tween()
+	for on in [true, false, true, false, false, true]:
+		tw.tween_callback(set_door_lamp.bind(on))
+		tw.tween_interval(0.09)
+	tw.tween_callback(func(): shelf_moving = false)
+
+
+## The caged lamp over the Back Lot door: dark until the key is bought.
+func set_door_lamp(on: bool) -> void:
+	if _door_lamp == null:
+		return
+	_door_lamp.visible = on
+	_door_bulb.material_override = Greybox.mat(Color(1.0, 0.85, 0.55), 2.5, false) if on else Greybox.mat(Color(0.3, 0.28, 0.25), 0.0, false)
 
 
 ## Builds the door behind the shelf, in the Workshop. Called by the Workshop after its props.
@@ -433,6 +479,22 @@ func build_workshop_door() -> void:
 	workshop.add_child(door)
 	door.position = WORKSHOP_DOOR
 	door.rotation.y = PI / 2
+	# Lamp above the door, on the wall above the shelf. Kept under its own node so the
+	# Workshop's horror doesn't take it for a ceiling fixture.
+	var rig := Node3D.new()
+	rig.name = "BackLotDoorLamp"
+	workshop.add_child(rig)
+	rig.position = WORKSHOP_DOOR
+	Art.box(rig, Vector3(0.08, 3.25, 0), Vector3(0.16, 0.06, 0.2), Art.surface("steel_dark"))
+	_door_bulb = Art.cylinder(rig, Vector3(0.18, 3.17, 0), 0.06, 0.12, Greybox.mat(Color(0.3, 0.28, 0.25), 0.0, false), 8)
+	_door_lamp = OmniLight3D.new()
+	_door_lamp.name = "Light"
+	_door_lamp.light_color = Color(1.0, 0.8, 0.5)
+	_door_lamp.light_energy = 1.6
+	_door_lamp.omni_range = 4.5
+	_door_lamp.position = Vector3(0.4, 3.0, 0)
+	rig.add_child(_door_lamp)
+	set_door_lamp(GameState.owns(&"back_lot_key"))
 
 
 # --- Save / load -------------------------------------------------------------------------
@@ -930,8 +992,19 @@ class TransitDoor extends Node3D:
 		var sign_text := "BACK LOT" if to_yard else "WORKSHOP"
 		Greybox.label(self, sign_text, Vector3(0, 2.0, 0.065), 0.0045, Color(0.1, 0.1, 0.1), 32)
 
+	## The Workshop side stays locked until the key is bought and the shelf has moved.
+	func is_open() -> bool:
+		if not to_yard:
+			return true
+		return GameState.owns(&"back_lot_key") and not back_lot.shelf_moving
+
 	func get_prompt(_player) -> String:
+		if not is_open():
+			return "Locked."
 		return "[E] Go out to the Back Lot" if to_yard else "[E] Back to the Workshop"
 
 	func interact(_player) -> void:
+		if not is_open():
+			Sfx.play_3d(&"door_rattle", global_position + Vector3.UP, -8.0, 1.1)
+			return
 		back_lot.travel(to_yard)

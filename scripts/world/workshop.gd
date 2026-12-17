@@ -101,6 +101,7 @@ func _ready() -> void:
 	add_child(WorkshopHorror.new(self))
 	add_child(BackLotHorror.new(self))
 	_add_area_horror()
+	add_child(Backrooms.new(self))
 	_build_fade()
 
 	GameState.item_bought.connect(func(_id): sync_gofers())
@@ -504,47 +505,51 @@ func _build_room() -> void:
 	Art.solid(self, Vector3(0, -0.1, 0), Vector3(W * 2, 0.2, D * 2), Art.surface("concrete"))
 	Art.solid(self, Vector3(0, H + 0.1, 0), Vector3(W * 2, 0.2, D * 2), Art.surface("ceiling"))
 	# Walls: pale painted block, a darker green band at the bottom with a metal trim on top,
-	# with a doorway cut wherever an area's hallway leaves (DOOR_SLOTS).
+	# with a doorway cut wherever an area's hallway leaves (DOOR_SLOTS), and the gap behind
+	# the left roller door where Backrooms' exit hallway is.
 	for w in [[Vector3(0, H / 2, -D - 0.1), true], [Vector3(0, H / 2, D + 0.1), true],
 			[Vector3(-W - 0.1, H / 2, 0), false], [Vector3(W + 0.1, H / 2, 0), false]]:
 		var c: Vector3 = w[0]
 		var along_x: bool = w[1]
 		var half := W if along_x else D
-		var gaps: Array[float] = []
+		var gaps := []  # [centre along the wall, width, height]
 		for id in DOOR_SLOTS:
 			var sp: Vector3 = DOOR_SLOTS[id].pos
 			if along_x and absf(sp.z - c.z) < 0.5:
-				gaps.append(sp.x)
+				gaps.append([sp.x, AreaDoor.DOORWAY_W, AreaDoor.DOORWAY_H])
 			elif not along_x and absf(sp.x - c.x) < 0.5:
-				gaps.append(sp.z)
-		gaps.sort()
+				gaps.append([sp.z, AreaDoor.DOORWAY_W, AreaDoor.DOORWAY_H])
+		if along_x and c.z < 0.0:
+			gaps.append([Backrooms.EXIT_DOOR.x, ExitHallway.DOOR_WIDTH, ExitHallway.DOOR_HEIGHT])
+		gaps.sort_custom(func(x, y): return x[0] < y[0])
 		var edges: Array[float] = [-half]
 		for g in gaps:
-			edges.append(g - AreaDoor.DOORWAY_W / 2)
-			edges.append(g + AreaDoor.DOORWAY_W / 2)
+			edges.append(g[0] - g[1] / 2)
+			edges.append(g[0] + g[1] / 2)
 		edges.append(half)
 		for i in range(0, edges.size(), 2):
-			var a: float = edges[i]
-			var b: float = edges[i + 1]
-			_wall_piece(c, along_x, a, b, 0.0, H, wall, wall_lower, trim)
+			_wall_piece(c, along_x, edges[i], edges[i + 1], 0.0, H, wall, wall_lower, trim)
 		for g in gaps:
-			# Lintel over the doorway (no band or trim up there).
-			_wall_piece(c, along_x, g - AreaDoor.DOORWAY_W / 2, g + AreaDoor.DOORWAY_W / 2, AreaDoor.DOORWAY_H, H, wall, null, null)
+			# Lintel over the opening (no band or trim up there).
+			_wall_piece(c, along_x, g[0] - g[1] / 2, g[0] + g[1] / 2, g[2], H, wall, null, null)
 	_build_roof(W, D, H)
 	# Roller doors behind each bay. They don't open.
 	var door := Art.surface("roller_door")
 	var housing := Art.paint(Color(0.32, 0.33, 0.32), "painted_metal", 2.0)
 	var rail := Art.paint(Color(0.78, 0.58, 0.12), "painted_metal", 3.0)
 	for x in [-6.0, 0.0, 6.0]:
-		Art.box(self, Vector3(x, 1.75, -D + 0.05), Vector3(3.2, 3.5, 0.08), door)
+		# The exit hallway's door is its own (it rolls up): see ExitHallway.
+		if x != Backrooms.EXIT_DOOR.x:
+			Art.box(self, Vector3(x, 1.75, -D + 0.05), Vector3(3.2, 3.5, 0.08), door)
 		Art.box(self, Vector3(x, 0.04, -D + 0.1), Vector3(3.2, 0.08, 0.1), Art.surface("rubber"))
 		Art.box(self, Vector3(x, 3.75, -D + 0.22), Vector3(3.6, 0.5, 0.4), housing)
 		Art.cylinder(self, Vector3(x, 3.75, -D + 0.22), 0.26, 3.5, housing, 8, Vector3(0, 0, PI / 2))
 		Art.box(self, Vector3(x - 1.7, 1.75, -D + 0.08), Vector3(0.12, 3.5, 0.15), rail)
 		Art.box(self, Vector3(x + 1.7, 1.75, -D + 0.08), Vector3(0.12, 3.5, 0.15), rail)
 		# Pull handle and a padlocked bottom latch.
-		Art.box(self, Vector3(x, 0.5, -D + 0.12), Vector3(0.3, 0.04, 0.05), Art.surface("steel"))
-		Art.box(self, Vector3(x + 1.2, 0.22, -D + 0.13), Vector3(0.12, 0.16, 0.06), Art.surface("steel_dark"))
+		if x != Backrooms.EXIT_DOOR.x:
+			Art.box(self, Vector3(x, 0.5, -D + 0.12), Vector3(0.3, 0.04, 0.05), Art.surface("steel"))
+			Art.box(self, Vector3(x + 1.2, 0.22, -D + 0.13), Vector3(0.12, 0.16, 0.06), Art.surface("steel_dark"))
 		# Hazard strip on the floor in front of the door.
 		Art.box(self, Vector3(x, 0.004, -D + 0.45), Vector3(3.2, 0.01, 0.3), Art.surface("hazard"))
 	# Bay lines and oil stains.

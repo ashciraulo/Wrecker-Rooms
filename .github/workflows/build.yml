@@ -70,6 +70,12 @@ jobs:
           ~/godot/godot --headless res://tests/run_horror_tests.tscn 2>&1 | tee horror-tests.log
           ! grep -E "SCRIPT ERROR" horror-tests.log
 
+      - name: Run backrooms tests
+        run: |
+          set -o pipefail
+          ~/godot/godot --headless res://tests/run_backrooms_tests.tscn 2>&1 | tee backrooms-tests.log
+          ! grep -E "SCRIPT ERROR" backrooms-tests.log
+
       - name: Run Undercroft tests
         run: |
           set -o pipefail

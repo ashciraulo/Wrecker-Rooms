@@ -8,7 +8,8 @@ signal queue_finished
 const DIALOGUE_PATHS := ["res://data/dialogue/prop_workshop.json", "res://data/dialogue/prop_back_lot.json",
 	"res://data/dialogue/prop_wash_bay.json",
 	"res://data/dialogue/prop_undercroft.json",
-	"res://data/dialogue/prop_assembly.json"]
+	"res://data/dialogue/prop_assembly.json",
+	"res://data/dialogue/prop_backrooms.json"]
 
 var lines: Dictionary = {}
 var muted := false

@@ -97,6 +97,22 @@ func _face(p: Vector3) -> void:
 		look_at(flat, Vector3.UP)
 
 
+## Tilts the whole body sideways from the feet, so the head comes out round a corner.
+## Positive leans towards the figure's own left (local -X).
+func set_lean(angle: float) -> void:
+	if _body:
+		_body.rotation.z = angle
+
+
+func get_lean() -> float:
+	return _body.rotation.z if _body else 0.0
+
+
+## Turns to face a point (on the floor plane).
+func face(p: Vector3) -> void:
+	_face(p)
+
+
 ## Turns up at a spot, facing the target.
 func appear(at: Vector3, face: Vector3) -> void:
 	global_position = Vector3(at.x, 0.0, at.z)

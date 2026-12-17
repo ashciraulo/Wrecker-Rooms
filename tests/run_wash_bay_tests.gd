@@ -397,7 +397,11 @@ func test_scares() -> void:
 		check(h.director.events.has(id), "%s is registered" % id)
 	check(h.director.play(&"brushes_turn"), "brushes turn")
 	check(h.director.play(&"false_alarm"), "a false alarm")
-	check(h.director.play(&"pool_ripple"), "something in the pool")
+	# The ripple lands at a random spot along the pool and skips spots too far away: try a few.
+	var rippled := false
+	for i in 6:
+		rippled = rippled or h.director.play(&"pool_ripple")
+	check(rippled, "something in the pool")
 	check(h.director.play(&"echo_steps"), "echoing steps")
 	ws.player.global_position = Vector3(0, 0.05, 5)
 	ws.sync_areas()

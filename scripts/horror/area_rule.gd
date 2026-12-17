@@ -24,11 +24,15 @@ signal broken
 ## Keep the first trigger at least this far into a shift, and this far from the end.
 @export var min_delay := 45.0
 @export var end_margin := 40.0
+## After the rule is dealt with, it can't come up again for at least this long. Stops a
+## second trigger landing seconds after the player has just fixed the first one.
+@export var rearm_gap := 0.0
 
 var active := false
 var director: HorrorDirector
 var _schedule: Array[float] = []
 var _shift_time := 0.0
+var _last_end := -INF
 var _rng := RandomNumberGenerator.new()
 
 
@@ -59,6 +63,7 @@ func _trigger() -> void:
 func _on_shift_started(day: int) -> void:
 	_schedule.clear()
 	_shift_time = 0.0
+	_last_end = -INF
 	if day < first_day:
 		return
 	var length: float = GameState.shift_length()
@@ -81,6 +86,8 @@ func _process(delta: float) -> void:
 	_shift_time += delta
 	if active or _schedule.is_empty() or _shift_time < _schedule[0]:
 		return
+	if _shift_time - _last_end < rearm_gap:
+		return
 	if Prop.is_speaking() or not _can_trigger():
 		return
 	_schedule.pop_front()
@@ -98,9 +105,10 @@ func resolve() -> void:
 	if not active:
 		return
 	active = false
+	_last_end = _shift_time
 	if director:
 		director.end_threat(name)
-		director.tension = 0.0
+		director.calm_down()
 	resolved.emit()
 
 
@@ -112,6 +120,11 @@ func break_rule(text := "") -> void:
 	if director:
 		director.end_threat(name)
 		director.fail(reason_id, text if text != "" else fail_text)
+
+
+## Seconds of shift time since the rule was last dealt with (INF if not this shift).
+func since_resolved() -> float:
+	return _shift_time - _last_end
 
 
 ## Stops a live warning quietly (shift ended normally or hit overtime).

@@ -20,7 +20,8 @@ func _run() -> void:
 	for t in [&"test_setup", &"test_ambient_scares_by_day", &"test_every_scare_runs",
 			&"test_radio_rule_resolved", &"test_radio_rule_fails", &"test_radio_rule_waits_for_day_2",
 			&"test_blackout_restores", &"test_overtime_clock_out_in_time", &"test_overtime_catches_player",
-			&"test_generated_sounds"]:
+			&"test_generated_sounds", &"test_radio_rule_spacing", &"test_overtime_peek_ducks_or_vanishes",
+			&"test_overtime_stand_and_cross", &"test_overtime_charge_is_harmless", &"test_lurker_gives_way_to_rule"]:
 		current = t
 		GameState.reset()
 		failed_reasons.clear()
@@ -162,8 +163,14 @@ func test_radio_rule_resolved() -> void:
 	check(not h.director.is_quiet(), "director resumes")
 	await _wait(0.2)
 	check(failed_reasons.is_empty(), "no failure")
-	# Second outage uses the normal window.
+	# Not straight back off: the next outage waits out the re-arm gap.
+	check(h.director.tension < 0.0, "a breather before the next ambient scare")
 	rule.schedule_in(0.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(not rule.active and h.radio.is_on, "radio can't cut out again right after being switched on")
+	check(not h.director.play(&"radio_skip"), "no radio skips right after the rule")
+	rule._shift_time += RadioRule.REARM_GAP
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check(rule.active and rule.window == RadioRule.WINDOW, "later outages use the normal window")
@@ -277,3 +284,177 @@ func test_generated_sounds() -> void:
 	for id in [&"car_horn", &"stinger", &"overtime_bell", &"dread_swell"]:
 		var s := HorrorSounds.stream(id)
 		check(s != null and s.get_length() > 0.5, "%s is generated" % id)
+
+
+func test_radio_rule_spacing() -> void:
+	# Two outages a shift (day 4+) still keep the re-arm gap between them.
+	var ws = await _workshop()
+	var h: WorkshopHorror = ws.get_node("Horror")
+	var rule := h.radio_rule
+	GameState.day = 5
+	GameState.start_shift()
+	rule._schedule.clear()
+	rule.schedule_in(0.0)
+	rule.schedule_in(5.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(rule.active, "first outage")
+	rule.interact(null)
+	rule._shift_time += 10.0
+	await get_tree().process_frame
+	check(not rule.active, "second outage held back by the gap")
+	rule._shift_time += RadioRule.REARM_GAP
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(rule.active, "second outage comes once the gap has passed")
+	rule.interact(null)
+	await _free(ws)
+
+
+## Stands the player at pos and turns them to look at target.
+func _look(ws: Node, pos: Vector3, target: Vector3) -> void:
+	var p = ws.player
+	p.global_position = pos
+	var cam: Camera3D = p.camera
+	var v := target - pos
+	p.rotation.y = atan2(-v.x, -v.z)
+	await get_tree().physics_frame
+	var c := cam.global_position
+	var flat := Vector2(target.x - c.x, target.z - c.z).length()
+	cam.rotation.x = atan2(target.y - c.y, flat)
+	await get_tree().physics_frame
+
+
+## Tries a few standing spots and directions until the lurker finds somewhere to be.
+func _spawn_lurker(ws: Node, h: WorkshopHorror, mode: OvertimeLurker.Mode) -> OvertimeLurker:
+	var views := [[Vector3(0, 0.05, 5), Vector3(0, 1.6, -7)], [Vector3(0, 0.05, 5), Vector3(-7, 1.6, -2)],
+		[Vector3(0, 0.05, 5), Vector3(7, 1.6, -2)], [Vector3(-3, 0.05, 4), Vector3(4, 1.6, -6)],
+		[Vector3(3, 0.05, 4), Vector3(-4, 1.6, -6)], [Vector3(0, 0.05, -5.5), Vector3(0, 1.6, 7)],
+		[Vector3(-7, 0.05, 4), Vector3(7, 1.6, 4)], [Vector3(7, 0.05, 0), Vector3(-7, 1.6, 0)]]
+	for v in views:
+		await _look(ws, v[0], v[1])
+		if h._lurk(mode):
+			return h.lurker
+	return null
+
+
+func test_overtime_peek_ducks_or_vanishes() -> void:
+	var ws = await _workshop()
+	var h: WorkshopHorror = ws.get_node("Horror")
+	GameState.day = 2
+	GameState.start_shift()
+	check(h.director.events.has(&"overtime_peek"), "peek is a Workshop scare")
+	check(h.director.events[&"overtime_peek"].min_day == 2, "peeking starts on day 2")
+	var outcomes := {}
+	for i in 6:
+		var l := await _spawn_lurker(ws, h, OvertimeLurker.Mode.PEEK)
+		check(l != null, "found somewhere to peek from (try %d)" % i)
+		if l == null:
+			break
+		check(not l.allow_charge, "no charging on day 2")
+		var cam: Vector3 = ws.player.camera.global_position
+		check(not l._clear(cam, l.figure.global_position + Vector3.UP * 1.3), "its body is hidden behind something")
+		check(l._clear(cam, l.look_point()), "its head shows")
+		check(not l.is_seen(), "it turns up where the player isn't looking")
+		var result := [&""]
+		l.finished.connect(func(how): result[0] = how)
+		await _look(ws, ws.player.global_position, l.look_point())
+		check(l.is_seen(), "looking at it counts as seeing it")
+		await _wait(1.5)
+		check(result[0] == &"ducked" or result[0] == &"vanished", "seen, it ducks or vanishes (got %s)" % result[0])
+		check(not is_instance_valid(l), "and it's gone")
+		outcomes[result[0]] = true
+	check(failed_reasons.is_empty(), "a sighting never fails the shift")
+	check(GameState.shift_active, "the shift carries on")
+	await _free(ws)
+
+
+func test_overtime_stand_and_cross() -> void:
+	var ws = await _workshop()
+	var h: WorkshopHorror = ws.get_node("Horror")
+	GameState.day = 2
+	GameState.start_shift()
+	var l := await _spawn_lurker(ws, h, OvertimeLurker.Mode.STAND)
+	check(l != null, "found somewhere to stand in the open")
+	if l:
+		var result := [&""]
+		l.finished.connect(func(how): result[0] = how)
+		check(not l.is_seen(), "standing at the edge of view, not dead ahead")
+		await _wait(0.5)
+		check(is_instance_valid(l) and l.figure.visible, "it waits to be noticed")
+		await _look(ws, ws.player.global_position, l.look_point())
+		await _wait(2.6)
+		check(result[0] == &"vanished", "noticed, it holds still a moment then vanishes (got %s)" % result[0])
+	var c := await _spawn_lurker(ws, h, OvertimeLurker.Mode.CROSS)
+	check(c != null, "found two bits of cover to walk between")
+	if c:
+		var result := [&""]
+		c.finished.connect(func(how): result[0] = how)
+		var start := c.figure.global_position
+		await _wait(1.0)
+		check(is_instance_valid(c) and c.figure.global_position.distance_to(start) > 0.6, "it walks across")
+		c.figure.global_position = c.cross_to
+		await _wait(0.2)
+		check(result[0] == &"unseen" or result[0] == &"vanished", "at the far side it's gone (got %s)" % result[0])
+	# Unnoticed for too long, it slips away on its own.
+	var u := await _spawn_lurker(ws, h, OvertimeLurker.Mode.STAND)
+	if u:
+		var result := [&""]
+		u.finished.connect(func(how): result[0] = how)
+		u.life = 0.1
+		await _wait(0.3)
+		check(result[0] == &"unseen", "unnoticed, it slips away (got %s)" % result[0])
+	check(failed_reasons.is_empty(), "no failure")
+	await _free(ws)
+
+
+func test_overtime_charge_is_harmless() -> void:
+	var ws = await _workshop()
+	var h: WorkshopHorror = ws.get_node("Horror")
+	GameState.day = 3
+	GameState.start_shift()
+	check(h.director.events[&"overtime_charge"].min_day == 3, "charging starts on day 3")
+	var l := await _spawn_lurker(ws, h, OvertimeLurker.Mode.CHARGE)
+	check(l != null, "found somewhere behind the player")
+	if l:
+		var cam: Vector3 = ws.player.camera.global_position
+		var fwd: Vector3 = -ws.player.camera.global_basis.z
+		check(fwd.dot((l.figure.global_position - cam).normalized()) < 0.0, "it starts behind the player")
+		var result := [&""]
+		l.finished.connect(func(how): result[0] = how)
+		await _wait(0.3)
+		check(l.state == &"waiting", "it waits until the player turns round")
+		var player_pos: Vector3 = ws.player.global_position
+		await _look(ws, player_pos, l.look_point())
+		var closest := [100.0]
+		for i in 80:
+			await _wait(0.05)
+			if is_instance_valid(l) and l.figure and l.figure.visible:
+				closest[0] = minf(closest[0], l._player_dist())
+			if result[0] != &"":
+				break
+		check(result[0] == &"charged", "it runs at the player (got %s)" % result[0])
+		check(closest[0] < 3.0, "it gets right up close (%.1f m)" % closest[0])
+		await _wait(0.8)
+	check(failed_reasons.is_empty(), "the charge never fails the shift")
+	check(ws.player.input_enabled, "the player keeps control")
+	check(GameState.shift_active, "the shift carries on")
+	await _free(ws)
+
+
+func test_lurker_gives_way_to_rule() -> void:
+	var ws = await _workshop()
+	var h: WorkshopHorror = ws.get_node("Horror")
+	GameState.day = 2
+	GameState.start_shift()
+	var l := await _spawn_lurker(ws, h, OvertimeLurker.Mode.STAND)
+	check(l != null, "lurker is out")
+	check(not h._lurk(OvertimeLurker.Mode.PEEK), "only one at a time")
+	h.radio_rule.schedule_in(0.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(h.radio_rule.active, "radio rule triggered")
+	check(not is_instance_valid(l), "the lurker leaves when the radio cuts out")
+	h.radio_rule.interact(null)
+	await _free(ws)

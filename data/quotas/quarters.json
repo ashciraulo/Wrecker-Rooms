@@ -26,8 +26,8 @@
 			"tasks": [
 				{"stat": "roll_calls", "target": 4, "label": "Be present for 4 roll calls"},
 				{"stat": "owned.night_porters", "target": 1, "label": "Hire night porters"},
-				{"stat": "quarters_crushed", "target": 10, "label": "Crush 10 staff cars"},
-				{"stat": "quarters_earned", "target": 330000, "label": "Earn ${target} from the Quarters"}
+				{"stat": "quarters_crushed", "target": 12, "label": "Crush 12 staff cars"},
+				{"stat": "quarters_earned", "target": 390000, "label": "Earn ${target} from the Quarters"}
 			]
 		},
 		{
@@ -35,8 +35,8 @@
 			"done_event": "quarters_quota_4_done",
 			"tasks": [
 				{"stat": "quarters.cats", "target": 10, "label": "Deliver 10 Quarters catalytic converters"},
-				{"stat": "quarters_crushed", "target": 16, "stretch": 18, "stretch_event": "quarters_stretch_2", "label": "Crush {target} staff cars"},
-				{"stat": "quarters_earned", "target": 520000, "label": "Earn ${target} from the Quarters"}
+				{"stat": "quarters_crushed", "target": 20, "stretch": 22, "stretch_event": "quarters_stretch_2", "label": "Crush {target} staff cars"},
+				{"stat": "quarters_earned", "target": 640000, "label": "Earn ${target} from the Quarters"}
 			]
 		}
 	]

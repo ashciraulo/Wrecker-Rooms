@@ -1,7 +1,7 @@
 {
 	"_comment": "Prop's PA lines for the Back Lot. Act 2: moving goalposts. Each key is an event; lines play in order.",
 	"bought_back_lot_key": [
-		"There it is. Behind the shelf. I had it moved for you.",
+		"Go and have a look at the parts shelf. I'm having it moved for you.",
 		"Fresh air! Well. Air."
 	],
 	"enter_back_lot": [

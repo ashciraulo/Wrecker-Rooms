@@ -486,6 +486,9 @@ func test_lurker_cues() -> void:
 			near = li
 			best = d
 	check(near != null, "there's a ceiling light near it")
+	# The first cue may itself have been a flicker that's still dimming this light: put it back
+	# to full before measuring, or `full` can be read mid-dip.
+	l._restore_light()
 	var full := near.light_energy if near else 0.0
 	check(l.play_cue(&"flicker") == &"flicker", "the nearest light can flicker")
 	var dipped := false

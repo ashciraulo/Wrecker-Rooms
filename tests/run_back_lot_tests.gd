@@ -20,7 +20,7 @@ func _run() -> void:
 	Prop.muted = true
 	GameState.shift_failed.connect(func(_d, r): failed_reasons.append(r))
 	for t in [&"test_yard_car_data", &"test_bolts_reachable", &"test_quota_sets", &"test_stretch_targets",
-			&"test_shop_gating", &"test_unlock_and_travel", &"test_yard_strip_and_deliver", &"test_crane_respawn",
+			&"test_shop_gating", &"test_shelf_blocks_door", &"test_unlock_and_travel", &"test_yard_strip_and_deliver", &"test_crane_respawn",
 			&"test_fence_loop", &"test_yard_gofer", &"test_save_roundtrip", &"test_siren_shelter",
 			&"test_siren_caught_in_open", &"test_overtime_in_yard", &"test_yard_scares"]:
 		current = t
@@ -205,17 +205,49 @@ func test_shop_gating() -> void:
 
 # --- The area ----------------------------------------------------------------------------
 
+## Before the key, the shelf hides the door: no look-through gap between the shelves reaches it.
+func test_shelf_blocks_door() -> void:
+	var ws = await _workshop()
+	var door = ws.get_node("BackLotDoor")
+	check(not ws.get_node("BackLotDoorLamp/Light").visible, "the lamp over the door is dark before the key")
+	var space: PhysicsDirectSpaceState3D = ws.get_world_3d().direct_space_state
+	var reached := 0
+	for z in [-4.4, -4.2, -4.0, -3.8, -3.6]:
+		for y in [0.2, 0.8, 1.0, 1.6, 1.8, 2.4]:
+			var from: Vector3 = ws.to_global(Vector3(-8.6, y, z))
+			var to: Vector3 = ws.to_global(Vector3(-10.1, y, -4.0))
+			var q := PhysicsRayQueryParameters3D.create(from, to, Greybox.LAYER_WORLD | Greybox.LAYER_LOOSE | Greybox.LAYER_BOLTS, [ws.player.get_rid()])
+			var hit := space.intersect_ray(q)
+			if not hit.is_empty() and hit.collider.has_meta(&"interact_target") and hit.collider.get_meta(&"interact_target") == door:
+				reached += 1
+	check(reached == 0, "no ray through the shelf reaches the door (%d did)" % reached)
+	await _free(ws)
+
+
 func test_unlock_and_travel() -> void:
 	var ws = await _workshop()
 	var bl: BackLot = ws.back_lot
 	var shelf: Node3D = ws.get_node("PartsShelf")
 	check(shelf.position == Vector3.ZERO, "the shelf covers the door at first")
-	gs.quota_index = 5
-	gs.add_cash(1200)
-	check(gs.buy(&"back_lot_key"), "can buy the key for $1,200")
-	await get_tree().create_timer(3.4).timeout
-	check(shelf.position.z > 3.0, "the shelf slid aside (z %.2f)" % shelf.position.z)
 	var door = ws.get_node("BackLotDoor")
+	check(not door.is_open() and door.get_prompt(ws.player) == "Locked.", "the door is locked before the key")
+	door.interact(ws.player)
+	await get_tree().create_timer(1.3).timeout
+	check(not bl.player_inside, "a locked door doesn't take you to the yard")
+	gs.quota_index = 5
+	check(not door.is_open(), "the door stays locked once the key is in the catalogue")
+	gs.add_cash(1200)
+	ws.hud.open_shop()
+	check(gs.buy(&"back_lot_key"), "can buy the key for $1,200")
+	await get_tree().create_timer(2.0).timeout
+	check(shelf.position == Vector3.ZERO, "the shelf waits until the catalogue is closed")
+	check(not door.is_open(), "the door waits for the shelf")
+	ws.hud.close_shop()
+	await get_tree().create_timer(2.0).timeout
+	check(shelf.position.z > 0.3 and shelf.position.z < 3.3, "the shelf is sliding once the catalogue closes (z %.2f)" % shelf.position.z)
+	await get_tree().create_timer(3.5).timeout
+	check(shelf.position.z > 3.5, "the shelf slid aside (z %.2f)" % shelf.position.z)
+	check(ws.get_node("BackLotDoorLamp/Light").visible, "the lamp over the door is on")
 	check(door.get_prompt(ws.player).contains("Back Lot"), "the door offers the Back Lot")
 	door.interact(ws.player)
 	await get_tree().create_timer(1.3).timeout

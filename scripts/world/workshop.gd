@@ -587,6 +587,9 @@ func _build_props() -> void:
 		Art.solid(parts_shelf, Vector3(-W + 0.4, y, -4.0), Vector3(0.7, 0.06, 3.6), shelf)
 	for z in [-5.8, -2.2]:
 		Art.solid(parts_shelf, Vector3(-W + 0.4, 1.5, z), Vector3(0.7, 3.0, 0.08), shelf)
+	# Solid back sheet: hides the Back Lot door and stops anyone reaching it between the shelves.
+	var back := Art.solid(parts_shelf, Vector3(-W + 0.16, 1.5, -4.0), Vector3(0.04, 3.0, 3.6), Art.paint(Color(0.2, 0.3, 0.44), "painted_metal", 3.0))
+	back.name = "BackSheet"
 	var card := Art.surface("cardboard")
 	for i in 9:
 		var h := 0.22 + (i * 37 % 7) * 0.02

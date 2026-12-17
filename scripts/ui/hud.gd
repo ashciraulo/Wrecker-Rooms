@@ -3,6 +3,7 @@ extends CanvasLayer
 ## On-screen UI: crosshair, prompts, cash, tool, Prop's subtitles, quotas, shop and pause menu.
 
 signal new_game_requested
+signal shop_closed
 
 const AMBER := Color(1.0, 0.82, 0.4)
 const PAPER := Color(0.92, 0.9, 0.82)
@@ -386,6 +387,7 @@ func close_shop() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if player:
 		player.input_enabled = true
+	shop_closed.emit()
 
 
 # --- Pause --------------------------------------------------------------------------

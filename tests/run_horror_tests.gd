@@ -21,7 +21,8 @@ func _run() -> void:
 			&"test_radio_rule_resolved", &"test_radio_rule_fails", &"test_radio_rule_waits_for_day_2",
 			&"test_blackout_restores", &"test_overtime_clock_out_in_time", &"test_overtime_catches_player",
 			&"test_generated_sounds", &"test_radio_rule_spacing", &"test_overtime_peek_ducks_or_vanishes",
-			&"test_overtime_stand_and_cross", &"test_overtime_charge_is_harmless", &"test_lurker_gives_way_to_rule"]:
+			&"test_overtime_stand_and_cross", &"test_overtime_charge_is_harmless", &"test_lurker_gives_way_to_rule",
+			&"test_lurker_cues", &"test_sighting_every_shift"]:
 		current = t
 		GameState.reset()
 		failed_reasons.clear()
@@ -457,4 +458,91 @@ func test_lurker_gives_way_to_rule() -> void:
 	check(h.radio_rule.active, "radio rule triggered")
 	check(not is_instance_valid(l), "the lurker leaves when the radio cuts out")
 	h.radio_rule.interact(null)
+	await _free(ws)
+
+
+func test_lurker_cues() -> void:
+	var ws = await _workshop()
+	var h: WorkshopHorror = ws.get_node("Horror")
+	GameState.day = 2
+	GameState.start_shift()
+	var l := await _spawn_lurker(ws, h, OvertimeLurker.Mode.STAND)
+	check(l != null, "lurker is out")
+	if l == null:
+		await _free(ws)
+		return
+	check(l.life >= 25.0, "it waits long enough to be noticed (%.0f s)" % l.life)
+	check(l._cue_timer <= OvertimeLurker.FIRST_CUE.y, "the first cue comes within a couple of seconds")
+	l._cue_timer = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(l.cues_played.size() == 1, "unnoticed, it gives a cue (%s)" % [l.cues_played])
+	# The light nearest it flickers, then comes back to full.
+	var near: Light3D = null
+	var best := 7.0
+	for li in get_tree().get_nodes_in_group(&"area_lights"):
+		var d: float = (li.global_position - l.figure.global_position).length()
+		if li.visible and d < best:
+			near = li
+			best = d
+	check(near != null, "there's a ceiling light near it")
+	var full := near.light_energy if near else 0.0
+	check(l.play_cue(&"flicker") == &"flicker", "the nearest light can flicker")
+	var dipped := false
+	for i in 40:
+		await get_tree().process_frame
+		if near and near.light_energy < full * 0.5:
+			dipped = true
+			break
+	check(dipped, "the light dips")
+	for id in [&"knock", &"drop", &"tap", &"spanner", &"creak"]:
+		check(l.play_cue(id) == id, "cue %s plays" % id)
+	var g := l.play_cue(&"gofers")
+	check(g == &"gofers" or (g != &"gofers" and get_tree().get_nodes_in_group(&"gofers").is_empty()), "with no Gofers it plays another cue")
+	check(not h.director.play(&"door_bang"), "no other scares while it's out")
+	# Cues never repeat back to back.
+	var last: StringName = l.cues_played[-1]
+	for i in 8:
+		var c := l.play_cue()
+		check(c != last, "no cue twice running (%s after %s)" % [c, last])
+		last = c
+	l.queue_free()
+	await get_tree().process_frame
+	check(near == null or is_equal_approx(near.light_energy, full), "the light is back to normal when it goes")
+	check(failed_reasons.is_empty(), "no failure")
+	await _free(ws)
+
+
+func test_sighting_every_shift() -> void:
+	var ws = await _workshop()
+	var h: WorkshopHorror = ws.get_node("Horror")
+	GameState.day = 1
+	GameState.start_shift()
+	check(h.sighting_due == INF, "no booked sighting on day 1")
+	GameState.shift_active = false
+	GameState.day = 2
+	GameState.start_shift()
+	var len: float = GameState.shift_length()
+	check(h.sighting_due >= len * 0.2 - 0.01 and h.sighting_due <= len * 0.65 + 0.01, "a sighting is booked mid-shift (%.0f s)" % h.sighting_due)
+	await _look(ws, Vector3(0, 0.05, 5), Vector3(-7, 1.6, -2))
+	h._shift_clock = h.sighting_due
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(h.sightings_this_shift == 1, "it plays when due")
+	check(h.lurker != null and is_instance_valid(h.lurker), "the Overtime is on the floor")
+	check(h.sighting_due == INF, "only one booked per shift")
+	if h.lurker and is_instance_valid(h.lurker):
+		h.lurker.queue_free()
+	# A sighting the director already picked this shift counts.
+	GameState.shift_active = false
+	GameState.start_shift()
+	await get_tree().process_frame
+	check(h.sightings_this_shift == 0, "count resets each shift")
+	check(h.director.play(&"overtime_peek") or h.director.play(&"overtime_stand"), "director plays one")
+	check(h.sightings_this_shift == 1, "and it counts")
+	if h.lurker and is_instance_valid(h.lurker):
+		h.lurker.queue_free()
+	h._shift_clock = h.sighting_due
+	await get_tree().process_frame
+	check(h.sightings_this_shift == 1 and h.sighting_due == INF, "no second one booked on top")
 	await _free(ws)

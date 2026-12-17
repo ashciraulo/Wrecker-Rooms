@@ -151,13 +151,9 @@ func entrance() -> Transform3D:
 ## Matches the sky, light and ambience to where the player is (after travel or loading).
 func sync_player_area() -> void:
 	var inside := workshop.player != null and is_back_lot_point(workshop.player.global_position)
-	var we := _world_environment()
-	if we:
-		if _workshop_env == null:
-			_workshop_env = we.environment
-		we.environment = env if inside else _workshop_env
-	sun.visible = inside
-	_apply_grade(inside)
+	# Sky, sun and grade: Workshop.looks (AreaLooks), which blends them down the hallway.
+	if workshop.get(&"looks") == null:
+		_apply_look_now(inside)
 	ambience.set_active(inside)
 	# The Workshop's room tone is the only one of its sounds that isn't positional.
 	var wa := workshop.get_node_or_null("Ambience") as WorkshopAmbience
@@ -175,6 +171,17 @@ func sync_player_area() -> void:
 ## warm grade when back inside.
 const GRADE := {"shadow_tone": Vector3(0.95, 0.98, 1.0), "highlight_tone": Vector3(1.0, 1.0, 0.97),
 	"saturation": 0.72, "contrast": 1.04}
+
+
+## Without an AreaLooks (some tests build a bare Back Lot): swap sky, sun and grade directly.
+func _apply_look_now(inside: bool) -> void:
+	var we := _world_environment()
+	if we:
+		if _workshop_env == null:
+			_workshop_env = we.environment
+		we.environment = env if inside else _workshop_env
+	sun.visible = inside
+	_apply_grade(inside)
 
 
 func _apply_grade(inside: bool) -> void:

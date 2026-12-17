@@ -53,6 +53,8 @@ var passages: Dictionary = {}
 var gofer_net: GoferNet
 var _idle_cooldown := 0.0
 var _fade: ColorRect
+## Sky/fog/grade per area, blended down the hallways.
+var looks: AreaLooks
 var _last_player_area: StringName = &"workshop"
 
 ## Every Workshop's areas and hallways, for the static area_id_at(): [Rect2 (world XZ), id].
@@ -103,6 +105,7 @@ func _ready() -> void:
 	_add_area_horror()
 	add_child(Backrooms.new(self))
 	_build_fade()
+	_build_looks()
 
 	GameState.item_bought.connect(func(_id): sync_gofers())
 	var save := GameState.load_game(save_path) if use_save else {}
@@ -128,6 +131,10 @@ func _ready() -> void:
 	GameState.clocked_out.connect(_on_clocked_out)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	# Compile every area's shaders now, behind a loading screen, rather than the first time
+	# each one comes into view (that was the freeze walking into a new area).
+	if use_save and not ShaderWarmup.done and DisplayServer.get_name() != "headless":
+		ShaderWarmup.run(self)
 
 
 func _exit_tree() -> void:
@@ -414,6 +421,8 @@ func add_area(a: WreckArea) -> WreckArea:
 	add_child(a)
 	areas.append(a)
 	register_area(a.area_id, a.bounds)
+	if looks:  # areas added after the Workshop is built (tests)
+		looks.add_look(a.area_id, a.env, a.grade, [a.key_light] if a.key_light else [])
 	if DOOR_SLOTS.has(a.area_id) and a.has_entrance:
 		add_passage(a.area_id, a.to_global_xf(a.entrance), a.display_name.to_upper().trim_prefix("THE "), a.key_id, a.entrance_leg)
 	return a
@@ -488,6 +497,26 @@ func sync_areas() -> void:
 	back_lot.sync_player_area()
 	for a in areas:
 		a.sync_player_area()
+	if looks:
+		looks.update()
+
+
+## Every area's sky, fog, grade and key lights, for AreaLooks (which blends them down the
+## hallways). The Workshop's own look is the post shader's grade as it is now.
+func _build_looks() -> void:
+	looks = AreaLooks.new(self)
+	add_child(looks)
+	var we := world_environment()
+	looks.add_look(&"workshop", we.environment if we else Environment.new())
+	looks.add_look(&"back_lot", back_lot.env, BackLot.GRADE, [back_lot.sun])
+	for a in areas:
+		looks.add_look(a.area_id, a.env, a.grade, [a.key_light] if a.key_light else [])
+	looks.update()
+
+
+## The Workshop's own Environment (not the hallway blend that may be showing).
+func base_environment() -> Environment:
+	return looks.env_of(&"workshop") if looks else (world_environment().environment if world_environment() else null)
 
 
 ## Moves the player to a world position with a short fade, then syncs the areas.

@@ -40,6 +40,12 @@ func collect(area: Node) -> void:
 		if n is Light3D and area.is_ancestor_of(n):
 			lights.append(n)
 			_base_energy[n] = n.light_energy
+	if area.has_method(&"base_environment"):
+		# The Workshop: its own sky, not whatever hallway blend is showing.
+		env = area.base_environment()
+		if env:
+			_base_ambient = env.ambient_light_energy
+		return
 	for c in area.get_children():
 		if c is WorldEnvironment and c.environment:
 			env = c.environment

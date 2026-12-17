@@ -42,7 +42,8 @@ func _run() -> void:
 	gs = GameState
 	Prop.muted = true
 	for t in [&"test_area_lookup", &"test_area_build_and_travel", &"test_door_lock", &"test_arm_strips_and_crushes",
-			&"test_gofer_interface", &"test_save_roundtrip", &"test_overtime_uses_workshop_clock", &"test_blackout_stays_local"]:
+			&"test_gofer_interface", &"test_save_roundtrip", &"test_overtime_uses_workshop_clock", &"test_blackout_stays_local",
+			&"test_hallway_look_blends"]:
 		current = t
 		gs.reset()
 		await call(t)
@@ -360,4 +361,58 @@ func test_blackout_stays_local() -> void:
 	var ws_lights := h.blackout.lights.filter(func(l): return Workshop.area_id_at(l.global_position) == &"workshop")
 	check(not ws_lights.is_empty() and ws_lights.all(func(l): return l.visible), "the Workshop's lights stay on")
 	h.blackout.restore(0.1)
+	await _free(ws)
+
+
+## Down a hallway the sky, fog, grade and lights blend from the Workshop's to the area's,
+## with no jump anywhere (not at either door, not at the seam).
+func test_hallway_look_blends() -> void:
+	var ws := await _workshop()
+	var a := ws.get_area(&"wash_bay")
+	var p: Passage = ws.passages[&"wash_bay"]
+	var looks := ws.looks
+	check(looks != null and looks.looks.has(&"wash_bay") and looks.looks.has(&"back_lot"), "every area has a look")
+	# (The headless renderer can't report the shader's defaults, so this may be unknown.)
+	var base_sat: Variant = looks._base_grade.get("saturation")
+	# Progress along the hallway: 0 at the Workshop door, 1 at the area's, same both sides of the seam.
+	check(p.progress(p.near_xf * Vector3(0, 0.5, -0.05)) < 0.01, "hallway progress starts at 0 by the Workshop door")
+	check(absf(p.progress(p.far_xf * Vector3(0, 0.5, -0.05)) - 1.0) < 0.01, "and ends at 1 by the area's door")
+	var s_near := p.progress(p.seam_frame(true) * Vector3(0, 0.5, 0.05))
+	var s_far := p.progress(p.seam_frame(false) * Vector3(0, 0.5, -0.05))
+	check(absf(s_near - s_far) < 0.02, "the same on both sides of the seam (%.3f, %.3f)" % [s_near, s_far])
+	# Walk in, sampling the blend every physics frame.
+	var mixes: Array[float] = []
+	var seen := {"blended": false, "ambient_between": true}  # (lambdas can't assign locals)
+	var on_frame := func():
+		var m := 0.0
+		if looks.from_id == &"wash_bay":
+			m = 1.0
+		elif looks.to_id == &"wash_bay":
+			m = looks.t
+		mixes.append(m)
+		if looks.t > 0.0:
+			seen.blended = true
+			var lo := minf(looks.env_of(&"workshop").ambient_light_energy, a.env.ambient_light_energy) - 0.001
+			var hi := maxf(looks.env_of(&"workshop").ambient_light_energy, a.env.ambient_light_energy) + 0.001
+			var e := ws.world_environment().environment
+			seen.ambient_between = seen.ambient_between and e == looks.blend_env and e.ambient_light_energy >= lo and e.ambient_light_energy <= hi
+	get_tree().physics_frame.connect(on_frame)
+	await walk_through(ws, p, true)
+	get_tree().physics_frame.disconnect(on_frame)
+	var biggest := 0.0
+	for i in range(1, mixes.size()):
+		biggest = maxf(biggest, absf(mixes[i] - mixes[i - 1]))
+	check(seen.blended, "the hallway shows a blend of the two skies")
+	check(seen.ambient_between, "the blend's ambient light sits between the two")
+	check(mixes.size() > 10 and mixes[0] == 0.0 and mixes[-1] == 1.0, "Workshop look at the start, the area's at the end")
+	check(biggest < 0.08, "no sudden change on the way (biggest step %.3f)" % biggest)
+	check(ws.world_environment().environment == a.env, "in the area its own sky is in use")
+	var post := ws.post_material()
+	check(is_equal_approx(float(post.get_shader_parameter(&"saturation")), float(a.grade.saturation)), "and its grade")
+	await walk_through(ws, p, false)
+	check(ws.world_environment().environment == looks.env_of(&"workshop"), "back in the Workshop with its own sky")
+	if base_sat != null:
+		check(is_equal_approx(float(post.get_shader_parameter(&"saturation")), float(base_sat)), "and its own grade again")
+	# The Back Lot's sun only shines in (and on the way to) the yard.
+	check(not ws.back_lot.sun.visible, "no yard sun in the Workshop")
 	await _free(ws)

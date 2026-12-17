@@ -75,6 +75,7 @@ func _ready() -> void:
 	add_child(WorkshopHorror.new(self))
 	add_child(BackLotHorror.new(self))
 	_add_area_horror()
+	add_child(Backrooms.new(self))
 	_build_fade()
 
 	GameState.item_bought.connect(func(_id): sync_gofers())
@@ -419,9 +420,18 @@ func _build_room() -> void:
 	Art.solid(self, Vector3(0, -0.1, 0), Vector3(W * 2, 0.2, D * 2), Art.surface("concrete"))
 	Art.solid(self, Vector3(0, H + 0.1, 0), Vector3(W * 2, 0.2, D * 2), Art.surface("ceiling"))
 	# Walls: pale painted block, a darker green band at the bottom with a metal trim on top.
-	for w in [[Vector3(0, H / 2, -D - 0.1), Vector3(W * 2, H, 0.2)], [Vector3(0, H / 2, D + 0.1), Vector3(W * 2, H, 0.2)],
+	# The back wall has a gap behind the left roller door: Backrooms' exit hallway is there.
+	var gap_l: float = Backrooms.EXIT_DOOR.x - ExitHallway.DOOR_WIDTH * 0.5
+	var gap_r: float = Backrooms.EXIT_DOOR.x + ExitHallway.DOOR_WIDTH * 0.5
+	var gap_h := ExitHallway.DOOR_HEIGHT
+	for w in [[Vector3((-W + gap_l) / 2, H / 2, -D - 0.1), Vector3(gap_l + W, H, 0.2)],
+			[Vector3((gap_r + W) / 2, H / 2, -D - 0.1), Vector3(W - gap_r, H, 0.2)],
+			[Vector3((gap_l + gap_r) / 2, (gap_h + H) / 2, -D - 0.1), Vector3(gap_r - gap_l, H - gap_h, 0.2), "no_band"],
+			[Vector3(0, H / 2, D + 0.1), Vector3(W * 2, H, 0.2)],
 			[Vector3(-W - 0.1, H / 2, 0), Vector3(0.2, H, D * 2)], [Vector3(W + 0.1, H / 2, 0), Vector3(0.2, H, D * 2)]]:
 		Art.solid(self, w[0], w[1], wall)
+		if w.size() > 2:
+			continue
 		var band_size: Vector3 = w[1] + Vector3(0.08, 0, 0.08)
 		band_size.y = 1.3
 		Art.box(self, Vector3(w[0].x, 0.65, w[0].z), band_size, wall_lower)
@@ -434,15 +444,18 @@ func _build_room() -> void:
 	var housing := Art.paint(Color(0.32, 0.33, 0.32), "painted_metal", 2.0)
 	var rail := Art.paint(Color(0.78, 0.58, 0.12), "painted_metal", 3.0)
 	for x in [-6.0, 0.0, 6.0]:
-		Art.box(self, Vector3(x, 1.75, -D + 0.05), Vector3(3.2, 3.5, 0.08), door)
+		# The exit hallway's door is its own (it rolls up): see ExitHallway.
+		if x != Backrooms.EXIT_DOOR.x:
+			Art.box(self, Vector3(x, 1.75, -D + 0.05), Vector3(3.2, 3.5, 0.08), door)
 		Art.box(self, Vector3(x, 0.04, -D + 0.1), Vector3(3.2, 0.08, 0.1), Art.surface("rubber"))
 		Art.box(self, Vector3(x, 3.75, -D + 0.22), Vector3(3.6, 0.5, 0.4), housing)
 		Art.cylinder(self, Vector3(x, 3.75, -D + 0.22), 0.26, 3.5, housing, 8, Vector3(0, 0, PI / 2))
 		Art.box(self, Vector3(x - 1.7, 1.75, -D + 0.08), Vector3(0.12, 3.5, 0.15), rail)
 		Art.box(self, Vector3(x + 1.7, 1.75, -D + 0.08), Vector3(0.12, 3.5, 0.15), rail)
 		# Pull handle and a padlocked bottom latch.
-		Art.box(self, Vector3(x, 0.5, -D + 0.12), Vector3(0.3, 0.04, 0.05), Art.surface("steel"))
-		Art.box(self, Vector3(x + 1.2, 0.22, -D + 0.13), Vector3(0.12, 0.16, 0.06), Art.surface("steel_dark"))
+		if x != Backrooms.EXIT_DOOR.x:
+			Art.box(self, Vector3(x, 0.5, -D + 0.12), Vector3(0.3, 0.04, 0.05), Art.surface("steel"))
+			Art.box(self, Vector3(x + 1.2, 0.22, -D + 0.13), Vector3(0.12, 0.16, 0.06), Art.surface("steel_dark"))
 		# Hazard strip on the floor in front of the door.
 		Art.box(self, Vector3(x, 0.004, -D + 0.45), Vector3(3.2, 0.01, 0.3), Art.surface("hazard"))
 	# Bay lines and oil stains.

@@ -9,6 +9,16 @@ extends Node3D
 ##   day 2+  a car horn from a stripped car, footsteps behind you, a part moved while you
 ##           weren't looking, the Gofers stop and watch you, a PA line meant for someone else
 ##   day 3+  the wall clock moves off 7:58, someone standing outside a high window
+##
+## The Overtime is seen on the floor too, from day 2, but never touches anyone during a
+## shift (OvertimeLurker): peeking round a car or shelf, standing at the far end of the room,
+## walking between cover. Looked at, it ducks back or is just gone. From day 3 it sometimes
+## runs at the player instead, and vanishes right in front of them.
+##
+## Timing: ambient scares come every 40-85 s of calm shift time, the same one never twice
+## in a row, each sighting has its own cooldown, and after the radio has been switched
+## back on there's a breather (no ambient scare for a while, no radio skips for 90 s, and
+## the radio can't cut out again for RadioRule.REARM_GAP seconds).
 
 const ENTRIES := [Vector3(-6, 0, -7.2), Vector3(0, 0, -7.2), Vector3(6, 0, -7.2)]
 const WINDOWS := [Vector3(-9.9, 3.45, -5), Vector3(-9.9, 3.45, -1), Vector3(-9.9, 3.45, 3),
@@ -16,12 +26,18 @@ const WINDOWS := [Vector3(-9.9, 3.45, -5), Vector3(-9.9, 3.45, -1), Vector3(-9.9
 const FOOTSTEP_SPOTS := [Vector3(-8.5, 0, -6.5), Vector3(8.5, 0, -6.5), Vector3(-8.5, 0, 5.5),
 	Vector3(0, 0, -7), Vector3(-3, 0, -6.8), Vector3(3, 0, -6.8)]
 
+## Seconds of calm shift time between ambient scares.
+const SCARE_GAP := Vector2(40.0, 85.0)
+## No radio skips this soon after the radio rule was dealt with.
+const RADIO_SKIP_CALM := 90.0
+
 var workshop: Node3D
 var director: HorrorDirector
 var blackout: Blackout
 var overtime: OvertimeThreat
 var radio_rule: RadioRule
 var radio: WorkshopRadio
+var lurker: OvertimeLurker
 var _rng := RandomNumberGenerator.new()
 
 
@@ -36,6 +52,7 @@ func _ready() -> void:
 		workshop = get_parent()
 	director = HorrorDirector.new()
 	director.name = "Director"
+	director.scare_gap = SCARE_GAP
 	add_child(director)
 
 	blackout = Blackout.new()
@@ -125,7 +142,7 @@ func _rule_sign() -> void:
 # --- Ambient scares ---------------------------------------------------------------------
 
 func _register_events() -> void:
-	director.register_event(&"radio_skip", _radio_skip, 1.0, 1)
+	director.register_event(&"radio_skip", _radio_skip, 0.6, 1, 90.0)
 	director.register_event(&"lights_stutter", _lights_stutter, 1.0, 1)
 	director.register_event(&"door_bang", _door_bang, 0.8, 1)
 	director.register_event(&"car_horn", _car_horn, 1.0, 2)
@@ -135,6 +152,10 @@ func _register_events() -> void:
 	director.register_event(&"prop_wrong_channel", _prop_wrong_channel, 0.6, 2, 600.0)
 	director.register_event(&"wall_clock", _wall_clock, 0.6, 3, 400.0)
 	director.register_event(&"window_glimpse", _window_glimpse, 0.7, 3, 300.0)
+	director.register_event(&"overtime_peek", func(): return _lurk(OvertimeLurker.Mode.PEEK), 1.4, 2, 100.0)
+	director.register_event(&"overtime_stand", func(): return _lurk(OvertimeLurker.Mode.STAND), 0.8, 2, 200.0)
+	director.register_event(&"overtime_cross", func(): return _lurk(OvertimeLurker.Mode.CROSS), 0.9, 2, 160.0)
+	director.register_event(&"overtime_charge", func(): return _lurk(OvertimeLurker.Mode.CHARGE), 0.6, 3, 300.0)
 	# These all happen in the Workshop: skip them while the player is out in the Back Lot
 	# (BackLotHorror registers the yard's own).
 	for id in director.events:
@@ -161,6 +182,8 @@ func _view_dot(pos: Vector3) -> float:
 
 func _radio_skip() -> bool:
 	if radio == null or not radio.is_on:
+		return false
+	if radio_rule and radio_rule.since_resolved() < RADIO_SKIP_CALM:
 		return false
 	radio.skip()
 	later(0.7, radio.skip)
@@ -309,6 +332,26 @@ func _window_glimpse() -> bool:
 			seen[0] += 0.1
 			if seen[0] >= 0.3:
 				sil.queue_free())
+	return true
+
+
+## The Overtime, somewhere on the floor (see OvertimeLurker). One at a time.
+func _lurk(mode: OvertimeLurker.Mode) -> bool:
+	if lurker and is_instance_valid(lurker):
+		return false
+	var p := _player()
+	if p == null:
+		return false
+	var l := OvertimeLurker.new()
+	l.player = p
+	l.director = director
+	l.blackout = blackout
+	l.allow_charge = GameState.day >= 3
+	l.rng.randomize()
+	workshop.add_child(l)
+	if not l.begin(mode):
+		return false
+	lurker = l
 	return true
 
 

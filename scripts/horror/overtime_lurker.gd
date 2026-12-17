@@ -1,0 +1,445 @@
+class_name OvertimeLurker
+extends Node3D
+## The Overtime, seen during the shift rather than after it: a harmless sighting.
+##
+## It turns up somewhere the player isn't looking, and does nothing until they look at it.
+## Then it ducks back behind whatever it was hiding behind, or is simply gone, or (from
+## day 3) it runs straight at them and disappears just before it reaches them. It never
+## catches anyone and never ends a shift: only the clock-out threat and the area rules do.
+##
+## Modes:
+##   PEEK    leaning out from behind a car, a shelf or a bench, or watching over a roof
+##   STAND   standing still out in the open at the far end of the room, facing you
+##   CROSS   walking from behind one thing to behind another, across a gap you can see
+##   CHARGE  behind you in the open; a noise makes you turn, and it comes for you
+##
+## Spots aren't hand-placed: the lurker samples the floor and ray-casts from the player's
+## camera, so it uses whatever cover is there now (cars come and go).
+
+signal finished(how: StringName)
+
+enum Mode { PEEK, STAND, CROSS, CHARGE }
+
+## Head-on: how close to the centre of view counts as looking at it.
+const SEEN_DOT := 0.93
+## Seconds of being looked at before it reacts.
+const SEEN_HOLD := 0.3
+## Closer than this and it goes whether or not you've looked.
+const TOO_CLOSE := 3.5
+const CHARGE_SPEED := 9.5
+## It vanishes this far from the player at the end of a charge.
+const CHARGE_STOP := 1.4
+const CROSS_SPEED := 1.25
+## How far it walks between cover, shortest first.
+const CROSS_LENGTHS := [2.4, 3.2, 4.0, 4.8, 5.6, 6.4]
+const ROOM_MIN := Vector2(-9.2, -6.6)
+const ROOM_MAX := Vector2(9.2, 6.6)
+const GRID_STEP := 0.8
+
+var mode := Mode.PEEK
+var player: Node3D
+var director: HorrorDirector
+var blackout: Blackout
+var figure: OvertimeFigure
+## Whether a sighting may end in a (harmless) charge.
+var allow_charge := false
+## Seconds it waits to be noticed before slipping away unseen.
+var life := 16.0
+## &"waiting" -> &"staring" -> &"charging" / &"crossing" -> &"gone"
+var state := &"waiting"
+var reaction := &""
+var spot := Vector3.ZERO
+var lean_side := Vector3.ZERO
+var cross_to := Vector3.ZERO
+var seen_for := 0.0
+var rng := RandomNumberGenerator.new()
+
+var _stare_left := 0.0
+var _step_dist := 0.0
+var _charge_time := 0.0
+
+
+func _init() -> void:
+	name = "OvertimeLurker"
+
+
+# --- Placement -----------------------------------------------------------------------------
+
+## Finds a spot for this mode and puts the figure there. Returns false (and frees itself)
+## if there's nowhere that works from where the player is standing and looking.
+func begin(p_mode: Mode) -> bool:
+	mode = p_mode
+	var found := find_spot(mode)
+	if found.is_empty():
+		queue_free()
+		return false
+	spot = found.pos
+	figure = OvertimeFigure.new()
+	figure.name = "Figure"
+	add_child(figure)
+	figure.appear(spot, _cam_pos())
+	match mode:
+		Mode.PEEK:
+			lean_side = found.lean
+			life = 16.0
+			if lean_side.length() > 0.01:
+				figure.set_lean(_lean_angle(lean_side))
+		Mode.STAND:
+			life = 18.0
+		Mode.CROSS:
+			cross_to = found.to
+			life = 30.0
+			state = &"crossing"
+			figure.face(cross_to)
+		Mode.CHARGE:
+			life = 10.0
+			# Something behind you: make the player turn round.
+			Sfx.play_3d(&"ratchet_click", spot + Vector3.UP * 1.2, 2.0, 0.5, 0.05)
+			Sfx.play_3d(&"step", spot, 4.0, 0.55, 0.05)
+	return true
+
+
+func find_spot(m: Mode) -> Dictionary:
+	if player == null or not is_inside_tree():
+		return {}
+	var cam := _cam_pos()
+	var fwd := _cam_fwd()
+	var options: Array[Dictionary] = []
+	var x := ROOM_MIN.x
+	while x <= ROOM_MAX.x + 0.001:
+		var z := ROOM_MIN.y
+		while z <= ROOM_MAX.y + 0.001:
+			var p := Vector3(x, 0.0, z)
+			var o := _try_spot(m, p, cam, fwd)
+			if not o.is_empty():
+				options.append(o)
+			z += GRID_STEP
+		x += GRID_STEP
+	if options.is_empty():
+		return {}
+	return options[rng.randi() % options.size()]
+
+
+func _try_spot(m: Mode, p: Vector3, cam: Vector3, fwd: Vector3) -> Dictionary:
+	var flat := Vector2(p.x - player.global_position.x, p.z - player.global_position.z)
+	var d := flat.length()
+	var head := p + Vector3.UP * 2.1
+	var dot := fwd.dot((head - cam).normalized())
+	match m:
+		Mode.PEEK:
+			if d < 5.0 or d > 14.0 or dot < -0.4 or dot > 0.8:
+				return {}
+		Mode.STAND:
+			if d < 8.0 or d > 16.0 or dot < 0.2 or dot > 0.85:
+				return {}
+		Mode.CROSS:
+			if d < 6.0 or d > 15.0 or dot < 0.3 or dot > 0.9:
+				return {}
+		Mode.CHARGE:
+			if d < 7.5 or d > 12.0 or dot > -0.2:
+				return {}
+	if not _body_fits(p):
+		return {}
+	match m:
+		Mode.PEEK:
+			# Hidden from the hips to the chest; only the head shows, leaning out or over.
+			if _clear(cam, p + Vector3.UP * 0.8) or _clear(cam, p + Vector3.UP * 1.3):
+				return {}
+			var side := Vector3(-(p - cam).z, 0, (p - cam).x).normalized()
+			for lean in [side * 0.45, -side * 0.45, Vector3.ZERO]:
+				if _clear(cam, head + lean):
+					return {"pos": p, "lean": lean}
+			return {}
+		Mode.STAND, Mode.CHARGE:
+			for h in [0.3, 1.3, 2.1]:
+				if not _clear(cam, p + Vector3.UP * h):
+					return {}
+			return {"pos": p}
+		Mode.CROSS:
+			if _clear(cam, p + Vector3.UP * 1.3):
+				return {}
+			var side := Vector3(-(p - cam).z, 0, (p - cam).x).normalized()
+			for dir in [side, -side]:
+				for length in CROSS_LENGTHS:
+					var to: Vector3 = p + dir * length
+					var mid: Vector3 = p + dir * (length * 0.5)
+					if not _in_room(to) or not _body_fits(to) or not _body_fits(mid):
+						continue
+					if _clear(cam, to + Vector3.UP * 1.3) or not _clear(cam, mid + Vector3.UP * 1.3):
+						continue
+					if not _path_free(p, to):
+						continue
+					return {"pos": p, "to": to}
+			return {}
+	return {}
+
+
+func _in_room(p: Vector3) -> bool:
+	return p.x >= ROOM_MIN.x and p.x <= ROOM_MAX.x and p.z >= ROOM_MIN.y and p.z <= ROOM_MAX.y
+
+
+## Nothing solid where the figure would stand.
+func _body_fits(p: Vector3) -> bool:
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.5, 2.0, 0.45)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape
+	q.transform = Transform3D(Basis(), p + Vector3.UP * 1.15)
+	q.collision_mask = Greybox.LAYER_WORLD
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+func _path_free(a: Vector3, b: Vector3) -> bool:
+	var steps := maxi(2, ceili(a.distance_to(b) / 0.8))
+	for i in range(1, steps):
+		if not _body_fits(a.lerp(b, float(i) / steps)):
+			return false
+	return true
+
+
+## Line of sight from `from` to `to` through the world (cars, shelves, walls).
+func _clear(from: Vector3, to: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(from, to, Greybox.LAYER_WORLD)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return hit.is_empty() or (hit.position as Vector3).distance_to(to) < 0.2
+
+
+## Body tilt that moves the head by `offset` (sideways, in world space).
+func _lean_angle(offset: Vector3) -> float:
+	var amount := clampf(offset.length() / OvertimeFigure.HEIGHT, 0.0, 0.5)
+	var a := asin(amount)
+	# Positive rotation.z moves the head towards local -X.
+	return a if offset.dot(figure.global_basis.x) < 0.0 else -a
+
+
+# --- Being seen ---------------------------------------------------------------------------
+
+func _cam() -> Node3D:
+	if player and "camera" in player and player.camera:
+		return player.camera
+	return player
+
+
+func _cam_pos() -> Vector3:
+	var c := _cam()
+	return c.global_position if c else Vector3.ZERO
+
+
+func _cam_fwd() -> Vector3:
+	var c := _cam()
+	return -c.global_basis.z if c else Vector3.FORWARD
+
+
+## Where the eye goes: its head, wherever it's leaning.
+func look_point() -> Vector3:
+	if figure == null:
+		return spot
+	var off := Vector3.ZERO
+	if mode == Mode.PEEK:
+		off = lean_side
+	return figure.global_position + Vector3.UP * 2.0 + off
+
+
+## The player is looking right at it, and nothing is in the way.
+func is_seen() -> bool:
+	if figure == null or not figure.visible or player == null:
+		return false
+	var cam := _cam_pos()
+	var p := look_point()
+	if _cam_fwd().dot((p - cam).normalized()) < SEEN_DOT:
+		return false
+	return _clear(cam, p)
+
+
+func _player_dist() -> float:
+	var a := player.global_position
+	var b := figure.global_position
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+func _process(delta: float) -> void:
+	if state == &"gone" or figure == null:
+		return
+	if player == null or not is_instance_valid(player) or not is_instance_valid(figure):
+		_end(&"cancelled")
+		return
+	# A rule threat, the bell or a failure: it isn't needed any more.
+	if director and (not director.threats.is_empty() or director.has_failed or not GameState.shift_active or GameState.shift_time_left <= 0.0):
+		_end(&"cancelled")
+		return
+	match state:
+		&"waiting":
+			_wait(delta)
+		&"crossing":
+			_cross(delta)
+			if state == &"crossing":
+				_wait(delta)
+		&"staring":
+			figure.face(player.global_position)
+			_stare_left -= delta
+			if _stare_left <= 0.0:
+				_act()
+		&"charging":
+			_charge(delta)
+
+
+func _wait(delta: float) -> void:
+	life -= delta
+	if is_seen():
+		seen_for += delta
+	else:
+		seen_for = maxf(seen_for - delta * 0.5, 0.0)
+	if seen_for >= SEEN_HOLD:
+		_noticed()
+	elif _player_dist() < TOO_CLOSE:
+		_slip_away()
+	elif life <= 0.0:
+		_slip_away()
+
+
+## The player has looked straight at it. Decide what it does.
+func _noticed() -> void:
+	reaction = pick_reaction()
+	match mode:
+		Mode.PEEK:
+			# It holds your gaze for a beat, unless it's about to duck.
+			_stare_left = 0.0 if reaction == &"duck" else rng.randf_range(0.3, 0.7)
+		Mode.STAND, Mode.CROSS:
+			_stare_left = rng.randf_range(0.9, 1.8)
+		Mode.CHARGE:
+			_stare_left = rng.randf_range(0.35, 0.6)
+	state = &"staring"
+	if mode == Mode.PEEK and reaction == &"duck":
+		_act()
+
+
+func pick_reaction() -> StringName:
+	if mode == Mode.CHARGE:
+		return &"charge"
+	var r := rng.randf()
+	match mode:
+		Mode.PEEK:
+			if allow_charge and r < 0.2:
+				return &"charge"
+			return &"duck" if rng.randf() < 0.55 else &"vanish"
+		_:
+			if allow_charge and r < 0.3:
+				return &"charge"
+			return &"vanish"
+
+
+func _act() -> void:
+	match reaction:
+		&"duck":
+			_duck()
+		&"charge":
+			_start_charge()
+		_:
+			_vanish()
+
+
+## Unseen: it just isn't there any more next time they look.
+func _slip_away() -> void:
+	if mode == Mode.PEEK:
+		reaction = &"duck"
+		_duck()
+	else:
+		figure.visible = false
+		_end(&"unseen")
+
+
+## Back behind its cover, quick, and a single quiet step.
+func _duck() -> void:
+	state = &"ducking"
+	var away := (figure.global_position - _cam_pos())
+	away.y = 0.0
+	away = away.normalized() * 0.6 - lean_side * 0.8
+	var tw := create_tween().set_parallel()
+	tw.tween_method(figure.set_lean, figure.get_lean(), 0.0, 0.16)
+	tw.tween_property(figure, "global_position", figure.global_position + away, 0.18)
+	tw.chain().tween_callback(func():
+		figure.visible = false
+		Sfx.play_3d(&"step", spot, -6.0, 0.7, 0.05)
+		_end(&"ducked"))
+
+
+## Gone between one frame and the next; sometimes the lights blink as it goes.
+func _vanish() -> void:
+	figure.visible = false
+	if blackout and not blackout.is_dark and rng.randf() < 0.5:
+		blackout.stutter(0.35)
+	_end(&"vanished")
+
+
+func _start_charge() -> void:
+	state = &"charging"
+	_charge_time = 0.0
+	figure.set_lean(0.0)
+	Sfx.tension = maxf(Sfx.tension, 0.7)
+
+
+func _charge(delta: float) -> void:
+	_charge_time += delta
+	var to := player.global_position - figure.global_position
+	to.y = 0.0
+	var d := to.length()
+	if d <= CHARGE_STOP or _charge_time > 3.0:
+		_charge_hit()
+		return
+	var step := minf(CHARGE_SPEED * delta, d - CHARGE_STOP * 0.5)
+	figure.global_position += to / d * step
+	figure.face(player.global_position)
+	_lurch(step, 1.6, -0.25)
+
+
+## Right on top of you, then nothing: a stinger, a red flash, a jolt. No harm done.
+func _charge_hit() -> void:
+	var flash := OmniLight3D.new()
+	flash.light_color = Color(1.0, 0.25, 0.12)
+	flash.light_energy = 3.0
+	flash.omni_range = 4.0
+	add_child(flash)
+	flash.global_position = figure.global_position + Vector3(0, 2.0, 0) + (_cam_pos() - figure.global_position).normalized() * 0.6
+	HorrorSounds.play_2d(&"stinger", 1.0)
+	if player.has_method(&"add_shake"):
+		player.add_shake(0.8)
+	figure.visible = false
+	if blackout and not blackout.is_dark:
+		blackout.stutter(0.4)
+	state = &"gone"
+	var tw := flash.create_tween()
+	tw.tween_property(flash, "light_energy", 0.0, 0.6)
+	tw.tween_callback(func():
+		Sfx.tension = 0.0
+		finished.emit(&"charged")
+		queue_free())
+
+
+func _cross(delta: float) -> void:
+	var to := cross_to - figure.global_position
+	to.y = 0.0
+	var d := to.length()
+	if d < 0.05:
+		figure.visible = false
+		_end(&"unseen")
+		return
+	var step := minf(CROSS_SPEED * delta, d)
+	figure.global_position += to / d * step
+	_lurch(step, 1.3, -10.0)
+
+
+## A slight lurch as it walks, and its footsteps.
+func _lurch(step: float, stride: float, volume_db: float) -> void:
+	_step_dist += step
+	figure.set_lean(sin(_step_dist * 2.4) * 0.05)
+	if _step_dist >= stride:
+		_step_dist -= stride
+		Sfx.play_3d(&"step", figure.global_position, volume_db, 0.6, 0.05)
+
+
+func _end(how: StringName) -> void:
+	if state == &"gone" and how != &"cancelled":
+		return
+	state = &"gone"
+	finished.emit(how)
+	queue_free()

@@ -35,6 +35,46 @@ func _shot(name: String) -> void:
 	print("saved ", name)
 
 
+const LURK_VIEWS := [[Vector3(0, 0.05, 5), Vector3(-7, 1.6, -2)], [Vector3(0, 0.05, 5), Vector3(7, 1.6, -2)],
+	[Vector3(0, 0.05, 5), Vector3(0, 1.6, -7)], [Vector3(-3, 0.05, 4), Vector3(4, 1.6, -6)],
+	[Vector3(3, 0.05, 4), Vector3(-4, 1.6, -6)], [Vector3(0, 0.05, -5.5), Vector3(0, 1.6, 7)]]
+var _view_i := 0
+
+
+func _look_at(target: Vector3) -> void:
+	var p: Player = ws.player
+	var v := target - p.global_position
+	p.rotation.y = atan2(-v.x, -v.z)
+	var c := p.global_position + Vector3.UP * 1.6
+	p.camera.rotation.x = atan2(target.y - c.y, Vector2(v.x, v.z).length())
+
+
+func _spawn(mode: OvertimeLurker.Mode) -> OvertimeLurker:
+	for i in LURK_VIEWS.size():
+		var v = LURK_VIEWS[(_view_i + i) % LURK_VIEWS.size()]
+		ws.player.global_position = v[0]
+		_look_at(v[1])
+		await _frames(2)
+		if h._lurk(mode):
+			_view_i += i + 1
+			return h.lurker
+	return null
+
+
+func _lurker_shot(mode: OvertimeLurker.Mode, label: String) -> void:
+	var l := await _spawn(mode)
+	if l == null:
+		print("no spot for ", label)
+		return
+	l.set_process(false)
+	if mode == OvertimeLurker.Mode.CROSS:
+		l.figure.global_position = l.figure.global_position.lerp(l.cross_to, 0.5)
+	_look_at(l.look_point() + Vector3(0, -0.3, 0))
+	await _shot("lurk_" + label)
+	l.queue_free()
+	await _frames(1)
+
+
 func _run() -> void:
 	ws = load("res://scenes/main.tscn").instantiate()
 	ws.use_save = false
@@ -60,6 +100,22 @@ func _run() -> void:
 	var g = ws.get_node_or_null("Glimpse")
 	if g:
 		g.queue_free()
+
+	# The Overtime on the floor mid-shift (OvertimeLurker): each sighting, frozen the moment
+	# the player turns to look at it.
+	for m in [[OvertimeLurker.Mode.PEEK, "peek"], [OvertimeLurker.Mode.PEEK, "peek_2"],
+			[OvertimeLurker.Mode.STAND, "stand"], [OvertimeLurker.Mode.CROSS, "cross"]]:
+		await _lurker_shot(m[0], m[1])
+	var l := await _spawn(OvertimeLurker.Mode.CHARGE)
+	if l:
+		_look_at(l.look_point())
+		await _frames(2)
+		l._noticed()
+		l._stare_left = 0.0
+		await get_tree().create_timer(0.45).timeout
+		l.set_process(false)
+		await _shot("lurk_charge")
+		l.queue_free()
 
 	# Overtime: lights going out, the clock's emergency light.
 	GameState.shift_time_left = 0.01

@@ -17,6 +17,9 @@ signal failed(reason: StringName)
 
 ## Seconds of calm shift time between ambient scares, before jitter.
 @export var scare_gap := Vector2(55.0, 110.0)
+## After a rule threat is dealt with, how far tension drops below zero: a longer breather
+## before the next ambient scare (0.5 = about half a gap more).
+@export var calm_after_threat := 0.5
 ## How long the failure screen stays up before the reload.
 @export var failure_hold := 5.5
 
@@ -75,6 +78,11 @@ func begin_threat(id: StringName) -> void:
 
 func end_threat(id: StringName) -> void:
 	threats.erase(id)
+
+
+## A breather after a threat ends: the next ambient scare comes later than usual.
+func calm_down() -> void:
+	tension = -calm_after_threat
 
 
 func is_quiet() -> bool:

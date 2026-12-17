@@ -10,6 +10,8 @@ extends AreaRule
 const WINDOW := 30.0
 ## The very first outage gives more time, while the player learns the rule.
 const FIRST_WINDOW := 45.0
+## Seconds after the radio is switched back on before it can cut out again.
+const REARM_GAP := 120.0
 
 var radio: WorkshopRadio
 var player: Node3D
@@ -29,6 +31,8 @@ func _init() -> void:
 	fail_text = "The radio went quiet, and you let it."
 	first_day = 2
 	min_delay = 40.0
+	# Never straight back off after the player has walked over and switched it on.
+	rearm_gap = REARM_GAP
 
 
 func setup(p_radio: WorkshopRadio, p_player: Node3D) -> void:

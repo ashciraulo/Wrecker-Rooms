@@ -302,7 +302,7 @@ func test_area_built() -> void:
 	check(a.cars.size() == 4 and a.cars.all(func(c): return c is Car), "a car at each of the four stations")
 	check(a.cars.all(func(c): return c.def.id in [&"line_saloon", &"line_ute"]), "line cars only")
 	check(a.cars.all(func(c): return c.has_meta(&"name_tag") and c.get_node_or_null("Personal") != null), "every car has a name tag and a lanyard")
-	check(a.chute != null and a.clock != null and a.board != null and a.shop_terminal != null, "the island has the hub")
+	check(a.find_children("*", "Chute", true, false).is_empty() and a.find_children("*", "TimeClock", true, false).is_empty(), "no Chute or clock on the island: everything goes back to the Workshop")
 	check(a.finale != null and a.finale.screen != null, "the endings are set up")
 	check(get_tree().get_nodes_in_group(&"auditor_clues").size() >= 3, "time cards in the Workshop, the Back Lot and the Assembly")
 	check(get_tree().get_nodes_in_group(&"auditor_clues").size() >= 4, "the Wash Bay has its time card too")
@@ -391,7 +391,7 @@ func test_gofer_route_avoids_cars() -> void:
 	var ws := await _workshop()
 	var a := _asm(ws)
 	var from := a.to_global(Vector3(5, 0, -2.5))   # beside station 2, far side
-	var to := a.gofer_drop_point()
+	var to: Vector3 = ws.passages[&"assembly"].far_points()[0]
 	var route := a.gofer_route(from, to)
 	var prev := from
 	var ok := true
@@ -404,8 +404,8 @@ func test_gofer_route_avoids_cars() -> void:
 	check(route.size() >= 2 and ok, "the Gofer crosses the belt between cars")
 	GameState.owned[&"assembly_key"] = 1
 	GameState.owned[&"line_gofer"] = 1
-	a.sync_gofers()
-	check(a.gofers.size() == 1 and a.owns_point(a.gofers[0].home), "Line Gofers live in the Assembly")
+	ws.sync_gofers()
+	check(ws.gofers.filter(func(g): return g.home_area == &"assembly").size() == 1, "Line Gofers work the Assembly first")
 	await _free(ws)
 
 
@@ -457,13 +457,13 @@ func test_overtime_in_assembly() -> void:
 	GameState.start_shift()
 	GameState.shift_time_left = 0.01
 	await _wait(0.2)
-	check(h.overtime.active and h.overtime.clock == a.clock, "the Overtime rings the Assembly's clock")
+	check(h.overtime.active and h.overtime.clock == ws.get_node("TimeClock"), "the Overtime rings the Workshop's clock")
 	h.overtime.advance_to(OvertimeThreat.ARRIVE_AT + 0.1)
 	var fig := h.overtime.figure
 	check(fig != null and a.owns_point(fig.global_position), "it walks in out of the Assembly's fog")
-	a.clock.interact(ws.player)
+	ws.get_node("TimeClock").interact(ws.player)
 	await get_tree().process_frame
-	check(not h.overtime.active and not GameState.shift_active, "punching the island clock ends it")
+	check(not h.overtime.active and not GameState.shift_active, "punching the clock ends it")
 	await _free(ws)
 
 

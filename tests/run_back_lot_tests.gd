@@ -293,8 +293,8 @@ func test_yard_strip_and_deliver() -> void:
 	var cat := bl.get_node("cat") as Part
 	check(cat != null and not cat.attached, "the catalytic converter came off loose")
 	await get_tree().physics_frame
-	bl.chute.consume(cat)
-	check(gs.get_stat(&"yard.cats") == 1, "the yard Chute counts the cat")
+	ws.chute.consume(cat)
+	check(gs.get_stat(&"yard.cats") == 1, "the Workshop Chute counts the cat for the yard")
 	check(gs.get_stat(&"yard_earned") == cat.def.value, "yard earnings count the cat's value")
 	await _free(ws)
 
@@ -348,24 +348,37 @@ func test_yard_gofer() -> void:
 	gs.owned[&"back_lot_key"] = 1
 	gs.owned[&"yard_gofer"] = 1
 	gs.owned[&"gofer_speed"] = 3
-	bl.sync_gofers()
-	check(bl.gofers.size() == 1, "one Yard Gofer per level")
+	ws.sync_gofers()
+	var yard: Array = ws.gofers.filter(func(g): return g.home_area == &"back_lot")
+	check(yard.size() == 1 and ws.owns_point(yard[0].home), "one Yard Gofer per level, parked in the Workshop")
 	var def: CarDef = load("res://data/cars/saloon.tres")
 	var near := Part.create(def.get_part(&"rear_bumper"), Color.GRAY, def.id)
+	near.set_meta(&"area", &"back_lot")
 	ws.add_child(near)
 	near.global_position = bl.to_global(Vector3(9.0, 0.3, -6.0))  # in the north aisle
 	near.make_loose()
 	var bumper_value := near.def.value
-	# A part in the Workshop is not the Yard Gofer's job.
+	# A part in the Workshop waits: the Yard Gofer does the yard first.
 	var far := Part.create(def.get_part(&"front_bumper"), Color.GRAY, def.id)
 	ws.add_child(far)
 	far.global_position = Vector3(3.0, 0.3, -2.0)
 	far.make_loose()
-	await get_tree().create_timer(16.0).timeout
-	check(gs.get_stat(&"gofer_deliveries") == 1, "the Yard Gofer delivered one part (got %d)" % gs.get_stat(&"gofer_deliveries"))
-	check(gs.get_stat(&"yard_earned") == bumper_value, "to the yard Chute (yard earnings %d)" % gs.get_stat(&"yard_earned"))
-	check(is_instance_valid(far) and not far.consumed, "it left the Workshop's part alone")
-	var r := bl.gofer_route(bl.to_global(Vector3(-13.5, 0, -12)), bl.gofer_drop_point())
+	gs.start_shift()
+	for i in 4000:
+		await get_tree().physics_frame
+		if gs.get_stat(&"gofer_deliveries") >= 1:
+			break
+	await get_tree().create_timer(0.6).timeout  # the tip into the Chute takes a moment
+	check(gs.get_stat(&"gofer_deliveries") == 1, "the Yard Gofer delivered a part (got %d)" % gs.get_stat(&"gofer_deliveries"))
+	check(gs.get_stat(&"yard_earned") == bumper_value, "the yard's part first, credited to the yard (yard earnings %d)" % gs.get_stat(&"yard_earned"))
+	check(is_instance_valid(far) and not far.consumed, "the Workshop's part waited")
+	for i in 2000:
+		await get_tree().physics_frame
+		if gs.get_stat(&"gofer_deliveries") >= 2:
+			break
+	check(gs.get_stat(&"gofer_deliveries") == 2, "then it helped out in the Workshop")
+	gs.shift_active = false
+	var r := bl.gofer_route(bl.to_global(Vector3(-13.5, 0, -12)), bl.to_global(Vector3(13.5, 0, 12)))
 	var crosses_hub := false
 	for i in r.size() - 1:
 		var a := bl.to_local(r[i])

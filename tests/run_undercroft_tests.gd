@@ -208,7 +208,7 @@ func test_area_built() -> void:
 	for c in u.cars:
 		ok = ok and c is Car and c.def.id in [&"old_saloon", &"old_ute"]
 	check(ok, "every bay holds an old car")
-	check(u.chute != null and u.clock != null and u.board != null and u.shop_terminal != null, "the hub has its Chute, clock, board and catalogue")
+	check(u.find_children("*", "Chute", true, false).is_empty() and u.find_children("*", "TimeClock", true, false).is_empty(), "no Chute or clock down here: everything goes back to the Workshop")
 	check(u.layout.chargers.size() == UndercroftLayout.CHARGERS.size(), "the chargers are on the pillars")
 	check(u.torch != null and u.torch.beam != null, "the torch is on the player's camera")
 	check(u.get_node_or_null("AuditorClue_undercroft") is AuditorClue, "the Auditor left a time card down here")
@@ -383,7 +383,7 @@ func test_ramp_loops() -> void:
 func test_gofer_routes() -> void:
 	var ws := await _workshop()
 	var u := _u(ws)
-	var drop := u.gofer_drop_point()
+	var drop: Vector3 = ws.passages[&"undercroft"].far_points()[0]
 	for b in u.bays:
 		for side in [-1.6, 1.6, 2.4]:
 			var from := u.to_global(b.pos + Vector3(side, 0, -signf(b.pos.z) * 3.2))
@@ -421,8 +421,8 @@ func test_strip_and_deliver() -> void:
 	check(box != null, "the box of belongings comes out")
 	if box:
 		await get_tree().physics_frame
-		u.chute.consume(box)
-		check(gs.get_stat(&"under.belongings") == 1, "the Chute counts it")
+		ws.chute.consume(box)
+		check(gs.get_stat(&"under.belongings") == 1, "the Workshop Chute counts it for the Undercroft")
 		check(gs.get_stat(&"under_earned") == box.def.value, "and it pays into Undercroft earnings")
 	await _free(ws)
 
@@ -464,15 +464,15 @@ func test_overtime_below() -> void:
 	gs.start_shift()
 	gs.shift_time_left = 0.01
 	await get_tree().create_timer(0.2).timeout
-	check(h.overtime.active and h.overtime.clock == u.clock, "the Overtime rings the Undercroft's clock")
+	check(h.overtime.active and h.overtime.clock == ws.get_node("TimeClock"), "the Overtime rings the Workshop's clock")
 	h.overtime.advance_to(OvertimeThreat.ARRIVE_AT + 0.1)
 	var fig := h.overtime.figure
 	check(fig != null and u.owns_point(fig.global_position), "it comes for you from inside the car park")
 	await get_tree().create_timer(OvertimeThreat.CALL_DELAY + 2.0).timeout
 	check(u.env.ambient_light_energy < amb, "the car park goes darker")
-	u.clock.interact(ws.player)
+	ws.get_node("TimeClock").interact(ws.player)
 	await get_tree().process_frame
-	check(not h.overtime.active, "punching the clock down here ends it")
+	check(not h.overtime.active, "punching the clock ends it")
 	await _free(ws)
 
 

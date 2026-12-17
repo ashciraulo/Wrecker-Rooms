@@ -259,7 +259,8 @@ func test_gofer_route() -> void:
 	var ws := await _workshop()
 	var wb := _wash(ws)
 	var from := wb.to_global(Vector3(-13.0, 0, -12.0))
-	var route := wb.gofer_route(from, wb.gofer_drop_point())
+	var door: Vector3 = ws.passages[&"wash_bay"].far_points()[0]
+	var route := wb.gofer_route(from, door)
 	var prev := from
 	for pt in route:
 		# Each leg runs along a walkway or the cross aisle: never through a car.
@@ -267,7 +268,7 @@ func test_gofer_route() -> void:
 			var q := prev.lerp(pt, k / 20.0)
 			check(not wb.is_inside_car_footprint(q), "route point %s is clear of cars" % wb.to_local(q))
 		prev = pt
-	check(route.back().distance_to(wb.gofer_drop_point() * Vector3(1, 0, 1)) < 0.1, "it ends at the Chute")
+	check(route.back().distance_to(door * Vector3(1, 0, 1)) < 0.1, "it ends at the door to the Workshop's hallway")
 	await _free(ws)
 
 
@@ -371,14 +372,14 @@ func test_overtime_in_wash() -> void:
 	gs.start_shift()
 	gs.shift_time_left = 0.01
 	await get_tree().create_timer(0.2).timeout
-	check(h.overtime.active and h.overtime.clock == wb.clock, "the Overtime rings the Wash Bay's clock")
+	check(h.overtime.active and h.overtime.clock == ws.get_node("TimeClock"), "the Overtime rings the Workshop's clock")
 	h.overtime.advance_to(OvertimeThreat.ARRIVE_AT + 0.1)
 	var fig := h.overtime.figure
 	check(fig != null and Workshop.area_id_at(fig.global_position) == &"wash_bay", "the figure comes into the Wash Bay")
 	check(fig != null and wb.to_local(fig.global_position).z < -15.0, "through a lane's roller door")
 	await get_tree().create_timer(OvertimeThreat.CALL_DELAY + 3.0).timeout
 	check(wb.env.ambient_light_energy < sky - 0.05, "the hall is going dark")
-	wb.clock.interact(ws.player)
+	ws.get_node("TimeClock").interact(ws.player)
 	await get_tree().create_timer(1.8).timeout
 	check(not h.overtime.active and absf(wb.env.ambient_light_energy - sky) < 0.01, "clocking out brings the light back")
 	await _free(ws)

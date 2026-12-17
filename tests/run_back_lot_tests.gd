@@ -242,9 +242,20 @@ func test_unlock_and_travel() -> void:
 	await get_tree().create_timer(2.0).timeout
 	check(shelf.position == Vector3.ZERO, "the shelf waits until the catalogue is closed")
 	check(not door.is_open(), "the door waits for the shelf")
+	# Shop closed but looking away from the shelf (east, at the radio wall): it waits.
+	ws.player.global_position = Vector3(-2.0, 0.05, -4.0)
+	ws.player.rotation.y = -PI / 2
+	ws.player.camera.rotation.x = 0.0
 	ws.hud.close_shop()
+	await get_tree().create_timer(3.0).timeout
+	check(bl.shelf_waiting and not bl.player_sees_shelf(), "the shelf waits while the player looks away")
+	check(shelf.position == Vector3.ZERO, "the shelf hasn't moved behind the player's back")
+	check(not door.is_open(), "the door is still locked while the shelf waits")
+	# Turn round to face it.
+	ws.player.rotation.y = PI / 2
 	await get_tree().create_timer(2.0).timeout
-	check(shelf.position.z > 0.3 and shelf.position.z < 3.3, "the shelf is sliding once the catalogue closes (z %.2f)" % shelf.position.z)
+	check(not bl.shelf_waiting, "looking at the shelf starts the slide")
+	check(shelf.position.z > 0.3 and shelf.position.z < 3.3, "the shelf is sliding once the player looks (z %.2f)" % shelf.position.z)
 	await get_tree().create_timer(3.5).timeout
 	check(shelf.position.z > 3.5, "the shelf slid aside (z %.2f)" % shelf.position.z)
 	check(ws.get_node("BackLotDoorLamp/Light").visible, "the lamp over the door is on")

@@ -56,6 +56,10 @@ const WORKSHOP_DOOR := Vector3(-9.97, 0, -4.0)  # in the Workshop, behind the pa
 const WORKSHOP_ARRIVE := Vector3(-8.9, 0.05, -4.0)
 const SHELF_OPEN := Vector3(0, 0, 3.6)
 const SHELF_SLIDE_TIME := 3.0
+const SHELF_CENTRE := Vector3(-9.6, 1.5, -4.0)  # Workshop space
+const SHELF_SEE_RANGE := 22.0  # anywhere in the Workshop with a clear view
+const SHELF_SEE_DOT := 0.85  # about 32 degrees either side of straight ahead
+const SHELF_KNOCK_EVERY := 6.0
 
 var workshop: Workshop
 var chute: Chute
@@ -85,6 +89,9 @@ var _mats: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 ## True while the shelf is waiting for the catalogue to close, or sliding.
 var shelf_moving := false
+## True once the key is bought and the catalogue closed, until the player looks at the shelf.
+var shelf_waiting := false
+var _knock_timer := 0.0
 var _door_lamp: OmniLight3D
 var _door_bulb: MeshInstance3D
 
@@ -112,7 +119,9 @@ func _ready() -> void:
 	chute.part_consumed.connect(_on_part_consumed)
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	if shelf_waiting:
+		_update_shelf_wait(delta)
 	if player_inside:
 		_update_loop()
 
@@ -414,9 +423,10 @@ func _on_item_bought(id: StringName) -> void:
 		sync_gofers()
 
 
-## Slides the Workshop's parts shelf aside to show the door. When animated, the slide waits
-## until the catalogue is closed so the player actually sees it: a creak, a long scrape, a
-## little shake, then the lamp over the door flickers on.
+## Slides the Workshop's parts shelf aside to show the door. When animated, the shelf waits
+## until the catalogue is closed and the player is actually looking at it; until then
+## something knocks behind it every few seconds to draw them over. Then: a creak, a long
+## scrape, a little shake, and the lamp over the door flickers on.
 func open_shelf(animate: bool) -> void:
 	var shelf := workshop.get_node_or_null("PartsShelf") as Node3D
 	if shelf == null:
@@ -431,9 +441,53 @@ func open_shelf(animate: bool) -> void:
 		await hud.shop_closed
 	if not is_instance_valid(shelf):
 		return
+	_knock_timer = 1.2  # first knock soon after the catalogue closes
+	shelf_waiting = true
+
+
+## True when the player is in the Workshop, near enough, facing the shelf and can see it.
+func player_sees_shelf() -> bool:
+	var p := workshop.player
+	if p == null or not is_instance_valid(p) or not p.input_enabled or player_inside:
+		return false
+	if Workshop.area_id_at(p.global_position) != &"workshop":
+		return false
+	var cam: Camera3D = p.camera
+	var target := workshop.to_global(SHELF_CENTRE)
+	var to := target - cam.global_position
+	if to.length() > SHELF_SEE_RANGE:
+		return false
+	if (-cam.global_basis.z).dot(to.normalized()) < SHELF_SEE_DOT:
+		return false
+	# Ray runs a little past the centre so it meets the shelf's back sheet between the boards.
+	var q := PhysicsRayQueryParameters3D.create(cam.global_position, target + to.normalized() * 1.0, Greybox.LAYER_WORLD, [p.get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var shelf := workshop.get_node_or_null("PartsShelf")
+	return not hit.is_empty() and shelf != null and shelf.is_ancestor_of(hit.collider)
+
+
+func _update_shelf_wait(delta: float) -> void:
+	if player_sees_shelf():
+		shelf_waiting = false
+		_slide_shelf()
+		return
+	_knock_timer -= delta
+	if _knock_timer <= 0.0:
+		_knock_timer = SHELF_KNOCK_EVERY
+		var at := workshop.to_global(WORKSHOP_DOOR + Vector3(0.3, 1.3, 0))
+		var tw := create_tween()
+		for i in 3:
+			tw.tween_callback(func(): Sfx.play_3d(&"clunk", at, 2.0, 0.6 + 0.04 * i))
+			tw.tween_interval(0.28)
+
+
+func _slide_shelf() -> void:
+	var shelf := workshop.get_node_or_null("PartsShelf") as Node3D
+	if shelf == null:
+		return
 	var at := workshop.to_global(WORKSHOP_DOOR + Vector3(0.6, 1.2, 0))
 	var tw := shelf.create_tween()
-	tw.tween_interval(0.5)
+	tw.tween_interval(0.3)
 	tw.tween_callback(func(): Sfx.play_3d(&"building_creak", at, 0.0, 0.7))
 	tw.tween_interval(0.4)
 	tw.tween_callback(func(): _shake(0.15))

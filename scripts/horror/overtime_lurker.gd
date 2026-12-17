@@ -13,6 +13,11 @@ extends Node3D
 ##   CROSS   walking from behind one thing to behind another, across a gap you can see
 ##   CHARGE  behind you in the open; a noise makes you turn, and it comes for you
 ##
+## It doesn't wait silently. While unnoticed it gives the player reasons to look its way,
+## every few seconds: the ceiling light nearest it flickers, something taps or knocks or
+## drops right where it is, a spanner turns where nobody is working, or the Gofers stop
+## and stare at it. Sounds come from its spot, so they lead the eye to it.
+##
 ## Spots aren't hand-placed: the lurker samples the floor and ray-casts from the player's
 ## camera, so it uses whatever cover is there now (cars come and go).
 
@@ -29,7 +34,11 @@ const TOO_CLOSE := 3.5
 const CHARGE_SPEED := 9.5
 ## It vanishes this far from the player at the end of a charge.
 const CHARGE_STOP := 1.4
-const CROSS_SPEED := 1.25
+const CROSS_SPEED := 0.9
+## Seconds before the first cue, then between cues, while it waits to be noticed.
+const FIRST_CUE := Vector2(1.0, 2.2)
+const CUE_GAP := Vector2(4.0, 6.5)
+const CUES := [&"flicker", &"knock", &"drop", &"tap", &"spanner", &"gofers", &"creak"]
 ## How far it walks between cover, shortest first.
 const CROSS_LENGTHS := [2.4, 3.2, 4.0, 4.8, 5.6, 6.4]
 const ROOM_MIN := Vector2(-9.2, -6.6)
@@ -53,10 +62,18 @@ var lean_side := Vector3.ZERO
 var cross_to := Vector3.ZERO
 var seen_for := 0.0
 var rng := RandomNumberGenerator.new()
+## Set false to keep it silent (tests of the bare behaviour).
+var cues_enabled := true
+## The cues played so far, in order.
+var cues_played: Array[StringName] = []
 
 var _stare_left := 0.0
 var _step_dist := 0.0
 var _charge_time := 0.0
+var _cue_timer := 0.0
+var _flicker_light: Light3D
+var _flicker_energy := 0.0
+var _staring_gofers: Array = []
 
 
 func _init() -> void:
@@ -78,21 +95,23 @@ func begin(p_mode: Mode) -> bool:
 	figure.name = "Figure"
 	add_child(figure)
 	figure.appear(spot, _cam_pos())
+	_cue_timer = rng.randf_range(FIRST_CUE.x, FIRST_CUE.y)
 	match mode:
 		Mode.PEEK:
 			lean_side = found.lean
-			life = 16.0
+			life = 30.0
 			if lean_side.length() > 0.01:
 				figure.set_lean(_lean_angle(lean_side))
 		Mode.STAND:
-			life = 18.0
+			life = 30.0
 		Mode.CROSS:
 			cross_to = found.to
 			life = 30.0
+			_cue_timer = 0.3
 			state = &"crossing"
 			figure.face(cross_to)
 		Mode.CHARGE:
-			life = 10.0
+			life = 16.0
 			# Something behind you: make the player turn round.
 			Sfx.play_3d(&"ratchet_click", spot + Vector3.UP * 1.2, 2.0, 0.5, 0.05)
 			Sfx.play_3d(&"step", spot, 4.0, 0.55, 0.05)
@@ -285,6 +304,11 @@ func _process(delta: float) -> void:
 
 func _wait(delta: float) -> void:
 	life -= delta
+	if cues_enabled:
+		_cue_timer -= delta
+		if _cue_timer <= 0.0:
+			_cue_timer = rng.randf_range(CUE_GAP.x, CUE_GAP.y)
+			play_cue()
 	if is_seen():
 		seen_for += delta
 	else:
@@ -407,6 +431,7 @@ func _charge_hit() -> void:
 	if blackout and not blackout.is_dark:
 		blackout.stutter(0.4)
 	state = &"gone"
+	_cleanup_cues()
 	var tw := flash.create_tween()
 	tw.tween_property(flash, "light_energy", 0.0, 0.6)
 	tw.tween_callback(func():
@@ -425,7 +450,7 @@ func _cross(delta: float) -> void:
 		return
 	var step := minf(CROSS_SPEED * delta, d)
 	figure.global_position += to / d * step
-	_lurch(step, 1.3, -10.0)
+	_lurch(step, 1.3, -4.0)
 
 
 ## A slight lurch as it walks, and its footsteps.
@@ -441,5 +466,145 @@ func _end(how: StringName) -> void:
 	if state == &"gone" and how != &"cancelled":
 		return
 	state = &"gone"
+	_cleanup_cues()
 	finished.emit(how)
 	queue_free()
+
+
+# --- Cues: getting the player to look ----------------------------------------------------
+
+## Plays the next cue: never the same one twice running, and the light flickers first
+## more often than not, because it's the one you can see from anywhere.
+func play_cue(id: StringName = &"") -> StringName:
+	var pool: Array = CUES.duplicate()
+	if not cues_played.is_empty():
+		pool.erase(cues_played[-1])
+	if id == &"":
+		if cues_played.is_empty() and rng.randf() < 0.6:
+			id = &"flicker"
+		else:
+			id = pool[rng.randi() % pool.size()]
+	# Not every cue is possible right now (no light near, no Gofers): try the others.
+	while not _run_cue(id):
+		pool.erase(id)
+		id = &"knock" if pool.is_empty() else pool[rng.randi() % pool.size()]
+		if pool.is_empty():
+			_run_cue(id)
+			break
+	cues_played.append(id)
+	return id
+
+
+func _cue_pos() -> Vector3:
+	return figure.global_position + Vector3.UP * 1.0 if figure else spot
+
+
+func _run_cue(id: StringName) -> bool:
+	match id:
+		&"flicker":
+			return _flicker_nearest_light()
+		&"knock":
+			# Three slow knocks on metal, right where it is.
+			for i in 3:
+				_later(i * 0.42, func(): if figure: Sfx.play_3d(&"distant_knock", _cue_pos(), 6.0, 0.8, 0.04))
+			return true
+		&"drop":
+			Sfx.play_3d(&"clang", _cue_pos(), 4.0, 0.85, 0.08)
+			_later(0.35, func(): if figure: Sfx.play_3d(&"bolt_clink", _cue_pos() - Vector3.UP * 0.9, 2.0, 0.9, 0.1))
+			_later(0.7, func(): if figure: Sfx.play_3d(&"bolt_clink", _cue_pos() - Vector3.UP * 0.9, -2.0, 1.1, 0.1))
+			return true
+		&"tap":
+			for i in 4:
+				_later(i * 0.5, func(): if figure: Sfx.play_3d(&"ratchet_click", _cue_pos() + Vector3.UP * 0.6, 4.0, 0.55, 0.02))
+			return true
+		&"spanner":
+			Sfx.play_3d(&"spanner_turn", _cue_pos(), 4.0, 0.7, 0.05)
+			_later(0.8, func(): if figure: Sfx.play_3d(&"spanner_turn", _cue_pos(), 4.0, 0.65, 0.05))
+			return true
+		&"creak":
+			Sfx.play_3d(&"building_creak", _cue_pos() + Vector3.UP, 6.0, 0.8, 0.05)
+			return true
+		&"gofers":
+			return _gofers_stare()
+	return false
+
+
+## The ceiling light nearest it stutters and buzzes for a couple of seconds.
+func _flicker_nearest_light() -> bool:
+	if blackout and blackout.is_dark:
+		return false
+	var best: Light3D = null
+	var best_d := 7.0
+	for l in get_tree().get_nodes_in_group(&"area_lights"):
+		if not (l is Light3D) or not l.is_inside_tree() or not l.visible:
+			continue
+		var d: float = (l.global_position - figure.global_position).length()
+		if d < best_d:
+			best = l
+			best_d = d
+	if best == null:
+		return false
+	_restore_light()
+	_flicker_light = best
+	_flicker_energy = best.light_energy
+	var tw := create_tween()
+	var t := 0.0
+	while t < 2.0:
+		var off := rng.randf_range(0.05, 0.2)
+		var on := rng.randf_range(0.05, 0.3)
+		tw.tween_callback(func():
+			if is_instance_valid(best):
+				best.light_energy = _flicker_energy * 0.05
+				Sfx.play_3d(&"pipe_tick", best.global_position, 0.0, rng.randf_range(0.9, 1.4), 0.1))
+		tw.tween_interval(off)
+		tw.tween_callback(func(): if is_instance_valid(best): best.light_energy = _flicker_energy)
+		tw.tween_interval(on)
+		t += off + on
+	tw.tween_callback(_restore_light)
+	return true
+
+
+func _restore_light() -> void:
+	if _flicker_light and is_instance_valid(_flicker_light):
+		_flicker_light.light_energy = _flicker_energy
+	_flicker_light = null
+
+
+## Every Gofer stops what it's doing and turns to look at it.
+func _gofers_stare() -> bool:
+	var gofers := get_tree().get_nodes_in_group(&"gofers")
+	if gofers.is_empty():
+		return false
+	for g in gofers:
+		if not is_instance_valid(g):
+			continue
+		g.set_physics_process(false)
+		_staring_gofers.append(g)
+		var flat := Vector3(figure.global_position.x, g.global_position.y, figure.global_position.z)
+		if flat.distance_to(g.global_position) > 0.1:
+			g.look_at(flat, Vector3.UP)
+	_later(3.5, _release_gofers)
+	return true
+
+
+func _release_gofers() -> void:
+	for g in _staring_gofers:
+		if is_instance_valid(g):
+			g.set_physics_process(true)
+	_staring_gofers.clear()
+
+
+func _exit_tree() -> void:
+	_cleanup_cues()
+
+
+func _cleanup_cues() -> void:
+	_restore_light()
+	_release_gofers()
+
+
+## Runs fn after a delay, unless this node is gone by then.
+func _later(seconds: float, fn: Callable) -> void:
+	var tw := create_tween()
+	tw.tween_interval(seconds)
+	tw.tween_callback(fn)

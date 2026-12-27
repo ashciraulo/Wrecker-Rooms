@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ch7nherplx67u"
-path="res://.godot/imported/gullet.glb-27d101875e93d64ce678d9e2e0c338be.scn"
+uid="uid://003s521oea76"
+path="res://.godot/imported/2.glb-c6462f1998976750055250027308b2da.scn"
 
 [deps]
 
-source_file="res://assets/takeover/gullet.glb"
-dest_files=["res://.godot/imported/gullet.glb-27d101875e93d64ce678d9e2e0c338be.scn"]
+source_file="res://assets/takeover/gullet/2.glb"
+dest_files=["res://.godot/imported/2.glb-c6462f1998976750055250027308b2da.scn"]
 
 [params]
 

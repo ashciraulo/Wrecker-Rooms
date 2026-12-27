@@ -3,8 +3,8 @@ extends Node3D
 ## The Overtime, seen during the shift rather than after it: a harmless sighting.
 ##
 ## It turns up somewhere the player isn't looking, and does nothing until they look at it.
-## Then it ducks back behind whatever it was hiding behind, or is simply gone, or (from
-## day 3) it runs straight at them and disappears just before it reaches them. It never
+## Then it ducks back behind whatever it was hiding behind, or is simply gone, or (once
+## it no longer passes for a person) it runs straight at them and disappears just before it reaches them. It never
 ## catches anyone and never ends a shift: only the clock-out threat and the area rules do.
 ##
 ## Modes:
@@ -160,7 +160,7 @@ func find_spot(m: Mode) -> Dictionary:
 func _try_spot(m: Mode, p: Vector3, cam: Vector3, fwd: Vector3) -> Dictionary:
 	var flat := Vector2(p.x - player.global_position.x, p.z - player.global_position.z)
 	var d := flat.length()
-	var head := p + Vector3.UP * 2.1
+	var head := p + Vector3.UP * 2.2
 	# Looking down at a wheel shouldn't disqualify a whole room.
 	var direction := fwd if m == Mode.CHARGE else -player.global_basis.z
 	var dot := direction.dot((head - cam).normalized())
@@ -195,7 +195,7 @@ func _try_spot(m: Mode, p: Vector3, cam: Vector3, fwd: Vector3) -> Dictionary:
 					return {"pos": p, "lean": lean}
 			return {}
 		Mode.STAND, Mode.CHARGE:
-			for h in [0.3, 1.3, 2.1]:
+			for h in [0.3, 1.3, 2.2]:
 				if not _clear(cam, p + Vector3.UP * h):
 					return {}
 			return {"pos": p}
@@ -291,7 +291,7 @@ func look_point() -> Vector3:
 	var off := Vector3.ZERO
 	if mode == Mode.PEEK:
 		off = lean_side
-	return figure.global_position + Vector3.UP * 2.0 + off
+	return figure.global_position + Vector3.UP * 2.2 + off
 
 
 ## The player is looking right at it, and nothing is in the way.

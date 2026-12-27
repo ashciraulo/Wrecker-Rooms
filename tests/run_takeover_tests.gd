@@ -49,19 +49,29 @@ func check_cars() -> void:
 		model.free()
 
 
-## The Gullet has three ages on one rig, and shows only the one that fits the stage.
+## A tall person at first, then a little less of one at each stage, always on the same bones.
 func check_gullet() -> void:
-	for at in [0,3,8]:
+	var human_before := 2.0
+	for at in 9:
 		var host := Node3D.new()
 		add_child(host)
 		var rig: Skeleton3D = preload("res://scripts/visual/figures.gd").overtime(host,at)
-		check(rig.get_bone_count() == 15,"Gullet rig")
-		var meshes := host.find_children("*","MeshInstance3D",true,false)
-		var ages := {}
-		for mesh in meshes:
-			ages[String(mesh.name).left(1)] = true
+		check(rig.get_bone_count() == 15,"Gullet rig at stage %d" % at)
+		for mesh: MeshInstance3D in host.find_children("*","MeshInstance3D",true,false):
 			check(mesh.skin != null,"skinned "+mesh.name)
-		check(ages.size() == 1,"one Gullet at stage %d" % at)
+			if mesh.name != "hide":
+				continue
+			var size := mesh.mesh.get_aabb().size
+			check(size.y > 2.3 and size.y < 2.8,"very tall at stage %d (%.2f m)" % [at,size.y])
+			var kinds: PackedVector2Array = mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+			var left := 0
+			for kind in kinds:
+				left += int(kind.y > .5)
+			var human := left / float(kinds.size())
+			check(human < human_before + .001,"less of a person at stage %d (%.2f)" % [at,human])
+			check(at > 0 or human > .97,"an ordinary person to begin with (%.2f)" % human)
+			check(at < 8 or human < .03,"nothing human left at the end (%.2f)" % human)
+			human_before = human
 		host.free()
 
 

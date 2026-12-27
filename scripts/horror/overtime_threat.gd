@@ -6,8 +6,10 @@ extends Node
 ##         emergency light so you can find it in the dark.
 ##   4 s   Lights start failing one by one, furthest from the time clock first, so the
 ##         last pool of light is the way out. The daylight in the windows goes with them.
-##   30 s  The Overtime walks in through the furthest roller door and comes for you,
-##         faster the longer you stay. If it reaches you, the shift is lost.
+##   30 s  The Overtime walks in through the furthest roller door. While it still looks like a
+##         person it strolls to the time clock and clocks out in your name. Once the change is
+##         obvious (OvertimeFigure.CHARGE_STAGE) it comes for you instead, faster the longer
+##         you stay. Either way, if it gets there, the shift is lost.
 ##
 ## Punching the clock at any point ends it: the figure is gone and the lights come back.
 
@@ -29,6 +31,7 @@ var active := false
 var t := 0.0
 var figure: OvertimeFigure
 var fail_text := "The Gullet caught you. Clock out before the lights go dark."
+var clocked_text := "Someone else clocked out in your name. Clock out before they reach the clock."
 
 var _emergency: OmniLight3D
 var _blackout_started := false
@@ -144,11 +147,35 @@ func _spawn_figure() -> void:
 			at = e
 	figure.appear(at, player.global_position)
 	Sfx.focus_sighting()
+	if not figure.charges():
+		Sfx.sighting(&"door_rattle", at + Vector3.UP * 1.5, 4.0, 0.8, 0.0)
+		figure.arrived.connect(_on_clock_reached)
+		figure.walk_to(_way_to_clock(at), player)
+		figure_arrived.emit(figure)
+		return
 	Sfx.sighting(&"door_rattle", at + Vector3.UP * 1.5, 8.0, 0.6, 0.0)
 	Sfx.sighting(&"thump", at + Vector3.UP, 6.0, 0.5, 0.0)
 	figure.caught.connect(_on_caught)
 	figure.start_hunt(player)
 	figure_arrived.emit(figure)
+
+
+## Down the lane between two bays, then across the open floor to the time clock.
+func _way_to_clock(from: Vector3) -> Array[Vector3]:
+	var front := clock.global_position + clock.global_basis.z * 0.75
+	front.y = 0.0
+	var lane := -3.0 if from.x < -1.0 else 3.0
+	return [Vector3(lane, 0, from.z), Vector3(lane, 0, 1.2), front]
+
+
+## The person has reached the clock: they punch your card, look round at you, and that's that.
+func _on_clock_reached() -> void:
+	if not active:
+		return
+	Sfx.play_3d(&"clock_punch", clock.global_position, 4.0, 0.9, 0.0)
+	await get_tree().create_timer(1.3).timeout
+	if active and director:
+		director.fail(&"overtime", clocked_text)
 
 
 func _on_caught() -> void:

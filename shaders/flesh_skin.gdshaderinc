@@ -95,21 +95,59 @@ void fragment() {
 		NORMAL = -NORMAL;
 	}
 
+	float worn = 0.;
+#ifdef WORN
+	// What is left of the person: skin, then coveralls, then hair and shoe leather.
+	float skin_left = smoothstep(.35, .8, kind);
+	float cloth = smoothstep(1.4, 1.6, kind);
+	float dark = smoothstep(2.4, 2.6, kind);
+	worn = skin_left;
+	vec3 person = mix(vec3(.47, .27, .19), vec3(.4, .3, .25), smoothstep(0., .4, change)) * (.86 + .28 * mid.r);
+	person = mix(person, vec3(.36, .12, .1), clamp(COLOR.b * .9 + .1 * smoothstep(.5, .8, broad.r), 0., 1.));
+	person = mix(person, vec3(.2, .05, .09), smoothstep(.45, .95, mid.b) * smoothstep(.02, .45, change) * .7);
+	person = mix(person, vec3(.33, .05, .055), (1. - smoothstep(.6, 1.05, kind)) * .8);
+	float thread = .5 + .25 * sin(p.y * 1900.) + .25 * sin((p.x + p.z) * 1900.);
+	vec3 drill = mix(vec3(.115, .165, .22), vec3(.17, .23, .29), .5 * broad.r + .5 * fine.r) * (.9 + .16 * thread);
+	float spill = smoothstep(.72 - .5 * change, .86 - .42 * change, broad.g * .55 + mid.r * .5) * smoothstep(.1, .5, change);
+	// Stitched seams down the front, round the waist and round the pocket, with a name badge.
+	if (p.z < 0.) {
+		vec2 at = abs(p.xy - vec2(-.062, 1.76)) - vec2(.034, .038);
+		float seam = min(abs(abs(p.x) - .013), abs(max(at.x, at.y)));
+		seam = min(seam, abs(abs(p.y - 1.375) - .017));
+		drill *= 1. - .55 * (1. - smoothstep(.0012, .0032, seam)) * step(1.2, p.y);
+		vec2 tag = abs(p.xy - vec2(.066, 1.775)) - vec2(.032, .012);
+		float badge = 1. - smoothstep(-.001, .001, max(tag.x, tag.y));
+		vec3 print = mix(vec3(.62, .6, .54), vec3(.3, .03, .03), step(-.004, max(tag.x, tag.y)));
+		print = mix(print, vec3(.05), step(abs(p.y - 1.775), .0035) * step(.35, fract(p.x * 130.)) * step(tag.x, -.007));
+		drill = mix(drill, print, badge);
+	}
+	drill = mix(drill, vec3(.045, .035, .025), smoothstep(.45, .8, mid.r) * (.25 + .4 * change));
+	drill = mix(drill, vec3(.13, .012, .016), spill * .85);
+	person = mix(person, drill, cloth);
+	person = mix(person, mix(vec3(.018, .012, .009), vec3(.06, .04, .028), fine.g), dark);
+	// The hollows of a face are soft. Only cloth folds go properly dark.
+	person *= mix(1., .35 + .65 * COLOR.a, max(cloth, .35 + .65 * change));
+	col = mix(col, person / lift, worn);
+#endif
 	float height = mix(strand * .9 + net * .55, fine.r * .5 + film * .2, film) * (1. - bone) + bone * (.35 - .3 * fine.a - .2 * mid.b);
 	vec3 dx = dFdx(VERTEX), dy = dFdy(VERTEX);
 	vec3 r1 = cross(dy, NORMAL), r2 = cross(NORMAL, dx);
 	float det = dot(dx, r1);
 	vec3 grad = sign(det) * (dFdx(height) * r1 + dFdy(height) * r2);
-	NORMAL = normalize(abs(det) * NORMAL - grad * .017 / weave * detail * (1. - .8 * dome));
+	NORMAL = normalize(abs(det) * NORMAL - grad * .017 / weave * detail * (1. - .8 * dome) * (1. - .75 * worn));
 
 	col *= lift;
 	ALBEDO = col;
 	ROUGHNESS = clamp(mix(mix(.4, .2, film), .52, bone) + .22 * (fine.r - .5) - .16 * blood - .1 * raw, .24, .8);
 	ROUGHNESS = mix(ROUGHNESS, .16, dome);
 	SPECULAR = mix(.55, .35, bone);
+#ifdef WORN
+	ROUGHNESS = mix(ROUGHNESS, mix(mix(.52, .92, cloth), .6, dark), worn);
+	SPECULAR = mix(SPECULAR, mix(.4, .2, cloth), worn);
+#endif
 	// Wet edges catch the light, which keeps shapes readable where red lies on red.
-	float sheen = pow(1. - clamp(dot(NORMAL, VIEW), 0., 1.), 3.) * (1. - bone);
-	AO = COLOR.a;
+	float sheen = pow(1. - clamp(dot(NORMAL, VIEW), 0., 1.), 3.) * (1. - bone) * (1. - worn);
+	AO = mix(1., COLOR.a, 1. - worn * .6);
 	AO_LIGHT_AFFECT = .5;
 	// A little light carries through thin membrane, and flares when the building swallows.
 	EMISSION = col * (.05 + .13 * film + .12 * dome + .22 * swallow) * (.85 + .15 * sin(TIME * 2.7 + PHASE)) + vec3(.13, .035, .045) * sheen * cavity;

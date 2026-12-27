@@ -179,7 +179,7 @@ func play_3d(id: StringName, pos: Vector3, volume_db: float = 0.0, pitch: float 
 ## veins are tacky. Later the whole foot sinks in and the concrete can hardly be heard.
 func footstep(pos: Vector3, volume_db: float, pitch := 1.0, pitch_jitter := 0.08) -> void:
 	var wet := GrowthMap.wetness(pos)
-	var depth := GrowthMap.depth()
+	var depth := GrowthMap.depth(pos)
 	play_3d(&"step", pos, volume_db - lerpf(5.0, 16.0, depth) * wet, pitch * (1.0 - 0.12 * wet), pitch_jitter)
 	if wet > 0.08:
 		play_3d(&"step_tacky" if depth < 0.35 else &"step_flesh", pos,

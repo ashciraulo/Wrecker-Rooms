@@ -1,4 +1,4 @@
-ELDRITCH ENGINE CO.    /    0.8.1    /    WINDOWS x64
+ELDRITCH ENGINE CO.    /    0.8.3    /    WINDOWS x64
 Extract the whole folder. Keep EldritchEngineCo.exe and EldritchEngineCo.pck together.
 Choose New Game or Continue. Clock in at the Workshop before starting work.
 
@@ -10,7 +10,8 @@ Esc menu   F11 fullscreen
 Buy equipment at the green screen between shifts. New lots change which cars
 come up on the lifts. Finish the vehicles already on the floor to make space.
 Shell counts run across lots. Later parts orders start fresh with each lot.
-After the final lot, walk through the open mouth above the middle lift.
+After the final lot, walk through the open mouth above the middle lift and
+keep going. It leads back to day one, and the save starts over with it.
 
 Gofers can collect loose parts. Heavy units handle engines. Wreckers strip
 cars. Refit them under Fleet.

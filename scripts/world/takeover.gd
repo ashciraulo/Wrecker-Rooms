@@ -14,10 +14,11 @@ static var reached := 0
 var stage := 0
 var gate: AnimatableBody3D
 var passage_open := false
-var entering := false
-var approached := false
+## The tunnel, once the middle mouth is open. In a new loop it is also how the player arrives.
+var throat: Throat
+var score: TunnelScore
+var heard := false
 var contraction: Tween
-var finale := EndingScreen.new()
 ## 0 to 1. Drives every surface shader through the global `takeover` uniform.
 var style := 0.
 var lamps: Array[OmniLight3D] = []
@@ -38,13 +39,15 @@ func _ready() -> void:
 		if light is OmniLight3D and light.position.y > 4:
 			lamps.append(light)
 	get_parent().chute.part_consumed.connect(_feed)
-	add_child(finale)
 	GameState.quota_set_completed.connect(_advance)
 	GameState.quota_set_completed.connect(_check_gate)
 	reached = 0
 	_set_style(0.)
 	_advance(-1)
 	_check_gate(-1)
+	if not Throat.carried.is_empty():
+		_arrive(Throat.carried)
+		Throat.carried = {}
 
 
 ## The shared skin, or one of the hard details set into it. Cars use it too.
@@ -69,11 +72,19 @@ func _set_style(value: float) -> void:
 	RenderingServer.global_shader_parameter_set(&"takeover", value)
 	for lamp in lamps:
 		lamp.light_color = _ramp(LAMP, value)
+	_set_air(0.)
+
+
+## The room's air, giving way to the tunnel's as the player goes deeper.
+func _set_air(deep: float) -> void:
 	var env: Environment = get_parent().base_environment()
 	if env:
-		env.ambient_light_color = _ramp(AMBIENT, value)
-		env.fog_light_color = _ramp(FOG, value)
-		env.fog_density = _ramp(FOG_DENSITY, value)
+		env.ambient_light_color = _ramp(AMBIENT, style).lerp(Throat.AMBIENT, deep)
+		env.fog_light_color = _ramp(FOG, style).lerp(Throat.FOG, deep)
+		env.fog_density = lerpf(_ramp(FOG_DENSITY, style), .06, deep)
+	var post: ShaderMaterial = get_parent().post_material()
+	if post:
+		post.set_shader_parameter("depth", deep)
 
 
 func _exit_tree() -> void:
@@ -193,6 +204,8 @@ func _open_gate(live: bool) -> void:
 		create_tween().tween_method(_animate.bind("gape"),0.,1.,3.)
 	else:
 		_animate(1.,"gape")
+	ws.open_middle_door(true)
+	_add_throat(false)
 	var light := OmniLight3D.new()
 	light.position = Vector3(0,1.4,-6.1)
 	light.light_color = Color("ff5e20")
@@ -203,28 +216,115 @@ func _open_gate(live: bool) -> void:
 	beacon.tween_property(light,"light_energy",.45,1.45)
 
 
+func _add_throat(way_out: bool) -> void:
+	throat = Throat.new(way_out)
+	add_child(throat)
+	throat.turned.connect(_turn)
+
+
 func _physics_process(_delta: float) -> void:
-	if not passage_open or entering:
+	if throat == null:
 		return
 	var ws := get_parent() as Workshop
-	var p := ws.player.global_position
-	if p.z > -6.12:
-		approached = true
-	if approached and p.z < -6.58 and absf(p.x) < 1.23 and ws.player.input_enabled:
-		entering = true
-		_enter.call_deferred()
+	var p := ws.player
+	throat.follow(p)
+	if throat == null or not is_inside_tree():
+		return
+	var deep := throat.depth()
+	_set_air(deep)
+	p.wading = smoothstep(.2, 2.5, throat.along)
+	ws.hud.in_tunnel = throat.along > 1.
+	var ambience: WorkshopAmbience = ws.get_node("Ambience")
+	ambience.room_tone.volume_db = lerpf(-14., -50., deep)
+	if throat.along > 1.:
+		if score == null:
+			_enter(ws)
+		score.progress = throat.progress()
+	elif score and (throat.along <= 0. or throat.way_out):
+		score.leave()
+		score = null
+	if throat.way_out:
+		if not heard and throat.along < 15. and throat.along > 0.:
+			# From the far side of the wall you hear yourself clock in.
+			heard = true
+			Sfx.play_3d(&"clock_punch", ws.get_node("TimeClock").global_position, 4., .92)
+		if p.global_position.z > -4.6:
+			_seal(ws)
 
 
-func _enter() -> void:
+func _enter(ws: Workshop) -> void:
+	score = TunnelScore.new()
+	get_tree().root.add_child(score)
+	while not ws.player.held.is_empty():
+		ws.player.drop_one(false)
+	if not throat.way_out:
+		Prop.say("There you are.")
+		Playtest.journal.event("enter_mouth")
+
+
+## Halfway. The first time, the workshop behind the player is swapped for a new one.
+func _turn() -> void:
+	if throat.way_out:
+		return
+	var p: Player = get_parent().player
+	Throat.carried = {"at": p.global_position, "yaw": p.rotation.y, "pitch": p.camera.rotation.x,
+		"velocity": p.velocity, "bob": p._bob, "age": throat._age, "score": score,
+		"loop": int(GameState.flags.get("loop", 0)) + 1}
+	set_physics_process(false)
+	_begin_again.call_deferred(get_parent())
+
+
+## Everything goes back to the first day, in one frame and out of sight of the player.
+static func _begin_again(old: Workshop) -> void:
+	var tree := old.get_tree()
+	var host := old.get_parent()
+	var next: Workshop = load(old.scene_file_path).instantiate() if old.scene_file_path != "" else Workshop.new()
+	next.use_save = old.use_save
+	next.save_path = old.save_path
+	var current := tree.current_scene == old
+	Prop.clear()
+	host.remove_child(old)
+	if old.use_save:
+		GameState.delete_save(old.save_path)
+	GameState.reset()
+	host.add_child(next)
+	if current:
+		tree.current_scene = next
+	old.queue_free()
+
+
+## A clean workshop, except for the mouth the player is about to walk out of.
+func _arrive(from: Dictionary) -> void:
 	var ws := get_parent() as Workshop
-	GameState.flags["entered"] = true
-	if ws.use_save and GameState.autosave_enabled:
-		GameState.save_game(ws.save_path)
-	finale.to_title = true
-	finale.stage(ws, self, ws.player.camera.global_position, Vector3(0,1.68,-8.2),
-		["There you are."], ["INSIDE", [
-		"Behind the shutter is another workshop.",
-		"The radio is still playing.",
-		"On the other side of the wall, you hear yourself clock in."
-		], Color("100409"), Color("f6dbb9")])
-	finale.start_descent()
+	GameState.flags["loop"] = from.loop
+	ws.cars[1].queue_free()
+	ws.cars[1] = null
+	ws.open_middle_door(true)
+	_add_throat(true)
+	throat._age = from.age
+	score = from.score if is_instance_valid(from.score) else null
+	var p := ws.player
+	p.global_position = from.at
+	p.rotation.y = from.yaw
+	p.camera.rotation.x = from.pitch
+	p.velocity = from.velocity
+	p._bob = from.bob
+	p.wading = 1.
+	throat.follow(p)
+	_set_air(throat.depth())
+	ws.hud.in_tunnel = true
+
+
+## Out, and clear of the lips. The mouth shuts, the wall heals and work starts over.
+func _seal(ws: Workshop) -> void:
+	var gone := throat
+	throat = null
+	_set_air(0.)
+	ws.player.wading = 0.
+	ws.hud.in_tunnel = false
+	gone.shut(ws)
+	gone.closed.connect(func():
+		if ws.cars[1] == null:
+			ws.spawn_car(1))
+	Prop.event("intro")
+	Playtest.journal.event("loop", {"loop": GameState.flags.get("loop", 0)})

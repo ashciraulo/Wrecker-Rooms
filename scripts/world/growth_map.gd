@@ -12,6 +12,8 @@ const SIZE := Vector2i(200, 160)
 const MAX_Y := 0.35
 const MIN_Y := 0.004
 const FOOT := 0.25
+## Beyond this line is the tunnel behind the middle mouth (Throat), which is flesh all through.
+const BACK_WALL := -8.0
 const SPOTS_PER_MESH := 12
 
 static var current: GrowthMap
@@ -97,6 +99,8 @@ func _add(places: PackedVector3Array, cells: Array) -> void:
 
 ## How much of the ground under a foot at `pos` is growth, 0 to 1.
 static func wetness(pos: Vector3) -> float:
+	if pos.z < BACK_WALL:
+		return 1.0
 	if current == null or not is_instance_valid(current):
 		return 0.0
 	var reach := int(FOOT / CELL)
@@ -112,5 +116,7 @@ static func wetness(pos: Vector3) -> float:
 
 
 ## How deep the floor's growth has become: 0 for the first veins, 1 for the finished carpet.
-static func depth() -> float:
+static func depth(pos: Vector3) -> float:
+	if pos.z < BACK_WALL:
+		return 1.0
 	return clampf((current.stage - 3) / 5.0, 0.0, 1.0) if is_instance_valid(current) else 0.0

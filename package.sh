@@ -23,5 +23,5 @@ run_checked --script tests/notices.gd
 cp PLAY.txt CREDITS.md "$out"
 (git rev-parse HEAD 2>/dev/null || echo "Fleet source archive") > "$out/REVISION.txt"
 cd "$out"
-zip -q -9 ../EldritchEngineCo-0.8.1-Windows-x64.zip EldritchEngineCo.exe EldritchEngineCo.pck PLAY.txt CREDITS.md Godot-Notices.txt REVISION.txt
-unzip -t ../EldritchEngineCo-0.8.1-Windows-x64.zip
+zip -q -9 ../EldritchEngineCo-0.8.3-Windows-x64.zip EldritchEngineCo.exe EldritchEngineCo.pck PLAY.txt CREDITS.md Godot-Notices.txt REVISION.txt
+unzip -t ../EldritchEngineCo-0.8.3-Windows-x64.zip

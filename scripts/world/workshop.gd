@@ -27,6 +27,9 @@ const DOOR_SLOTS := {
 	&"assembly": {"pos": Vector3(3.2, 0, -8.2), "yaw": 0.0, "turn": 1.0, "leg": 4.0},
 }
 
+## Half width and height of the opening behind the middle roller door.
+const MOUTH := Vector2(2.15, 3.8)
+
 const CONCRETE := Color(0.42, 0.41, 0.38)
 const WALL_UPPER := Color(0.66, 0.63, 0.52)
 const WALL_LOWER := Color(0.3, 0.38, 0.34)
@@ -54,6 +57,8 @@ var gofer_net: GoferNet
 var _fade: ColorRect
 ## Sky/fog/grade per area, blended down the hallways.
 var looks: AreaLooks
+## The middle roller door and the wall behind it, which go when the mouth opens.
+var middle_door: Node3D
 var _last_player_area: StringName = &"workshop"
 
 ## Every Workshop's areas and hallways, for the static area_id_at(): [Rect2 (world XZ), id].
@@ -106,7 +111,7 @@ func _ready() -> void:
 			spawn_car(i, [], colors[i], false)
 		if use_save:
 			create_tween().tween_interval(1.2).finished.connect(func():
-				if not GameState.shift_active and GameState.day == 1:
+				if not GameState.shift_active and GameState.day == 1 and get_node("Takeover").throat == null:
 					Prop.event("intro"))
 	var takeover := preload("res://scripts/world/takeover.gd").new()
 	takeover.name = "Takeover"
@@ -284,6 +289,9 @@ func get_save_state() -> Dictionary:
 	var d := {"player": player.get_save_state(), "bays": bays, "loose": loose}
 	for a in areas:
 		d[String(a.area_id)] = a.get_save_state()
+	# The tunnel is gone by the time a save is loaded, so start in the room instead.
+	if not owns_point(player.global_position):
+		d["player"] = {"pos": [0, 0.05, 5], "yaw": 0.0, "pitch": 0.0}
 	return d
 
 
@@ -552,22 +560,34 @@ func _build_room() -> void:
 		var c: Vector3 = w[0]
 		var along_x: bool = w[1]
 		var half := W if along_x else D
+		if along_x and c.z < 0.0:
+			# The middle doorway is its own piece, so it can go.
+			_wall_piece(c, true, -W, -MOUTH.x, 0.0, H, wall, wall_lower, trim)
+			_wall_piece(c, true, MOUTH.x, W, 0.0, H, wall, wall_lower, trim)
+			_wall_piece(c, true, -MOUTH.x, MOUTH.x, MOUTH.y, H, wall, null, trim)
+			continue
 		_wall_piece(c, along_x, -half, half, 0.0, H, wall, wall_lower, trim)
+	middle_door = Node3D.new()
+	middle_door.name = "MiddleDoor"
+	add_child(middle_door)
+	Art.banded(middle_door, Vector3(0, MOUTH.y / 2, -D - 0.1), Vector3(MOUTH.x * 2, MOUTH.y, 0.2), wall, wall_lower, 1.3)
+	Art.box(middle_door, Vector3(0, 1.3, -D - 0.1), Vector3(MOUTH.x * 2, 0.05, 0.32), trim)
 	_build_roof(W, D, H)
 	# Roller doors behind each bay. They don't open.
 	var door := Art.surface("roller_door")
 	var housing := Art.paint(Color(0.32, 0.33, 0.32), "painted_metal", 2.0)
 	var rail := Art.paint(Color(0.78, 0.58, 0.12), "painted_metal", 3.0)
 	for x in [-6.0, 0.0, 6.0]:
-		Art.box(self, Vector3(x, 1.75, -D + 0.05), Vector3(3.2, 3.5, 0.08), door)
-		Art.box(self, Vector3(x, 0.04, -D + 0.1), Vector3(3.2, 0.08, 0.1), Art.surface("rubber"))
-		Art.box(self, Vector3(x, 3.75, -D + 0.22), Vector3(3.6, 0.5, 0.4), housing)
-		Art.cylinder(self, Vector3(x, 3.75, -D + 0.22), 0.26, 3.5, housing, 8, Vector3(0, 0, PI / 2))
-		Art.box(self, Vector3(x - 1.7, 1.75, -D + 0.08), Vector3(0.12, 3.5, 0.15), rail)
-		Art.box(self, Vector3(x + 1.7, 1.75, -D + 0.08), Vector3(0.12, 3.5, 0.15), rail)
+		var host: Node3D = middle_door if x == 0.0 else self
+		Art.box(host, Vector3(x, 1.75, -D + 0.05), Vector3(3.2, 3.5, 0.08), door)
+		Art.box(host, Vector3(x, 0.04, -D + 0.1), Vector3(3.2, 0.08, 0.1), Art.surface("rubber"))
+		Art.box(host, Vector3(x, 3.75, -D + 0.22), Vector3(3.6, 0.5, 0.4), housing)
+		Art.cylinder(host, Vector3(x, 3.75, -D + 0.22), 0.26, 3.5, housing, 8, Vector3(0, 0, PI / 2))
+		Art.box(host, Vector3(x - 1.7, 1.75, -D + 0.08), Vector3(0.12, 3.5, 0.15), rail)
+		Art.box(host, Vector3(x + 1.7, 1.75, -D + 0.08), Vector3(0.12, 3.5, 0.15), rail)
 		# Pull handle and a padlocked bottom latch.
-		Art.box(self, Vector3(x, 0.5, -D + 0.12), Vector3(0.3, 0.04, 0.05), Art.surface("steel"))
-		Art.box(self, Vector3(x + 1.2, 0.22, -D + 0.13), Vector3(0.12, 0.16, 0.06), Art.surface("steel_dark"))
+		Art.box(host, Vector3(x, 0.5, -D + 0.12), Vector3(0.3, 0.04, 0.05), Art.surface("steel"))
+		Art.box(host, Vector3(x + 1.2, 0.22, -D + 0.13), Vector3(0.12, 0.16, 0.06), Art.surface("steel_dark"))
 		# Hazard strip on the floor in front of the door.
 		Art.box(self, Vector3(x, 0.004, -D + 0.45), Vector3(3.2, 0.01, 0.3), Art.surface("hazard"))
 	# Bay lines and oil stains.
@@ -621,6 +641,14 @@ func _near_side_slot(x: float, z: float) -> bool:
 		if absf(p.x - x) < 0.3 and absf(p.z - z) < 1.0:
 			return true
 	return false
+
+
+## Takes the middle roller door out of the way, or puts it back.
+func open_middle_door(open: bool) -> void:
+	middle_door.visible = not open
+	for c in middle_door.get_children():
+		if c is StaticBody3D:
+			c.collision_layer = 0 if open else Greybox.LAYER_WORLD
 
 
 ## One stretch of wall from a to b along the wall, between heights y0 and y1, with the

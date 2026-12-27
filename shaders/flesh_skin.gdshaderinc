@@ -7,18 +7,43 @@ uniform sampler2D tissue : repeat_enable, filter_linear_mipmap;
 uniform float weave = 1.;
 // Brightens a body that has to stand out from walls made of the same stuff.
 uniform float lift = 1.;
+// The least age this tissue shows, for flesh that is older than the room it stands in.
+uniform float elder = 0.;
 
 varying vec3 p;
 varying vec3 w;
 varying float shown;
 varying float coat;
 
-vec4 tri(float scale, vec3 shift) {
-	vec3 q = p * scale * weave + shift;
+#ifdef THROAT
+// The tunnel must look the same after half a turn about its middle, so its pattern does too.
+uniform vec2 pivot;
+varying float along;
+#define PHASE abs(along)
+#else
+#define PHASE p.x
+#endif
+
+vec4 weigh(vec3 at, float scale, vec3 shift) {
+	vec3 q = at * scale * weave + shift;
 	return texture(tissue, q.zy) * w.x + texture(tissue, q.xz) * w.y + texture(tissue, q.xy) * w.z;
 }
 
+vec4 tri(float scale, vec3 shift) {
+#ifdef THROAT
+	vec3 turned = vec3(2. * pivot.x - p.x, p.y, 2. * pivot.y - p.z);
+	return mix(weigh(p, scale, shift), weigh(turned, scale, shift), smoothstep(-1.2, 1.2, along));
+#else
+	return weigh(p, scale, shift);
+#endif
+}
+
 void fragment() {
+#ifdef FLESH_CUT
+	if (FLESH_CUT) {
+		discard;
+	}
+#endif
 	vec4 broad = tri(.21, vec3(0.));
 	vec4 mid = tri(.53, vec3(broad.r * .16));
 	vec4 fine = tri(1.37, vec3(.31 + mid.r * .05));
@@ -29,7 +54,7 @@ void fragment() {
 		discard;
 	}
 	// The look itself matures with the takeover: young tissue is smooth, old tissue is ravaged.
-	float age = smoothstep(.1, .95, takeover);
+	float age = smoothstep(.1, .95, max(takeover, elder));
 	float detail = mix(.35, 1., age);
 
 	float bone = smoothstep(.3, .6, COLOR.r + (mid.r - .5) * .55 + (fine.a - .5) * .12);
@@ -125,5 +150,5 @@ void fragment() {
 	AO = mix(1., COLOR.a, 1. - worn * .6);
 	AO_LIGHT_AFFECT = .5;
 	// A little light carries through thin membrane, and flares when the building swallows.
-	EMISSION = col * (.05 + .13 * film + .12 * dome + .22 * swallow) * (.85 + .15 * sin(TIME * 2.7 + p.x)) + vec3(.13, .035, .045) * sheen * cavity;
+	EMISSION = col * (.05 + .13 * film + .12 * dome + .22 * swallow) * (.85 + .15 * sin(TIME * 2.7 + PHASE)) + vec3(.13, .035, .045) * sheen * cavity;
 }

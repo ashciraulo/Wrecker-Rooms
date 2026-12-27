@@ -18,6 +18,8 @@ const COVER_TIME := 0.6
 ## Seconds a new stage takes to grow in, and how much louder it is while it does.
 const GROW_TIME := 6.0
 const GROW_DB := 7.0
+## Inside the tunnel it is all around, but leaves room for the closing music.
+const TUNNEL_DB := -4.0
 ## Before anything shows, it is already moving: behind the Chute and inside the walls.
 const HIDDEN := [Vector3(-6.5, 1.6, 7.9), Vector3(-9.9, 2.5, -4), Vector3(9.9, 2.8, -3), Vector3(0, 4.9, -6)]
 
@@ -29,6 +31,8 @@ var gut: AudioStreamPlayer
 var level := -1.0
 ## 1 while the music hides the growths, 0 once it has been gone for a moment.
 var cover := 1.0
+## How far into the tunnel the player is, 0 to 1. On the way out this lets go of them.
+var deep := 0.0
 var _surge := 0.0
 var _next := 1.0
 var _muffle: AudioEffectLowPassFilter
@@ -59,16 +63,20 @@ func _process(delta: float) -> void:
 		_surge = 1.0
 	level = move_toward(level, stage, delta / GROW_TIME)
 	_surge = move_toward(_surge, 0.0, delta / 2.0)
+	deep = map.takeover.throat.depth() if map and is_instance_valid(map.takeover) and map.takeover.throat else 0.0
+	if radio:
+		radio.presence = 1.0 - deep
 	var covered := radio != null and radio.is_covering()
 	cover = move_toward(cover, 1.0 if covered else 0.0, delta / (COVER_TIME if covered else EXPOSE_TIME))
 	var idx := AudioServer.get_bus_index(&"Growths")
-	AudioServer.set_bus_volume_db(idx, loudness(level, cover) + GROW_DB * _surge)
+	AudioServer.set_bus_volume_db(idx, lerpf(loudness(level, cover) + GROW_DB * _surge, EXPOSED_DB[8] + TUNNEL_DB, deep))
 	# Muffled by plaster at first, out in the open later.
-	_muffle.cutoff_hz = 1600.0 * pow(5.5, level / 8.0)
-	gut.volume_db = lerpf(-30.0, -2.0, clampf((level - 2.0) / 4.0, 0.0, 1.0))
+	var age := maxf(level, 8.0 * deep)
+	_muffle.cutoff_hz = 1600.0 * pow(5.5, age / 8.0)
+	gut.volume_db = lerpf(-30.0, -2.0, clampf((age - 2.0) / 4.0, 0.0, 1.0))
 	_next -= delta
 	if _next <= 0.0:
-		var t := level / 8.0
+		var t := age / 8.0
 		_next = _rng.randf_range(lerpf(GAP_EARLY.x, GAP_LATE.x, t), lerpf(GAP_EARLY.y, GAP_LATE.y, t)) * (1.0 - 0.6 * _surge)
 		squelch()
 
@@ -84,9 +92,12 @@ static func loudness(stage: float, hidden: float) -> float:
 ## One wet movement somewhere on the growths. Carries across the room, but keeps its direction.
 func squelch() -> void:
 	var at: Vector3 = HIDDEN.pick_random()
-	if map and not map.spots.is_empty():
+	var ear := get_viewport().get_camera_3d()
+	if deep > 0.3 and ear:
+		at = ear.global_position + Vector3(_rng.randf_range(-1.8, 1.8), _rng.randf_range(-1.5, 1.0), _rng.randf_range(-5.0, 5.0))
+	elif map and not map.spots.is_empty():
 		at = map.spots[_rng.randi() % map.spots.size()]
-	var p := Sfx.play_3d(&"growth_squelch", at, _rng.randf_range(-6.0, 0.0), lerpf(1.05, 0.8, level / 8.0), 0.15, &"Growths")
+	var p := Sfx.play_3d(&"growth_squelch", at, _rng.randf_range(-6.0, 0.0), lerpf(1.05, 0.8, maxf(level / 8.0, deep)), 0.15, &"Growths")
 	if p:
 		p.unit_size = 9.0
 		p.max_distance = 0.0

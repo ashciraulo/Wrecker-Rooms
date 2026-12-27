@@ -23,13 +23,15 @@ var _rng := RandomNumberGenerator.new()
 var current_track: StringName
 ## False while the radio is dead (the Workshop's rule: keep it on).
 var is_on := true
+## 1 = heard as normal, 0 = left behind. The tunnel behind the mouth turns it down.
+var presence := 1.0
 
 
 func _ready() -> void:
 	_rng.randomize()
 	music = AudioStreamPlayer3D.new()
 	music.bus = &"Music"
-	music.volume_db = MUSIC_DB
+	music.volume_db = -60.0  # until _process knows where the player is
 	music.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
 	music.max_distance = 0.0
 	music.attenuation_filter_cutoff_hz = 20500.0
@@ -43,6 +45,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	music.volume_db = MUSIC_DB + linear_to_db(maxf(presence, 0.001))
+	static_noise.volume_db = VOLUME_DB - 6.0 + linear_to_db(maxf(presence, 0.001))
 	if not is_on:
 		return
 	if music.playing and _rng.randf() < delta / SKIP_EVERY:

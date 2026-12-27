@@ -5,6 +5,10 @@ render_mode cull_disabled;
 global uniform float takeover;
 uniform int kind = 0; // 0 enamel, 1 eye, 2 spawn, 3 slime, 4 void
 uniform float moves = 1.;
+uniform float elder = 0.;
+// In the tunnel: the middle it is turned about. UV2.x is the distance from there.
+uniform bool turned = false;
+uniform vec2 pivot;
 // Eyes: radius, and which way the socket faces (zero: into the room from the side walls).
 uniform float ball = .43;
 uniform vec3 facing = vec3(0.);
@@ -23,6 +27,9 @@ void vertex() {
 	dir = NORMAL;
 	rest = skinned ? vec3(UV, UV2.x) * 4. : VERTEX;
 	size = skinned ? UV2.y : ball;
+	if (turned && UV2.x > 0.) {
+		rest.xz = 2. * pivot - rest.xz;
+	}
 	if (moves > .5) {
 		VERTEX = flesh_motion(VERTEX, NORMAL, 0.);
 	}
@@ -33,8 +40,12 @@ void vertex() {
 }
 
 void fragment() {
+	// Teeth go with the ring they are rooted in. COLOR.b runs from root to tip.
+	if (moves > .5 && (kind == 4 ? gape > .2 && abs(p.x) < 3. : parted(p, from_middle(p) + (kind == 0 ? .19 * COLOR.b : 0.)))) {
+		discard;
+	}
 	vec4 n = texture(tissue, rest.xy * 1.9 + rest.z * vec2(1.3, .7));
-	float age = smoothstep(.1, .95, takeover);
+	float age = smoothstep(.1, .95, max(takeover, elder));
 	vec3 col;
 	float rough = .3, glow = 0.;
 	if (kind == 0) {

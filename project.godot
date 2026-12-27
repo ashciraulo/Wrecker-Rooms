@@ -15,7 +15,7 @@ config/name="Eldritch Engine Co."
 config/use_custom_user_dir=true
 config/custom_user_dir_name="godot/app_userdata/Wrecker Rooms - The Workshop"
 config/description="First-person incremental horror. Your shift never ends."
-config/version="0.8.1"
+config/version="0.8.3"
 run/main_scene="res://scenes/title.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 

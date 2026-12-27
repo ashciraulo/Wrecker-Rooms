@@ -16,7 +16,7 @@ func _run() -> void:
 	Prop.muted = true
 	for t in [&"test_manifest_loads", &"test_code_uses_real_ids", &"test_buses", &"test_variants_rotate",
 			&"test_instance_cap", &"test_volume_settings", &"test_mix", &"test_valve_range", &"test_babble", &"test_quota_and_speech",
-			&"test_workshop_ambience", &"test_growths_under_the_radio", &"test_footsteps_follow_the_growths", &"test_recorded_line_lookup"]:
+			&"test_workshop_ambience", &"test_growths_under_the_radio", &"test_footsteps_follow_the_growths", &"test_the_tunnel_takes_over", &"test_recorded_line_lookup"]:
 		current = t
 		GameState.reset()
 		await call(t)
@@ -266,6 +266,29 @@ func _step_ids(pos: Vector3) -> Array:
 		if Sfx._live.get(ids[i], 0) > before[i]:
 			out.append(ids[i])
 	return out
+
+
+func test_the_tunnel_takes_over() -> void:
+	var ws := await _workshop_at(0)
+	var amb: WorkshopAmbience = ws.get_node("Ambience")
+	var takeover := ws.get_node("Takeover")
+	takeover.set_physics_process(false)
+	takeover._add_throat(true)
+	var bus := AudioServer.get_bus_index(&"Growths")
+	takeover.throat.along = 30.0
+	amb.growths._process(0.1)
+	amb.radio._process(0.1)
+	check(amb.radio.music.volume_db < -60.0, "no radio deep in the tunnel")
+	check(is_equal_approx(AudioServer.get_bus_volume_db(bus), GrowthSounds.EXPOSED_DB[8] + GrowthSounds.TUNNEL_DB), "the tunnel is loud whatever the stage")
+	check(&"step_flesh" in _step_ids(Vector3(0, -2, -30)), "tunnel steps sink in, even on the way back to a clean workshop")
+	takeover.throat.along = 0.0
+	for i in 5:
+		amb.growths._process(1.0)
+	amb.radio._process(0.1)
+	check(is_equal_approx(amb.radio.music.volume_db, WorkshopRadio.MUSIC_DB), "the radio is back in the room")
+	check(is_equal_approx(AudioServer.get_bus_volume_db(bus), GrowthSounds.COVERED_DB[0]), "and the growths are hidden again")
+	await get_tree().create_timer(0.9).timeout
+	await _close(ws)
 
 
 func test_footsteps_follow_the_growths() -> void:

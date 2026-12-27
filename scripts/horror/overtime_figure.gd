@@ -1,9 +1,19 @@
 class_name OvertimeFigure
 extends Node3D
-## The Gullet emerges when the lights drop. Its arms swing opposite its stride.
-signal caught
+## The very tall employee who turns into the Gullet, one stage for each stage of the workshop's
+## takeover. Early on they only watch and walk. Once the change is plain to see, they charge.
+const Takeover := preload("res://scripts/world/takeover.gd")
 
-const HEIGHT := 2.3
+signal caught
+## Walked all the way to where walk_to() sent it.
+signal arrived
+
+const HEIGHT := 2.45
+## The takeover stage from which it charges: by now nobody would take it for a person.
+const CHARGE_STAGE := 4
+const WALK_SPEED := 1.15
+## Seconds it will stand and wait, in all, for a player blocking its way.
+const PATIENCE := 4.0
 const CATCH_RADIUS := 0.95
 
 ## Metres per second: start, top speed, and seconds to reach the top.
@@ -12,8 +22,12 @@ var ramp_time := 28.0
 var target: Node3D
 var hunting := false
 var age := 0.0
+## How far the change has gone (0 to 8). Set before it enters the tree to override the room's.
+var stage := -1
+var route: Array[Vector3] = []
 
 var _step_dist := 0.0
+var _waited := 0.0
 var _body: Node3D
 var rig: Skeleton3D
 var _motion := 0.0
@@ -24,16 +38,32 @@ var _eye_light: OmniLight3D
 func _ready() -> void:
 	_body = Node3D.new()
 	add_child(_body)
-	rig = preload("res://scripts/visual/figures.gd").overtime(_body, preload("res://scripts/world/takeover.gd").reached)
+	if stage < 0:
+		stage = Takeover.reached
+	rig = preload("res://scripts/visual/figures.gd").overtime(_body, stage)
 	_eye_light = OmniLight3D.new()
-	_eye_light.position = Vector3(0, 2.1, -0.6)
+	_eye_light.position = Vector3(0, 2.25, -0.6)
 	_eye_light.light_color = Color(1.0, 0.3, 0.15)
-	_eye_light.light_energy = 0.22
+	_eye_light.light_energy = 0.22 * change()
 	_eye_light.omni_range = 2.2
 	add_child(_eye_light)
 	# Faces -Z like the player; look_at points it at its target.
 	for m in _body.find_children("*", "MeshInstance3D", true, false):
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Whether it runs at people yet.
+func charges() -> bool:
+	return stage >= CHARGE_STAGE
+
+
+static func charging_begun() -> bool:
+	return Takeover.reached >= CHARGE_STAGE
+
+
+## 0 for the person, 1 for the Gullet.
+func change() -> float:
+	return stage / 8.0
 
 
 func _pose(bone: String, angles: Vector3) -> void:
@@ -47,8 +77,10 @@ func _process(delta: float) -> void:
 	var breath := sin(time * (5.4 if hunting else 2.75))
 	_motion = move_toward(_motion,0.,delta*3.)
 	var swing := sin(_stride)*_motion
-	_pose("spine",Vector3(-.105+.05*breath,.12*swing,.04*sin(time*1.6)))
-	_pose("throat",Vector3(.09+.035*breath,-.11*swing+.105*sin(time*2.24),.09*sin(time*1.3)))
+	# A person stands still. The sway comes with the change.
+	var sway := lerpf(.15,1.,change())
+	_pose("spine",Vector3((-.105+.05*breath)*sway,.12*swing,.04*sin(time*1.6)*sway))
+	_pose("throat",Vector3((.09+.035*breath)*sway,-.11*swing+.105*sin(time*2.24)*sway,.09*sin(time*1.3)*sway))
 	for side in ["L","R"]:
 		var sign_x := -1. if side == "L" else 1.
 		var step := sign_x*swing
@@ -56,9 +88,9 @@ func _process(delta: float) -> void:
 		_pose("leg"+side,Vector3(.34*step+.17*bend,0,0))
 		_pose("knee"+side,Vector3(-.49*bend,0,0))
 		_pose("heel"+side,Vector3(-.34*step+.19*bend,0,0))
-		_pose("arm"+side,Vector3(-.39*step,-.1*sign_x,sign_x*(.058+.035*breath)))
+		_pose("arm"+side,Vector3(-.39*step,-.1*sign_x,sign_x*(.058+.035*breath)*sway))
 		_pose("elbow"+side,Vector3(.08+.16*maxf(0.,-step),0,0))
-		_pose("wrist"+side,Vector3(-.11+.09*sin(time*3.2+sign_x),.14*step,-sign_x*.15))
+		_pose("wrist"+side,Vector3((-.11+.09*sin(time*3.2+sign_x))*sway,.14*step,-sign_x*.15*sway))
 
 
 func stride(step: float) -> void:
@@ -71,6 +103,9 @@ func current_speed() -> float:
 
 
 func _physics_process(delta: float) -> void:
+	if not route.is_empty():
+		_walk(delta)
+		return
 	if not hunting or target == null or not is_instance_valid(target):
 		return
 	age += delta
@@ -92,7 +127,7 @@ func _physics_process(delta: float) -> void:
 	if _step_dist >= 1.3:
 		_step_dist -= 1.3
 		Sfx.play_3d(&"step", global_position, 6.0, 0.55, 0.05)
-		if randf() < 0.3:
+		if randf() < 0.3 * change():
 			Sfx.play_3d(&"chute_swallow", global_position + Vector3.UP * 1.2, -4.0, 0.5, 0.1)
 
 
@@ -129,6 +164,39 @@ func start_hunt(t: Node3D) -> void:
 	target = t
 	age = 0.0
 	hunting = true
+
+
+## Walks calmly along these floor points, then turns to face `target` and says it arrived.
+func walk_to(points: Array[Vector3], watch: Node3D) -> void:
+	route = points.duplicate()
+	target = watch
+
+
+func _walk(delta: float) -> void:
+	# Polite enough to wait a moment for someone in the way.
+	if is_instance_valid(target) and _waited < PATIENCE:
+		var gap := target.global_position - global_position
+		gap.y = 0.0
+		if gap.length() < 1.0 and gap.dot(route[0] - global_position) > 0.0:
+			_waited += delta
+			return
+	var to := route[0] - global_position
+	to.y = 0.0
+	var step := minf(WALK_SPEED * delta, to.length())
+	if to.length() > 0.01:
+		_face(global_position + to)
+		global_position += to.normalized() * step
+	stride(step)
+	_step_dist += step
+	if _step_dist >= 0.8:
+		_step_dist -= 0.8
+		Sfx.play_3d(&"step", global_position, 2.0, 0.8, 0.05)
+	if to.length() <= step + 0.01:
+		route.pop_front()
+		if route.is_empty():
+			if is_instance_valid(target):
+				_face(target.global_position)
+			arrived.emit()
 
 
 ## Gone between one frame and the next.

@@ -28,10 +28,10 @@ func run():
 	camera.fov=52
 	await get_tree().create_timer(.8).timeout
 	for id in ["eyes","face","body","side","back"]:
-		camera.position=Vector3(0,2.03,2.55) if id=="face" else Vector3(0,1.44,3.79)
+		camera.position=Vector3(0,2.2,2.3) if id=="face" else Vector3(0,1.5,3.9)
 		if id=="eyes":
-			camera.position=Vector3(.25,2.05,2.05)
-		camera.look_at(Vector3(0,1.96 if id in ["face","eyes"] else 1.22,1))
+			camera.position=Vector3(.22,2.24,1.95)
+		camera.look_at(Vector3(0,2.2 if id in ["face","eyes"] else 1.28,1))
 		if id=="side":
 			beast.rotation.y+=1.1
 		if id=="back":

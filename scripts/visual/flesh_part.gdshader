@@ -10,6 +10,8 @@ uniform float ball = .43;
 uniform vec3 facing = vec3(0.);
 // On the Gullet UV and UV2.x hold the rest position, and UV2.y the radius of each eye.
 uniform bool skinned = false;
+// 1 for an ordinary human eye and even teeth, 0 for the growths' own.
+uniform float human = 0.;
 uniform sampler2D tissue : repeat_enable, filter_linear_mipmap;
 varying vec3 p;
 varying vec3 dir;
@@ -66,6 +68,14 @@ void fragment() {
 		float slit = length(vec2(dot(d, side) * 3.4, d.y - look.y) );
 		col = mix(col, vec3(.006, .0, .002), 1. - smoothstep(.34, .4, slit));
 		glow = iris * (skinned ? 1.6 : .55);
+		if (human > 0.) {
+			// Round pupil, brown iris, clean white. All three give way together.
+			float disc = 1. - smoothstep(.5, .56, a);
+			vec3 plain = mix(vec3(.6, .56, .52), mix(vec3(.1, .045, .02), vec3(.2, .1, .045), spokes), disc);
+			plain = mix(plain, vec3(.004), 1. - smoothstep(.2, .25, a));
+			col = mix(col, plain, human);
+			glow *= 1. - human;
+		}
 		rough = .07;
 	} else if (kind == 2) {
 		col = mix(vec3(.36, .06, .075), vec3(.62, .23, .22), n.r) * (.55 + .45 * smoothstep(-.6, .6, -dir.y));

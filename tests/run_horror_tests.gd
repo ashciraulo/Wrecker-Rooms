@@ -3,6 +3,7 @@ extends Node
 ## (clock-out threat) and failure. Exits with code 1 if anything fails. Run:
 ##   godot --headless res://tests/run_horror_tests.tscn
 
+const Takeover := preload("res://scripts/world/takeover.gd")
 var failures := 0
 var checks := 0
 var current := ""
@@ -19,7 +20,7 @@ func _run() -> void:
 	GameState.shift_failed.connect(func(_d, r): failed_reasons.append(r))
 	for t in [&"test_setup", &"test_ambient_scares_by_day", &"test_every_scare_runs",
 			&"test_radio_rule_resolved", &"test_radio_rule_fails", &"test_radio_rule_waits_for_day_2",
-			&"test_blackout_restores", &"test_overtime_clock_out_in_time", &"test_overtime_catches_player",
+			&"test_blackout_restores", &"test_overtime_clock_out_in_time", &"test_overtime_catches_player", &"test_person_clocks_you_out",
 			&"test_generated_sounds", &"test_radio_rule_spacing", &"test_overtime_peek_ducks_or_vanishes",
 			&"test_overtime_stand_and_cross", &"test_overtime_charge_is_harmless", &"test_lurker_gives_way_to_rule",
 			&"test_lurker_cues", &"test_sighting_every_shift", &"test_rule_waits_for_powerup"]:
@@ -235,6 +236,41 @@ func test_blackout_restores() -> void:
 	await _free(ws)
 
 
+## Before the change is obvious, nobody hunts: a tall person strolls to the clock.
+func test_person_clocks_you_out() -> void:
+	var ws = await _workshop()
+	var h: WorkshopHorror = ws.get_node("Horror")
+	GameState.start_shift()
+	GameState.shift_time_left = 0.01
+	await _wait(0.1)
+	ws.player.global_position = Vector3(6, 0.05, 5)
+	h.overtime.advance_to(OvertimeThreat.ARRIVE_AT + 0.1)
+	var fig := h.overtime.figure
+	check(fig != null and not fig.hunting and not fig.charges(), "the person doesn't hunt")
+	var probe := OvertimeLurker.new()
+	ws.add_child(probe)
+	for entry in h.overtime.entries:
+		var way := h.overtime._way_to_clock(entry)
+		var last := entry
+		for p in way:
+			check(probe._path_free(last, p), "clear floor from %s to %s" % [last, p])
+			last = p
+		check(last.distance_to(h.overtime.clock.global_position) < 2.0, "the way ends at the clock")
+	probe.free()
+	var from := fig.global_position
+	await _wait(1.0)
+	var moved := from.distance_to(fig.global_position)
+	check(moved > 0.6 and moved < 1.6, "they walk calmly (%.2f m in a second)" % moved)
+	fig.route = [fig.route.back()]
+	fig.global_position = fig.route[0] + Vector3(0, 0, -0.5)
+	await _wait(1.0)
+	check(failed_reasons.is_empty(), "there is a moment after the punch")
+	await _wait(1.2)
+	check(failed_reasons == ["overtime"], "the shift is lost once they clock out (got %s)" % [failed_reasons])
+	check(ws.player.global_position.distance_to(fig.global_position) > 2.0, "without going near the player")
+	await _free(ws)
+
+
 func test_overtime_clock_out_in_time() -> void:
 	var ws = await _workshop()
 	var h: WorkshopHorror = ws.get_node("Horror")
@@ -266,6 +302,7 @@ func test_overtime_catches_player() -> void:
 	GameState.start_shift()
 	GameState.shift_time_left = 0.01
 	await _wait(0.1)
+	Takeover.reached = OvertimeFigure.CHARGE_STAGE
 	h.overtime.advance_to(OvertimeThreat.ARRIVE_AT + 0.1)
 	var fig := h.overtime.figure
 	check(fig != null and fig.hunting, "the Overtime hunts")
@@ -417,11 +454,19 @@ func test_overtime_charge_is_harmless() -> void:
 	GameState.day = 3
 	GameState.start_shift()
 	check(h.director.events[&"overtime_charge"].min_day == 3, "charging starts on day 3")
+	Takeover.reached = OvertimeFigure.CHARGE_STAGE - 1
+	check(not h.director.events[&"overtime_charge"].fn.call(), "no charging while it passes for a person")
+	var early := await _spawn_lurker(ws, h, OvertimeLurker.Mode.STAND)
+	if early:
+		check(not early.allow_charge, "a sighting of the person never ends in a charge")
+		early.free()
+	Takeover.reached = OvertimeFigure.CHARGE_STAGE
 	var l := await _spawn_lurker(ws, h, OvertimeLurker.Mode.CHARGE)
 	check(l != null, "found somewhere behind the player")
 	if l:
 		var cam: Vector3 = ws.player.camera.global_position
 		var fwd: Vector3 = -ws.player.camera.global_basis.z
+		check(l.allow_charge, "the changed figure may charge")
 		check(fwd.dot((l.figure.global_position - cam).normalized()) < 0.0, "it starts behind the player")
 		var result := [&""]
 		l.finished.connect(func(how): result[0] = how)

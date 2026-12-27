@@ -200,7 +200,7 @@ func _register_events() -> void:
 	director.register_event(&"overtime_peek", func(): return _lurk(OvertimeLurker.Mode.PEEK), 1.6, 2, 90.0)
 	director.register_event(&"overtime_stand", func(): return _lurk(OvertimeLurker.Mode.STAND), 1.0, 2, 150.0)
 	director.register_event(&"overtime_cross", func(): return _lurk(OvertimeLurker.Mode.CROSS), 1.0, 2, 150.0)
-	director.register_event(&"overtime_charge", func(): return _lurk(OvertimeLurker.Mode.CHARGE), 0.6, 3, 300.0)
+	director.register_event(&"overtime_charge", func(): return OvertimeFigure.charging_begun() and _lurk(OvertimeLurker.Mode.CHARGE), 0.6, 3, 300.0)
 	# These all happen in the Workshop: skip them while the player is out in the Back Lot
 	# (BackLotHorror registers the yard's own).
 	for id in director.events:
@@ -398,7 +398,7 @@ func lurk_in(mode: OvertimeLurker.Mode, zone: StringName) -> bool:
 	l.player = p
 	l.director = director
 	l.blackout = blackout
-	l.allow_charge = GameState.day >= 3
+	l.allow_charge = GameState.day >= 3 and OvertimeFigure.charging_begun()
 	l.rng.randomize()
 	if zone != &"":
 		l.zone = zone

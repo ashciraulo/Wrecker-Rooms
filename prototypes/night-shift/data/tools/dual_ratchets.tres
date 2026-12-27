@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ToolDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/tool_def.gd" id="1_tool"]
+
+[resource]
+script = ExtResource("1_tool")
+id = &"dual_ratchets"
+display_name = "Dual ratchets"
+tier = 4
+speed = 2.5
+bolts_at_once = 2
+price = 3200
+description = "A ratchet in each hand. Two bolts at a time, two and a half times faster."
+color = Color(0.8, 0.3, 0.22, 1)
+min_quota = 5
+requires = &"back_lot_key"

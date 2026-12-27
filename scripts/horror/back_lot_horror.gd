@@ -5,7 +5,7 @@ extends Node3D
 ##   - the yard's rule, SirenRule: get under a roof when the siren sounds
 ##   - the Overtime in the yard: if the shift ends while you're out here, the figure comes
 ##     out of the fog in the yard, the floodlights die and the white sky goes dark
-##   - yard scares: the first Auditor glimpse between the far stacks, the crane turning on
+##   - yard scares: the crane turning on
 ##     its own, a horn from a wreck past the fence, footsteps in the fence lane
 ## Added by Workshop after WorkshopHorror.
 
@@ -60,7 +60,6 @@ func _ready() -> void:
 		for m in get_tree().get_nodes_in_group(&"glimpse_spots"):
 			if back_lot.is_ancestor_of(m):
 				director.register_spot(&"yard_glimpse", m.global_position)
-		director.register_event(&"yard_glimpse", _yard_glimpse, 1.2, 1, 240.0)
 		director.register_event(&"crane_turns", _crane_turns, 0.8, 1)
 		director.register_event(&"far_horn", _far_horn, 0.8, 2)
 		director.register_event(&"floodlight_flicker", _floodlight_flicker, 0.8, 1)
@@ -117,57 +116,6 @@ func _view_dot(pos: Vector3) -> float:
 		return 0.0
 	var cam: Camera3D = p.camera
 	return (-cam.global_basis.z).dot((pos - cam.global_position).normalized())
-
-
-## The Auditor, standing between the far stacks at the edge of the fog. Gone when you
-## look straight at it, or walk towards it.
-func _yard_glimpse() -> bool:
-	if not _in_yard():
-		return false
-	var p: Node3D = workshop.player
-	var options: Array = []
-	# Near the player first, at the edge of their view; the far stacks only if nowhere's free.
-	var near = ScareSpot.near_view(p, &"back_lot", 11.0, 24.0, 0.4, 0.88, _rng)
-	if near != null:
-		options.append(near)
-	else:
-		for s in director.spots_of(&"yard_glimpse"):
-			var d := _view_dot(s + Vector3.UP)
-			var dist: float = s.distance_to(p.global_position)
-			if d > 0.35 and d < 0.9 and dist > 14.0 and dist < 30.0:
-				options.append(s)
-	if options.is_empty():
-		return false
-	var at: Vector3 = options.pick_random()
-	var fig := Node3D.new()
-	fig.name = "YardGlimpse"
-	back_lot.add_child(fig)
-	fig.global_position = at
-	var flat := Vector3(p.global_position.x, at.y, p.global_position.z)
-	if flat.distance_to(at) > 0.1:
-		fig.look_at(flat, Vector3.UP)
-	var black := Greybox.mat(Color(0.03, 0.03, 0.035), 0.0, false)
-	Art.box(fig, Vector3(0, 1.05, 0), Vector3(0.5, 1.1, 0.25), black)   # body, too thin
-	Art.box(fig, Vector3(0, 1.85, 0), Vector3(0.26, 0.32, 0.24), black)  # head
-	for sx in [-0.14, 0.14]:
-		Art.box(fig, Vector3(sx, 0.25, 0), Vector3(0.12, 0.5, 0.12), black)  # legs
-		Art.box(fig, Vector3(sx * 2.2, 0.95, 0), Vector3(0.1, 1.0, 0.1), black)  # arms, too long
-	var start := p.global_position
-	var watch := Timer.new()
-	watch.wait_time = 0.1
-	watch.autostart = true
-	fig.add_child(watch)
-	var seen := [0.0, 0.0]
-	watch.timeout.connect(func():
-		if not is_instance_valid(p):
-			fig.queue_free()
-			return
-		seen[1] += 0.1
-		if _view_dot(fig.global_position + Vector3.UP * 1.4) > 0.97:
-			seen[0] += 0.1
-		if seen[0] >= 0.4 or p.global_position.distance_to(start) > 3.0 or seen[1] > 9.0:
-			fig.queue_free())
-	return true
 
 
 ## The crane turns a little on its own, creaking, then stops.

@@ -1,0 +1,99 @@
+{
+	"_comment": "Prop's PA lines for the Assembly. Act 5: total identity capture. 'You are the business now.' Cold, proud, possessive. Each key is an event; lines play in order (random ones pick one).",
+	"bought_assembly_key": [
+		"You've earned the Assembly. Nobody earns the Assembly.",
+		"Go on. It's through Workshop door 07. Mind the step. There isn't a floor so much as a decision to stand."
+	],
+	"enter_assembly": [
+		"This is where it all comes together.",
+		"The cars come in on the line. You take them apart. The line takes what's left.",
+		"Don't look for the walls. We don't have walls here. We have throughput."
+	],
+	"first_line_car": [
+		"Lovely, isn't it? Never empty. There's always another one coming.",
+		"Strip it, send it, next. You'll get the rhythm. Everybody does, in the end."
+	],
+	"first_name_tag": [
+		"Don't read the name tags. They're not for you.",
+		"Well. Not yet."
+	],
+	"first_send": [
+		"Sent it on with the parts still in? Wasteful. But the line kept moving, and that's what counts.",
+		"I'll take it out of your wages. Gently."
+	],
+	"line_rule_intro": [
+		"Rush order. See the meter on the board? That's the backlog.",
+		"Cars are stacking up out there in the fog, and they don't like waiting.",
+		"Ship them. Strip one and crush it, or pull the SEND lever at the end of the line and let it go as it is.",
+		"Just don't let the meter fill. The line has to keep moving. With or without the cars."
+	],
+	"line_rush": [
+		"Rush order. Chop chop.",
+		"Another rush. The customers are very particular.",
+		"The line's backing up. I'd hurry, if I were you. I'm not, so I won't.",
+		"Big order just came in. Everyone's counting on you. Everyone."
+	],
+	"line_red": [
+		"That's the red mark, dear.",
+		"The line is getting impatient. It's never been patient.",
+		"Klaxon means faster. You knew that."
+	],
+	"line_clear": [
+		"There. Moving again. Wasn't so hard.",
+		"Rush cleared. You barely broke a sweat. I checked.",
+		"Good. The line likes you. Keep it that way."
+	],
+	"bought_dual_rattle_guns": [
+		"Two rattle guns. Listen to them go. That's the sound of you being worth it."
+	],
+	"bought_line_arm": [
+		"A wrecker arm on the line. It works almost as well as you. It's catching up."
+	],
+	"bought_line_gofer": [
+		"Line Gofers. Look how they follow you. Little ducklings. Little shadows."
+	],
+	"as_quota_1_done": [
+		"You know what I love about you? You never ask what the cars are.",
+		"New targets. Don't think of them as targets. Think of them as who you are."
+	],
+	"as_quota_2_done": [
+		"The seats in the last few. Did you notice? Shaped to someone. Worn in.",
+		"Doesn't matter. They're parts now. Everything's parts, eventually."
+	],
+	"as_quota_3_done": [
+		"You've been here a while. Longer than most of them.",
+		"I mean the cars, of course. I always mean the cars."
+	],
+	"as_quota_4_done": [
+		"Stop what you're doing. Put the gun down. Look at me. Well. Look at the speaker."
+	],
+	"as_reveal": [
+		"All right. You're old enough now.",
+		"They came in like you did. Clocked in at 7:58. Worked very hard. Wanted to go home.",
+		"And now they're on the line. Lanyards and all. Doing their bit.",
+		"That's not a threat. That's a career path."
+	],
+	"as_finale": [
+		"There. The last one. The very last quota.",
+		"I'm so proud of you. Do you know that? You're not an employee any more.",
+		"You are the business now.",
+		"Which reminds me. I've put a few new obligations on the board."
+	],
+	"endless_done": [
+		"Done? Lovely. Here's the next one.",
+		"You're our best. You'll always be our best. Here's more.",
+		"Look at you go. Don't stop. Why would you stop.",
+		"Another set. Think of it as a promotion that never ends."
+	],
+	"takeover_warning": [
+		"What's that coming down the line? That's not on my schedule.",
+		"That's mine. Leave that alone. That's MINE."
+	],
+	"auditor_clock": [
+		"Don't touch that clock. It's broken. It's been broken for years.",
+		"Nobody's punched that one since R. And you know what happened to R."
+	],
+	"assembly_overtime": [
+		"Shift's over. The line doesn't stop, but you should. Clock out. Now."
+	]
+}

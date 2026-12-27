@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"under_gofer"
+display_name = "Undercroft Gofer"
+price = 51000
+description = "A Gofer for the car park. It works the Undercroft only, lights or no lights. Buy up to four."
+max_level = 4
+price_growth = 1.6
+requires = &"undercroft_key"
+min_quota = 0
+min_area = "undercroft"
+automation = true

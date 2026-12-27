@@ -15,10 +15,6 @@ const BELT_HALF_W := 1.35
 const STATIONS := [Vector3(15, 0, 0), Vector3(5, 0, 0)]
 const CAR_COLORS := [Color(0.5, 0.5, 0.48), Color(0.3, 0.32, 0.35), Color(0.45, 0.2, 0.17), Color(0.62, 0.6, 0.55),
 	Color(0.24, 0.3, 0.26), Color(0.4, 0.36, 0.3)]
-## First names for the tags on the steering wheels. Prop says not to read them.
-const NAMES := ["DAVE", "MARIA", "T. NGUYEN", "SHAZ", "BRIAN", "KEV", "ANA", "R.", "PRIYA", "COL", "JO", "MICK",
-	"LEANNE", "SAM", "WAYNE", "DEB", "TOMAS", "BEV", "NEW STARTER"]
-
 ## The Assembly; the SEND lever calls area.send().
 var area: Node3D
 var rush := false
@@ -50,41 +46,22 @@ func _process(delta: float) -> void:
 		_belt_mat.set_shader_parameter("uv_offset", Vector2(-_belt_scroll, 0))
 
 
-# --- Human details -------------------------------------------------------------------------
-# Every line car was somebody's: a name tag on the wheel, a lanyard on the mirror, a mug in
-# the door pocket. Decoration only; none of it comes off.
-
-func dress_personal(car: Car) -> void:
-	var b: Dictionary = car.def.body
-	if b.is_empty():
+# The roof stays with the shell, even when a partially stripped car is reloaded.
+func infest(car: Car) -> void:
+	if car.def.body.is_empty():
 		return
-	var cf: float = b.cabin_front
-	var by: float = b.belt_y
-	var ry: float = b.roof_y
-	var name_text: String = NAMES[_rng.randi() % NAMES.size()]
-	if GameState.flags.get("assembly.revealed", false) and _rng.randf() < 0.15:
-		name_text = "YOU"
-	if has_meta(&"next_name"):
-		name_text = String(get_meta(&"next_name"))
-		remove_meta(&"next_name")
-	var deco := Node3D.new()
-	deco.name = "Personal"
-	car.add_child(deco)
-	# Steering wheel with a name tag clipped to it.
-	Art.cylinder(deco, Vector3(cf - 0.32, by + 0.02, -0.38), 0.17, 0.03, Art.surface("plastic_dark"), 12, Vector3(0, 0, PI / 2 - 0.4))
-	Art.box(deco, Vector3(cf - 0.34, by - 0.1, -0.38), Vector3(0.01, 0.06, 0.12), Greybox.mat(Color(0.9, 0.9, 0.86), 0.0, false))
-	var tag := Greybox.label(deco, name_text, Vector3(cf - 0.348, by - 0.1, -0.38), 0.0022, Color(0.1, 0.1, 0.4), 32, 0.11)
-	tag.rotation.y = -PI / 2
-	# Lanyard hanging from the mirror: the same blue one the player's card hangs from.
-	var blue := Greybox.mat(Color(0.12, 0.25, 0.6), 0.0, false)
-	Art.box(deco, Vector3(cf - 0.3, ry - 0.2, 0.0), Vector3(0.01, 0.3, 0.02), blue)
-	Art.box(deco, Vector3(cf - 0.3, ry - 0.38, 0.0), Vector3(0.01, 0.07, 0.05), Greybox.mat(Color(0.95, 0.95, 0.92), 0.0, false))
-	# A mug on the dash, still warm-looking.
-	Art.cylinder(deco, Vector3(cf - 0.2, by + 0.05, 0.4), 0.04, 0.09, Greybox.mat([Color(0.7, 0.2, 0.2), Color(0.9, 0.9, 0.85), Color(0.2, 0.4, 0.6)][_rng.randi() % 3]), 8)
-	car.set_meta(&"name_tag", name_text)
+	var d := CarBody.dims(car.def)
+	var center := Vector3((d.roof_back + d.roof_front) * .5, d.roof + .03, 0)
+	var bloom := has_meta(&"bloom")
+	var organ := PropBody.grow(car, center, .62 if bloom else _rng.randf_range(.44, .49))
+	organ.rotation.x = -PI / 2
+	organ.rotate_object_local(Vector3.BACK, _rng.randf_range(-.6, .6))
+	organ.eye.visible = bloom or _rng.randf() < .35
+	if bloom:
+		remove_meta(&"bloom")
+		organ.add_to_group(&"bloom")
+	organ.wrap_cabin(d, _rng)
 
-
-# --- Rush --------------------------------------------------------------------------------
 
 func set_rush(on: bool) -> void:
 	rush = on
@@ -279,6 +256,8 @@ class SendLever extends Node3D:
 		var c: Car = area.head_car()
 		if c == null:
 			return ""
+		if c.def.id == &"speaker_box":
+			return "SEND locked   /   PA connected"
 		var left := c.parts.size()
 		if left == 0:
 			return "[Hold E] SEND the head car on"

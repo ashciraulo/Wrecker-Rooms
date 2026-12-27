@@ -24,6 +24,8 @@ func _run() -> void:
 		GameState.reset()
 		await call(t)
 	print("\n%d backrooms checks, %d failed" % [checks, failures])
+	# Let pending audio playback and SceneTree timers finish before teardown.
+	await get_tree().create_timer(2.0, true, false, true).timeout
 	get_tree().quit(1 if failures > 0 else 0)
 
 

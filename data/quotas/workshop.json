@@ -1,125 +1,299 @@
 {
-	"_comment": "Quota sets for the Workshop. Stat keys: earned (total cash), crushed, removed.<category>, delivered.<category>, owned.<item id>.",
-	"sets": [
-		{
-			"title": "GOALS",
-			"done_event": "quota_1_done",
-			"tasks": [
-				{
-					"stat": "removed.wheels",
-					"target": 4,
-					"label": "Take off 4 wheels"
-				},
-				{
-					"stat": "earned",
-					"target": 60,
-					"label": "Deliver $60 of parts"
-				},
-				{
-					"stat": "removed.doors",
-					"target": 1,
-					"label": "Strip a door"
-				}
-			]
-		},
-		{
-			"title": "GOALS",
-			"done_event": "quota_2_done",
-			"tasks": [
-				{
-					"stat": "owned.dual_spanners",
-					"target": 1,
-					"label": "Buy the dual spanners"
-				},
-				{
-					"stat": "crushed",
-					"target": 1,
-					"label": "Crush a stripped shell"
-				},
-				{
-					"stat": "earned",
-					"target": 400,
-					"label": "Earn $400 in total"
-				}
-			]
-		},
-		{
-			"title": "TARGETS",
-			"done_event": "quota_3_done",
-			"tasks": [
-				{
-					"stat": "owned.engine_hoist",
-					"target": 1,
-					"label": "Buy the engine hoist"
-				},
-				{
-					"stat": "delivered.engines",
-					"target": 1,
-					"label": "Deliver an engine block"
-				},
-				{
-					"stat": "owned.ratchet",
-					"target": 1,
-					"label": "Buy the ratchet"
-				},
-				{
-					"stat": "earned",
-					"target": 800,
-					"label": "Earn $800 in total"
-				}
-			]
-		},
-		{
-			"title": "TARGETS",
-			"done_event": "quota_4_done",
-			"tasks": [
-				{
-					"stat": "owned.sack_trolley",
-					"target": 1,
-					"label": "Buy the sack trolley"
-				},
-				{
-					"stat": "owned.gofer",
-					"target": 1,
-					"label": "Hire a Gofer"
-				},
-				{
-					"stat": "delivered.engines",
-					"target": 2,
-					"label": "Deliver 2 engine blocks"
-				},
-				{
-					"stat": "earned",
-					"target": 1600,
-					"label": "Earn $1,600 in total"
-				}
-			]
-		},
-		{
-			"title": "TARGETS",
-			"done_event": "quota_5_done",
-			"tasks": [
-				{
-					"stat": "owned.gofer",
-					"target": 2,
-					"label": "Run two Gofers"
-				},
-				{
-					"stat": "gofer_deliveries",
-					"target": 20,
-					"label": "Let the Gofers deliver 20 parts"
-				},
-				{
-					"stat": "crushed",
-					"target": 10,
-					"label": "Crush 10 shells in total"
-				},
-				{
-					"stat": "earned",
-					"target": 2300,
-					"label": "Earn $2,300 in total"
-				}
-			]
-		}
-	]
+  "sets": [
+    {
+      "title": "LOT  01 / 17",
+      "done_event": "quota_1_done",
+      "tasks": [
+        {
+          "stat": "removed.wheels",
+          "target": 4,
+          "label": "Take off 4 wheels"
+        },
+        {
+          "stat": "earned",
+          "target": 60,
+          "label": "Deliver $60 of parts"
+        },
+        {
+          "stat": "removed.doors",
+          "target": 1,
+          "label": "Strip a door"
+        }
+      ]
+    },
+    {
+      "title": "LOT  02 / 17",
+      "done_event": "quota_2_done",
+      "tasks": [
+        {
+          "stat": "owned.dual_spanners",
+          "target": 1,
+          "label": "Buy the dual spanners"
+        },
+        {
+          "stat": "crushed",
+          "target": 2,
+          "label": "Crush stripped shells"
+        },
+        {
+          "stat": "earned",
+          "target": 300,
+          "label": "Earn $300 in total"
+        }
+      ]
+    },
+    {
+      "title": "LOT  03 / 17",
+      "done_event": "batch_3",
+      "tasks": [
+        {
+          "stat": "crushed",
+          "target": 4,
+          "label": "Crush shells"
+        },
+        {
+          "stat": "removed.wheels",
+          "target": 6,
+          "label": "Remove wheels",
+          "lot": true
+        }
+      ]
+    },
+    {
+      "title": "LOT  04 / 17",
+      "done_event": "batch_4",
+      "tasks": [
+        {
+          "stat": "crushed",
+          "target": 7,
+          "label": "Crush shells"
+        },
+        {
+          "stat": "owned.crowbar",
+          "target": 1,
+          "label": "Buy the crowbar"
+        }
+      ]
+    },
+    {
+      "title": "LOT  05 / 17",
+      "done_event": "batch_5",
+      "tasks": [
+        {
+          "stat": "crushed",
+          "target": 12,
+          "label": "Crush shells"
+        },
+        {
+          "stat": "glue_pried",
+          "target": 11,
+          "label": "Pry glued bolts",
+          "lot": true
+        }
+      ]
+    },
+    {
+      "title": "LOT  06 / 17",
+      "done_event": "batch_6",
+      "tasks": [
+        {
+          "stat": "crushed",
+          "target": 18,
+          "label": "Crush shells"
+        },
+        {
+          "stat": "owned.angle_grinder",
+          "target": 1,
+          "label": "Buy the angle grinder"
+        }
+      ]
+    },
+    {
+      "title": "LOT  07 / 17",
+      "done_event": "batch_7",
+      "tasks": [
+        {
+          "stat": "crushed",
+          "target": 26,
+          "label": "Crush shells"
+        },
+        {
+          "stat": "rust_cut",
+          "target": 22,
+          "label": "Cut rusted bolts",
+          "lot": true
+        }
+      ]
+    },
+    {
+      "title": "LOT  08 / 17",
+      "done_event": "batch_8",
+      "tasks": [
+        {
+          "stat": "crushed",
+          "target": 35,
+          "label": "Crush shells"
+        },
+        {
+          "stat": "delivered.engines",
+          "target": 5,
+          "label": "Deliver engines",
+          "lot": true
+        }
+      ]
+    },
+    {
+      "title": "LOT  09 / 17",
+      "done_event": "batch_9",
+      "tasks": [
+        {
+          "stat": "crushed",
+          "target": 44,
+          "label": "Crush shells"
+        },
+        {
+          "stat": "delivered.seats",
+          "target": 9,
+          "label": "Feed it seats",
+          "lot": true
+        }
+      ]
+    },
+    {
+      "title": "LOT  10 / 17",
+      "done_event": "batch_10",
+      "tasks": [
+        {
+          "stat": "crushed",
+          "target": 54,
+          "label": "Crush shells"
+        },
+        {
+          "stat": "earned",
+          "target": 111000,
+          "label": "Earn ${target}",
+          "lot": true
+        }
+      ]
+    },
+    {
+      "title": "LOT  11 / 17",
+      "done_event": "batch_11",
+      "tasks": [
+        {
+          "stat": "crushed",
+          "target": 65,
+          "label": "Crush shells"
+        },
+        {
+          "stat": "delivered.doors",
+          "target": 18,
+          "label": "Feed it doors",
+          "lot": true
+        }
+      ]
+    },
+    {
+      "title": "LOT  12 / 17",
+      "done_event": "batch_12",
+      "tasks": [
+        {
+          "stat": "crushed",
+          "target": 77,
+          "label": "Crush shells"
+        },
+        {
+          "stat": "delivered.engines",
+          "target": 9,
+          "label": "Feed it engines",
+          "lot": true
+        }
+      ]
+    },
+    {
+      "title": "LOT  13 / 17",
+      "done_event": "batch_13",
+      "tasks": [
+        {
+          "stat": "crushed",
+          "target": 90,
+          "label": "Crush shells"
+        },
+        {
+          "stat": "rust_cut",
+          "target": 44,
+          "label": "Cut rusted bolts",
+          "lot": true
+        }
+      ]
+    },
+    {
+      "title": "LOT  14 / 17",
+      "done_event": "batch_14",
+      "tasks": [
+        {
+          "stat": "crushed",
+          "target": 104,
+          "label": "Crush shells"
+        },
+        {
+          "stat": "earned",
+          "target": 1017500,
+          "label": "Earn ${target}",
+          "lot": true
+        }
+      ]
+    },
+    {
+      "title": "LOT  15 / 17",
+      "done_event": "batch_15",
+      "tasks": [
+        {
+          "stat": "crushed",
+          "target": 120,
+          "label": "Crush shells"
+        },
+        {
+          "stat": "delivered.wheels",
+          "target": 55,
+          "label": "Feed it wheels",
+          "lot": true
+        }
+      ]
+    },
+    {
+      "title": "LOT  16 / 17",
+      "done_event": "batch_16",
+      "tasks": [
+        {
+          "stat": "crushed",
+          "target": 138,
+          "label": "Crush shells"
+        },
+        {
+          "stat": "delivered.engines",
+          "target": 14,
+          "label": "Feed it engines",
+          "lot": true
+        }
+      ]
+    },
+    {
+      "title": "LOT  17 / 17",
+      "done_event": "batch_17",
+      "tasks": [
+        {
+          "stat": "crushed",
+          "target": 158,
+          "label": "Crush shells"
+        },
+        {
+          "stat": "earned",
+          "target": 5920000,
+          "label": "Earn ${target}",
+          "lot": true
+        }
+      ]
+    }
+  ]
 }

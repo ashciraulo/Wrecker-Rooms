@@ -51,7 +51,6 @@ var areas: Array[WreckArea] = []
 var passages: Dictionary = {}
 ## Gofer routing between areas.
 var gofer_net: GoferNet
-var _idle_cooldown := 0.0
 var _fade: ColorRect
 ## Sky/fog/grade per area, blended down the hallways.
 var looks: AreaLooks
@@ -70,13 +69,6 @@ func _ready() -> void:
 	_area_zones.clear()
 	_passage_list.clear()
 	gofer_net = GoferNet.new(self)
-	back_lot = BackLot.new()
-	back_lot.workshop = self
-	add_child(back_lot)
-	register_area(&"back_lot", back_lot.bounds())
-	back_lot.build_workshop_door()
-	_add_areas()
-	_plug_unused_slots()
 	player = Player.new()
 	player.name = "Player"
 	add_child(player)
@@ -86,7 +78,6 @@ func _ready() -> void:
 	hud.bind_player(player)
 	hud.new_game_requested.connect(new_game)
 	shop_terminal.opened.connect(hud.open_shop)
-	chute.part_consumed.connect(_on_part_delivered)
 	var post := CanvasLayer.new()
 	post.layer = 1
 	var rect := ColorRect.new()
@@ -101,12 +92,7 @@ func _ready() -> void:
 	ambience.name = "Ambience"
 	add_child(ambience)
 	add_child(WorkshopHorror.new(self))
-	add_child(BackLotHorror.new(self))
-	_add_area_horror()
-	add_child(Backrooms.new(self))
 	_build_fade()
-	_build_looks()
-
 	GameState.item_bought.connect(func(_id): sync_gofers())
 	var save := GameState.load_game(save_path) if use_save else {}
 	if save.has("world"):
@@ -119,22 +105,20 @@ func _ready() -> void:
 		for i in BAYS.size():
 			spawn_car(i, [], colors[i], false)
 		if use_save:
-			get_tree().create_timer(1.2).timeout.connect(func(): Prop.event("intro"))
-	back_lot.restore(save.world.get("back_lot", {}) if save.has("world") else {})
-	for a in areas:
-		a.restore(save.world.get(String(a.area_id), {}) if save.has("world") else {})
-	sync_areas()
+			create_tween().tween_interval(1.2).finished.connect(func():
+				if not GameState.shift_active and GameState.day == 1:
+					Prop.event("intro"))
+	var takeover := preload("res://scripts/world/takeover.gd").new()
+	takeover.name = "Takeover"
+	add_child(takeover)
 	if use_save and not save.has("world"):
 		GameState.save_game(save_path)  # day 1, before the first shift: what a failure reloads
 	sync_gofers()
 	GameState.shift_started.connect(_on_shift_started)
-	GameState.clocked_out.connect(_on_clocked_out)
+	if use_save:
+		Playtest.watch(self)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	# Compile every area's shaders now, behind a loading screen, rather than the first time
-	# each one comes into view (that was the freeze walking into a new area).
-	if use_save and not ShaderWarmup.done and DisplayServer.get_name() != "headless":
-		ShaderWarmup.run(self)
 
 
 func _exit_tree() -> void:
@@ -142,46 +126,8 @@ func _exit_tree() -> void:
 	_passage_list.clear()
 
 
-func _physics_process(_delta: float) -> void:
-	# Doors are walked through now: swap sky, light and sound whenever the player crosses
-	# into another area (or a hallway).
-	if player == null:
-		return
-	var now := player_area()
-	if now != _last_player_area:
-		var was := _last_player_area
-		_last_player_area = now
-		sync_areas()
-		_on_player_moved_area(was, now)
-
-
-## First time the player walks into an area: its arrival line.
-func _on_player_moved_area(_was: StringName, now: StringName) -> void:
-	if now == &"back_lot":
-		Prop.event("enter_back_lot")
-	elif now != &"workshop" and now != &"passage":
-		var a := get_area(now)
-		if a and a.arrive_event != "":
-			Prop.event(a.arrive_event)
-
-
-func _process(delta: float) -> void:
-	# Prop checks in if you stand around.
-	_idle_cooldown -= delta
-	if _idle_cooldown <= 0.0 and GameState.shift_active and GameState.play_time - player.last_work_time > 90.0 and not Prop.is_speaking():
-		_idle_cooldown = 150.0
-		Prop.event_random("idle")
-
-
 func _on_shift_started(_day: int) -> void:
 	player.last_work_time = GameState.play_time
-	if not Prop.is_speaking():
-		Prop.event("clock", false)
-
-
-func _on_clocked_out(_day: int, _summary: Dictionary) -> void:
-	if not Prop.is_speaking():
-		Prop.event_random("clocked_out")
 
 
 # --- Cars -------------------------------------------------------------------------
@@ -192,13 +138,29 @@ func car_def(id: StringName) -> CarDef:
 	return load(path if ResourceLoader.exists(path) else CAR_PATHS[&"hatchback"])
 
 
-func spawn_car(bay: int, removed: Array = [], color: Variant = null, rise: bool = true) -> Car:
+# Every replacement is drawn from the current intake. Never replace unfinished work.
+const INTAKE := [
+	[&"hatchback"], [&"saloon", &"ute"], [&"demo_saloon", &"demo_ute"],
+	[&"estate", &"pickup"], [&"staff_saloon", &"staff_ute"], [&"old_saloon", &"old_ute"],
+	[&"boiler_saloon", &"boiler_ute"], [&"line_saloon", &"line_ute"]
+]
+
+
+func next_model(bay: int) -> StringName:
+	var tier := mini(GameState.quota_index / 2, INTAKE.size() - 1)
+	var options: Array = INTAKE[tier]
+	return options[(GameState.get_stat(&"crushed") + bay) % options.size()]
+
+
+func spawn_car(bay: int, removed: Array = [], color: Variant = null, rise: bool = true, model: StringName = &"") -> Car:
 	var car := Car.new()
 	car.name = "Car%d" % bay
 	add_child(car)
 	car.position = BAYS[bay]
 	car.rotation.y = PI / 2
-	car.build(car_def(&"hatchback"), removed, color if color is Color else CAR_COLORS.pick_random())
+	if model == &"":
+		model = next_model(bay)
+	car.build(car_def(model), removed, color if color is Color else CAR_COLORS.pick_random())
 	tag_parts(car, &"workshop")
 	car.crushed.connect(_on_car_crushed.bind(bay))
 	cars[bay] = car
@@ -222,40 +184,25 @@ func _on_car_crushed(_car: Car, bay: int) -> void:
 	cars[bay] = null
 	if is_inside_tree():
 		get_tree().create_timer(RESPAWN_DELAY).timeout.connect(func():
-			if cars[bay] == null:
+			if cars[bay] == null and not (bay == 1 and GameState.all_quotas_done()):
 				spawn_car(bay))
 
 
 # --- Gofers ------------------------------------------------------------------------
 
-## Every Gofer upgrade and the area each one's Gofers start out in. All Gofers live in the
-## Workshop, deliver to its Chute and roam wherever the player has unlocked; they look for
-## work in their own area first.
-const GOFER_UPGRADES := {&"gofer": &"workshop", &"yard_gofer": &"back_lot", &"wash_gofer": &"wash_bay",
-	&"under_gofer": &"undercroft", &"line_gofer": &"assembly"}
-
-
-## Spawns Gofers until there is one per level of each Gofer upgrade (GOFER_UPGRADES, plus
-## any area's gofer_upgrade).
 func sync_gofers() -> void:
-	var ups := GOFER_UPGRADES.duplicate()
-	for a in areas:
-		if a.gofer_upgrade != &"" and not ups.has(a.gofer_upgrade):
-			ups[a.gofer_upgrade] = a.area_id
-	for up in ups:
-		var have := gofers.filter(func(g): return g.get_meta(&"upgrade", &"") == up).size()
-		while have < GameState.level(up):
-			var g := Gofer.new()
-			g.name = "Gofer%d" % gofers.size()
-			g.workshop = self
-			g.home_area = ups[up]
-			g.set_meta(&"upgrade", up)
-			add_child(g)
-			g.home = gofer_home(gofers.size())
-			g.global_position = g.home
-			g.rotation.y = PI
-			gofers.append(g)
-			have += 1
+	GameState.sync_fleet()
+	while gofers.size() < GameState.active_fleet_size():
+		var unit := Gofer.new()
+		unit.name = "Gofer%d" % (gofers.size() + 1)
+		unit.workshop = self
+		add_child(unit)
+		unit.home = gofer_home(gofers.size())
+		unit.global_position = unit.home
+		unit.rotation.y = PI
+		gofers.append(unit)
+	for i in gofers.size():
+		gofers[i].configure(i, GameState.fleet[i])
 
 
 ## Where Gofer i parks between shifts: rows along the front wall, east of the Chute.
@@ -277,17 +224,6 @@ func gofer_route(from: Vector3, dest: Vector3) -> Array[Vector3]:
 		out.append(Vector3(dest.x, 0, AISLE_Z))
 	out.append(Vector3(dest.x, 0, dest.z))
 	return out
-
-
-## A part went down the Chute: credit the area it came off (its stats and quotas).
-func _on_part_delivered(part: Part, value: int) -> void:
-	var id: StringName = part.get_meta(&"area", &"workshop")
-	if id == &"back_lot":
-		back_lot._on_part_consumed(part, value)
-	elif id != &"workshop":
-		var a := get_area(id)
-		if a:
-			a._on_part_consumed(part, value)
 
 
 ## True if a position is inside the Workshop's walls.
@@ -340,7 +276,7 @@ func get_save_state() -> Dictionary:
 			pos = player.global_position + Vector3(0, 1.0, 0)
 		loose.append({"car": String(p.car_def_id), "part": String(p.def.id), "area": String(p.get_meta(&"area", &"workshop")),
 			"pos": [pos.x, pos.y, pos.z], "rot": [q.x, q.y, q.z, q.w]})
-	var d := {"player": player.get_save_state(), "bays": bays, "loose": loose, "back_lot": back_lot.get_save_state()}
+	var d := {"player": player.get_save_state(), "bays": bays, "loose": loose}
 	for a in areas:
 		d[String(a.area_id)] = a.get_save_state()
 	return d
@@ -353,7 +289,7 @@ func _restore_world(w: Dictionary) -> void:
 		if b == null:
 			spawn_car(i, [], null, false)
 		else:
-			spawn_car(i, b.get("removed", []), Color.html(b.get("color", "8c3829")), false)
+			spawn_car(i, b.get("removed", []), Color.html(b.get("color", "8c3829")), false, StringName(b.car))
 	for l in w.get("loose", []):
 		var cd := car_def(StringName(l.car))
 		var pd := cd.get_part(StringName(l.part))
@@ -494,7 +430,7 @@ func player_area() -> StringName:
 ## Matches sky, light, grade and ambience to where the player is. The Back Lot goes first:
 ## it resets everything to the Workshop's unless the player is in the yard.
 func sync_areas() -> void:
-	back_lot.sync_player_area()
+
 	for a in areas:
 		a.sync_player_area()
 	if looks:
@@ -508,7 +444,7 @@ func _build_looks() -> void:
 	add_child(looks)
 	var we := world_environment()
 	looks.add_look(&"workshop", we.environment if we else Environment.new())
-	looks.add_look(&"back_lot", back_lot.env, BackLot.GRADE, [back_lot.sun])
+
 	for a in areas:
 		looks.add_look(a.area_id, a.env, a.grade, [a.key_light] if a.key_light else [])
 	looks.update()
@@ -606,52 +542,27 @@ func _build_room() -> void:
 	var trim := Art.paint(Color(0.2, 0.28, 0.24), "painted_metal", 3.0)
 	Art.solid(self, Vector3(0, -0.1, 0), Vector3(W * 2, 0.2, D * 2), Art.surface("concrete"))
 	Art.solid(self, Vector3(0, H + 0.1, 0), Vector3(W * 2, 0.2, D * 2), Art.surface("ceiling"))
-	# Walls: pale painted block, a darker green band at the bottom with a metal trim on top,
-	# with a doorway cut wherever an area's hallway leaves (DOOR_SLOTS), and the gap behind
-	# the left roller door where Backrooms' exit hallway is.
 	for w in [[Vector3(0, H / 2, -D - 0.1), true], [Vector3(0, H / 2, D + 0.1), true],
 			[Vector3(-W - 0.1, H / 2, 0), false], [Vector3(W + 0.1, H / 2, 0), false]]:
 		var c: Vector3 = w[0]
 		var along_x: bool = w[1]
 		var half := W if along_x else D
-		var gaps := []  # [centre along the wall, width, height]
-		for id in DOOR_SLOTS:
-			var sp: Vector3 = DOOR_SLOTS[id].pos
-			if along_x and absf(sp.z - c.z) < 0.5:
-				gaps.append([sp.x, AreaDoor.DOORWAY_W, AreaDoor.DOORWAY_H])
-			elif not along_x and absf(sp.x - c.x) < 0.5:
-				gaps.append([sp.z, AreaDoor.DOORWAY_W, AreaDoor.DOORWAY_H])
-		if along_x and c.z < 0.0:
-			gaps.append([Backrooms.EXIT_DOOR.x, ExitHallway.DOOR_WIDTH, ExitHallway.DOOR_HEIGHT])
-		gaps.sort_custom(func(x, y): return x[0] < y[0])
-		var edges: Array[float] = [-half]
-		for g in gaps:
-			edges.append(g[0] - g[1] / 2)
-			edges.append(g[0] + g[1] / 2)
-		edges.append(half)
-		for i in range(0, edges.size(), 2):
-			_wall_piece(c, along_x, edges[i], edges[i + 1], 0.0, H, wall, wall_lower, trim)
-		for g in gaps:
-			# Lintel over the opening (no band or trim up there).
-			_wall_piece(c, along_x, g[0] - g[1] / 2, g[0] + g[1] / 2, g[2], H, wall, null, null)
+		_wall_piece(c, along_x, -half, half, 0.0, H, wall, wall_lower, trim)
 	_build_roof(W, D, H)
 	# Roller doors behind each bay. They don't open.
 	var door := Art.surface("roller_door")
 	var housing := Art.paint(Color(0.32, 0.33, 0.32), "painted_metal", 2.0)
 	var rail := Art.paint(Color(0.78, 0.58, 0.12), "painted_metal", 3.0)
 	for x in [-6.0, 0.0, 6.0]:
-		# The exit hallway's door is its own (it rolls up): see ExitHallway.
-		if x != Backrooms.EXIT_DOOR.x:
-			Art.box(self, Vector3(x, 1.75, -D + 0.05), Vector3(3.2, 3.5, 0.08), door)
+		Art.box(self, Vector3(x, 1.75, -D + 0.05), Vector3(3.2, 3.5, 0.08), door)
 		Art.box(self, Vector3(x, 0.04, -D + 0.1), Vector3(3.2, 0.08, 0.1), Art.surface("rubber"))
 		Art.box(self, Vector3(x, 3.75, -D + 0.22), Vector3(3.6, 0.5, 0.4), housing)
 		Art.cylinder(self, Vector3(x, 3.75, -D + 0.22), 0.26, 3.5, housing, 8, Vector3(0, 0, PI / 2))
 		Art.box(self, Vector3(x - 1.7, 1.75, -D + 0.08), Vector3(0.12, 3.5, 0.15), rail)
 		Art.box(self, Vector3(x + 1.7, 1.75, -D + 0.08), Vector3(0.12, 3.5, 0.15), rail)
 		# Pull handle and a padlocked bottom latch.
-		if x != Backrooms.EXIT_DOOR.x:
-			Art.box(self, Vector3(x, 0.5, -D + 0.12), Vector3(0.3, 0.04, 0.05), Art.surface("steel"))
-			Art.box(self, Vector3(x + 1.2, 0.22, -D + 0.13), Vector3(0.12, 0.16, 0.06), Art.surface("steel_dark"))
+		Art.box(self, Vector3(x, 0.5, -D + 0.12), Vector3(0.3, 0.04, 0.05), Art.surface("steel"))
+		Art.box(self, Vector3(x + 1.2, 0.22, -D + 0.13), Vector3(0.12, 0.16, 0.06), Art.surface("steel_dark"))
 		# Hazard strip on the floor in front of the door.
 		Art.box(self, Vector3(x, 0.004, -D + 0.45), Vector3(3.2, 0.01, 0.3), Art.surface("hazard"))
 	# Bay lines and oil stains.
@@ -715,13 +626,11 @@ func _wall_piece(c: Vector3, along_x: bool, a: float, b: float, y0: float, y1: f
 	var mid := (a + b) / 2
 	var pos := Vector3(mid, (y0 + y1) / 2, c.z) if along_x else Vector3(c.x, (y0 + y1) / 2, mid)
 	var size := Vector3(b - a, y1 - y0, 0.2) if along_x else Vector3(0.2, y1 - y0, b - a)
-	Art.solid(self, pos, size, wall)
 	if band == null or y0 > 0.0:
+		Art.solid(self, pos, size, wall)
 		return
+	Art.banded(self, pos, size, wall, band, 1.3)
 	var thick := Vector3(0, 0, 0.08) if along_x else Vector3(0.08, 0, 0)
-	var band_size := size + thick
-	band_size.y = 1.3
-	Art.box(self, Vector3(pos.x, 0.65, pos.z), band_size, band)
 	var trim_size := size + thick * 1.5
 	trim_size.y = 0.05
 	Art.box(self, Vector3(pos.x, 1.3, pos.z), trim_size, trim)
@@ -860,10 +769,9 @@ func _build_props() -> void:
 	Art.box(self, Vector3(-W + 0.06, 2.05, 3.5), Vector3(0.03, 0.3, 0.04), Art.surface("wood"))
 	# Vice on the bench.
 	Art.box(self, Vector3(-W + 0.75, 1.0, 4.1), Vector3(0.22, 0.14, 0.18), Art.paint(Color(0.2, 0.32, 0.5), "painted_metal"))
-	# The wall clock that always reads 7:58.
-	Art.cylinder(self, Vector3(0, 4.25, -D + 0.05), 0.38, 0.06, Art.paint(Color(0.15, 0.15, 0.14), "painted_metal"), 16, Vector3(PI / 2, 0, 0))
-	Art.cylinder(self, Vector3(0, 4.25, -D + 0.07), 0.33, 0.04, Greybox.mat(Color(0.92, 0.9, 0.84), 0.0, false), 16, Vector3(PI / 2, 0, 0))
-	var wc := Greybox.label(self, "7:58", Vector3(0, 4.25, -D + 0.1), 0.008, Color(0.1, 0.1, 0.1), 48)
+	var wc := preload("res://scripts/world/digital_clock.gd").new()
+	wc.position = Vector3(0,4.44,-D+.14)
+	add_child(wc)
 	wc.name = "WallClock"
 	# Posters: Prop's idea of morale.
 	Art.quad(self, Vector3(-W + 0.01, 2.0, 0.0), Vector2(0.6, 0.9), Art.surface("poster_employee"), Vector3(0, PI / 2, 0))
@@ -887,9 +795,6 @@ func _build_props() -> void:
 		Art.cylinder(drum, Vector3(0, y, 0), 0.315, 0.04, drum_paint, 12)
 	# A rolling tool chest against the right wall.
 	_tool_chest(Vector3(W - 0.4, 0, -2.6))
-	# The Auditor's first time card, low on the back wall by the left roller door.
-	AuditorClue.place(self, "workshop", "Day 1. The clock on the wall says 7:58. So does the one I punch. Keep your card. Don't let it keep you. R.",
-		Vector3(-8.3, 0.45, -D + 0.01), 0.0)
 
 
 ## A workbench: wooden top over a steel frame with a lower shelf. Collision is the same box as before.

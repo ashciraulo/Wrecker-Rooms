@@ -1,0 +1,109 @@
+{
+	"sets": [
+		{
+			"title": "BOARDING",
+			"tasks": [
+				{
+					"stat": "owned.departures_key",
+					"target": 1,
+					"label": "Buy the Departures key"
+				},
+				{
+					"stat": "departures_crushed",
+					"target": 1,
+					"label": "Clear {target} shells here"
+				},
+				{
+					"stat": "departures_verified",
+					"target": 1,
+					"label": "Validate gate 03 across the hall"
+				},
+				{
+					"stat": "departures.seats",
+					"target": 2,
+					"label": "Return {target} passenger seats"
+				}
+			],
+			"done_event": "departures_done_0"
+		},
+		{
+			"title": "BOARDING",
+			"tasks": [
+				{
+					"stat": "departures_crushed",
+					"target": 6,
+					"label": "Clear {target} shells here"
+				},
+				{
+					"stat": "owned.annex_gofer",
+					"target": 2,
+					"label": "Hire {target} Annex Gofers"
+				},
+				{
+					"stat": "departures.seats",
+					"target": 10,
+					"label": "Return {target} passenger seats"
+				}
+			],
+			"done_event": "departures_done_1"
+		},
+		{
+			"title": "BOARDING",
+			"tasks": [
+				{
+					"stat": "departures_crushed",
+					"target": 10,
+					"label": "Clear {target} shells here"
+				},
+				{
+					"stat": "departures_verified",
+					"target": 2,
+					"label": "Validate gate 01 across the hall"
+				},
+				{
+					"stat": "departures.seats",
+					"target": 18,
+					"label": "Return {target} passenger seats"
+				}
+			],
+			"done_event": "departures_done_2"
+		},
+		{
+			"title": "BOARDING",
+			"tasks": [
+				{
+					"stat": "departures_crushed",
+					"target": 15,
+					"label": "Clear {target} shells here"
+				},
+				{
+					"stat": "departures.seats",
+					"target": 26,
+					"label": "Return {target} passenger seats"
+				}
+			],
+			"done_event": "departures_done_3"
+		},
+		{
+			"title": "BOARDING",
+			"tasks": [
+				{
+					"stat": "departures_crushed",
+					"target": 23,
+					"label": "Clear {target} shells here"
+				},
+				{
+					"stat": "departures_verified",
+					"target": 3,
+					"label": "Validate gate 02 across the hall"
+				},
+				{
+					"stat": "departures.seats",
+					"target": 38,
+					"label": "Return {target} passenger seats"
+				}
+			],
+			"done_event": "departures_done_4"
+		}
+	]
+}

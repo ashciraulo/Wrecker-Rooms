@@ -1,0 +1,121 @@
+class_name AreaRule
+extends Node
+## Base for an area's own failure rule: something the player must do (or avoid) when it
+## comes up, with a clear warning and a window to act. Breaking it ends the shift.
+##
+## Subclasses override _can_trigger() and _trigger(), then call resolve() when the player
+## deals with it or break_rule(text) when they don't. This base schedules triggers within
+## each shift, keeps the director quiet while the rule is live, and stops at overtime.
+##
+## Workshop: RadioRule. Back Lot: the crane siren.
+
+signal warned
+signal resolved
+signal broken
+
+## Passed to GameState.fail_shift().
+@export var reason_id := &"rule"
+## Shown on the failure screen.
+@export var fail_text := "You broke the rule."
+## How many times the rule comes up per shift, before day scaling.
+@export var triggers_per_shift := 1
+## The rule doesn't come up on days before this.
+@export var first_day := 2
+## Keep the first trigger at least this far into a shift, and this far from the end.
+@export var min_delay := 45.0
+@export var end_margin := 40.0
+
+var active := false
+var director: HorrorDirector
+var _schedule: Array[float] = []
+var _shift_time := 0.0
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_rng.randomize()
+	director = HorrorDirector.find(get_tree())
+	GameState.shift_started.connect(_on_shift_started)
+	GameState.shift_time_up.connect(func(_d): _cancel())
+	GameState.clocked_out.connect(func(_d, _s): _cancel())
+	GameState.shift_failed.connect(func(_d, _r): active = false)
+
+
+## How many triggers this shift. Override for escalation by day.
+func _count_for_day(_day: int) -> int:
+	return triggers_per_shift
+
+
+## Whether the rule can come up right now (e.g. the player isn't mid-cutscene).
+func _can_trigger() -> bool:
+	return true
+
+
+## Start the warning and the window. Call warn() from here.
+func _trigger() -> void:
+	pass
+
+
+func _on_shift_started(day: int) -> void:
+	_schedule.clear()
+	_shift_time = 0.0
+	if day < first_day:
+		return
+	var length: float = GameState.shift_length()
+	var lo := minf(min_delay, length * 0.3)
+	var hi := maxf(lo + 1.0, length - end_margin)
+	for i in _count_for_day(day):
+		_schedule.append(_rng.randf_range(lo, hi))
+	_schedule.sort()
+
+
+## Pushes a trigger to fire after `seconds` of this shift (tests and debugging).
+func schedule_in(seconds: float) -> void:
+	_schedule.append(_shift_time + seconds)
+	_schedule.sort()
+
+
+func _process(delta: float) -> void:
+	if not GameState.shift_active or GameState.shift_time_left <= 0.0 or (director and director.has_failed):
+		return
+	_shift_time += delta
+	if active or _schedule.is_empty() or _shift_time < _schedule[0]:
+		return
+	if Prop.is_speaking() or not _can_trigger():
+		return
+	_schedule.pop_front()
+	_trigger()
+
+
+func warn() -> void:
+	active = true
+	if director:
+		director.begin_threat(name)
+	warned.emit()
+
+
+func resolve() -> void:
+	if not active:
+		return
+	active = false
+	if director:
+		director.end_threat(name)
+		director.tension = 0.0
+	resolved.emit()
+
+
+func break_rule(text := "") -> void:
+	if not active:
+		return
+	active = false
+	broken.emit()
+	if director:
+		director.end_threat(name)
+		director.fail(reason_id, text if text != "" else fail_text)
+
+
+## Stops a live warning quietly (shift ended normally or hit overtime).
+func _cancel() -> void:
+	_schedule.clear()
+	if active:
+		resolve()

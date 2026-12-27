@@ -1,0 +1,100 @@
+{
+	"_comment": "Prop's PA lines for the Wash Bay. Act 3: 'Don't listen to the others.' Isolation, rewriting history. Each key is an event; lines play in order.",
+	"bought_wash_bay_key": [
+		"The Wash Bay! I've had it cleaned. Well. It cleans itself.",
+		"Mind the floor. And the lanes. I'll explain the lanes."
+	],
+	"enter_wash_bay": [
+		"Here we are. Isn't it bright? Everything's so clean in here.",
+		"These cars have been waiting a long time. Some of them have rusted to the spot.",
+		"You'll want the angle grinder for those. It's in the catalogue. I put it there for you."
+	],
+	"rust_hint": [
+		"That one's rusted solid. Spanners won't touch it. The angle grinder will."
+	],
+	"bought_angle_grinder": [
+		"Sparks! Lovely. Don't look directly at them. Look at the quota."
+	],
+	"bought_rattle_gun": [
+		"A rattle gun. Hold the trigger and it does the rest. Like you, really."
+	],
+	"bought_wash_arm": [
+		"Your first arm. It doesn't get tired. It doesn't take breaks. It doesn't write notes.",
+		"Make it feel welcome."
+	],
+	"bought_wash_gofer": [
+		"A Wash Bay Gofer. It's been fitted with little rubber tyres. For the wet."
+	],
+	"bought_wash_feeder": [
+		"The lanes will refill faster now. They always do, in the end."
+	],
+	"bought_arm_speed": [
+		"Quicker servos. Listen to them go. That's the sound of nobody needing a break."
+	],
+	"wash_first_cat": [
+		"Still a little silver loaf in there, under all that rust. Good find."
+	],
+	"wash_rule_intro": [
+		"Hear the bells? That's a wash cycle. The amber lights show you which lane.",
+		"Step out of that lane, please. The walkways are dry. The lanes are not.",
+		"The brushes are very thorough. They don't stop for anything. I'd move now."
+	],
+	"wash_warn": [
+		"Bells. Out of the lane, please.",
+		"Cycle starting. Walkways only.",
+		"Amber means move. You know this."
+	],
+	"wash_clear": [
+		"All clean. Back you go.",
+		"There. Sparkling.",
+		"Cycle done. Nobody went through. Lovely."
+	],
+	"first_note": [
+		"Oh. You found one of those.",
+		"Some of the old staff were very negative. Don't listen to them.",
+		"They were lazy, you know. Not like you."
+	],
+	"third_note": [
+		"You keep finding these. I keep telling you. Don't listen to the others.",
+		"There are no others. There's you. And me. Isn't that nice?"
+	],
+	"note_read": [
+		"Litter. Put it in the Chute, would you.",
+		"I wouldn't believe everything you read. I'd believe me.",
+		"They had terrible handwriting. And worse attitudes."
+	],
+	"note_corrected": [
+		"I tidied that one up for you. Much better.",
+		"There. Now it says what they meant.",
+		"I fixed the spelling. And the rest of it."
+	],
+	"wash_idle": [
+		"It's very quiet in here when you stop. Don't stop.",
+		"The lanes are waiting. The cars are waiting. I'm waiting."
+	],
+	"wash_quota_1_done": [
+		"Look at you. Rust doesn't stand a chance.",
+		"The old team took a year to do what you did today. They kept stopping to talk."
+	],
+	"wash_quota_2_done": [
+		"I've revised the targets. Don't read the old ones. They were wrong.",
+		"The new ones were always the targets. You remember."
+	],
+	"wash_quota_3_done": [
+		"Did someone tell you there was a way out? There isn't a way out. There's a way through. Through is better."
+	],
+	"wash_quota_4_done": [
+		"The arms are doing so well. You're doing well too. Nearly as well as the arms."
+	],
+	"wash_quota_5_done": [
+		"That's the Wash Bay. Clean as a whistle.",
+		"Door 04 in the Workshop. The Undercroft. It goes down quite a way.",
+		"Bring a torch. I'll sell you one."
+	],
+	"wash_stretch_1": [
+		"Wonderful. I've moved it. The old number was a typo."
+	],
+	"wash_stretch_2": [
+		"That's the number. Well. That was the number. Here's the number."
+	]
+}

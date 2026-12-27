@@ -1,0 +1,222 @@
+{
+	"amb_fluoro": [
+		"res://assets/audio/amb/amb_fluoro.ogg"
+	],
+	"amb_radio_static": [
+		"res://assets/audio/amb/amb_radio_static.ogg"
+	],
+	"amb_room_tone": [
+		"res://assets/audio/amb/amb_room_tone.ogg"
+	],
+	"amb_tension_drone": [
+		"res://assets/audio/amb/amb_tension_drone.ogg"
+	],
+	"amb_wind_doors": [
+		"res://assets/audio/amb/amb_wind_doors.ogg"
+	],
+	"bolt_clink": [
+		"res://assets/audio/sfx/bolt_clink_1.wav",
+		"res://assets/audio/sfx/bolt_clink_2.wav",
+		"res://assets/audio/sfx/bolt_clink_3.wav",
+		"res://assets/audio/sfx/bolt_clink_4.wav",
+		"res://assets/audio/sfx/bolt_clink_5.wav",
+		"res://assets/audio/sfx/bolt_clink_6.wav"
+	],
+	"bolt_pop": [
+		"res://assets/audio/sfx/bolt_pop_1.wav",
+		"res://assets/audio/sfx/bolt_pop_2.wav",
+		"res://assets/audio/sfx/bolt_pop_3.wav",
+		"res://assets/audio/sfx/bolt_pop_4.wav"
+	],
+	"building_creak": [
+		"res://assets/audio/amb/building_creak_1.wav",
+		"res://assets/audio/amb/building_creak_2.wav",
+		"res://assets/audio/amb/building_creak_3.wav"
+	],
+	"car_rise": [
+		"res://assets/audio/sfx/car_rise.wav"
+	],
+	"cash": [
+		"res://assets/audio/sfx/cash_1.wav",
+		"res://assets/audio/sfx/cash_2.wav",
+		"res://assets/audio/sfx/cash_3.wav"
+	],
+	"cash_tick": [
+		"res://assets/audio/sfx/cash_tick.wav"
+	],
+	"chute_swallow": [
+		"res://assets/audio/sfx/chute_swallow_1.wav",
+		"res://assets/audio/sfx/chute_swallow_2.wav",
+		"res://assets/audio/sfx/chute_swallow_3.wav"
+	],
+	"clang": [
+		"res://assets/audio/sfx/clang_1.wav",
+		"res://assets/audio/sfx/clang_2.wav",
+		"res://assets/audio/sfx/clang_3.wav",
+		"res://assets/audio/sfx/clang_4.wav",
+		"res://assets/audio/sfx/clang_5.wav"
+	],
+	"clock_punch": [
+		"res://assets/audio/sfx/clock_punch.wav"
+	],
+	"clunk": [
+		"res://assets/audio/sfx/clunk_1.wav",
+		"res://assets/audio/sfx/clunk_2.wav",
+		"res://assets/audio/sfx/clunk_3.wav",
+		"res://assets/audio/sfx/clunk_4.wav",
+		"res://assets/audio/sfx/clunk_5.wav"
+	],
+	"crush": [
+		"res://assets/audio/sfx/crush.wav"
+	],
+	"deny": [
+		"res://assets/audio/sfx/deny.wav"
+	],
+	"distant_knock": [
+		"res://assets/audio/amb/distant_knock_1.wav",
+		"res://assets/audio/amb/distant_knock_2.wav",
+		"res://assets/audio/amb/distant_knock_3.wav"
+	],
+	"door_rattle": [
+		"res://assets/audio/amb/door_rattle_1.wav",
+		"res://assets/audio/amb/door_rattle_2.wav",
+		"res://assets/audio/amb/door_rattle_3.wav"
+	],
+	"far_clang": [
+		"res://assets/audio/amb/far_clang_1.wav",
+		"res://assets/audio/amb/far_clang_2.wav"
+	],
+	"hold_music_1": [
+		"res://assets/audio/music/hold_music_1.ogg"
+	],
+	"hold_music_2": [
+		"res://assets/audio/music/hold_music_2.ogg"
+	],
+	"hold_music_3": [
+		"res://assets/audio/music/hold_music_3.ogg"
+	],
+	"landing": [
+		"res://assets/audio/sfx/landing.wav"
+	],
+	"pa_chime": [
+		"res://assets/audio/voice/pa_chime.wav"
+	],
+	"pa_off": [
+		"res://assets/audio/voice/pa_off.wav"
+	],
+	"pa_on": [
+		"res://assets/audio/voice/pa_on.wav"
+	],
+	"part_detach": [
+		"res://assets/audio/sfx/part_detach_1.wav",
+		"res://assets/audio/sfx/part_detach_2.wav",
+		"res://assets/audio/sfx/part_detach_3.wav",
+		"res://assets/audio/sfx/part_detach_4.wav"
+	],
+	"pickup": [
+		"res://assets/audio/sfx/pickup_1.wav",
+		"res://assets/audio/sfx/pickup_2.wav",
+		"res://assets/audio/sfx/pickup_3.wav",
+		"res://assets/audio/sfx/pickup_4.wav"
+	],
+	"pipe_tick": [
+		"res://assets/audio/amb/pipe_tick_1.wav",
+		"res://assets/audio/amb/pipe_tick_2.wav",
+		"res://assets/audio/amb/pipe_tick_3.wav"
+	],
+	"prop_syllable": [
+		"res://assets/audio/voice/prop_syllable_1.wav",
+		"res://assets/audio/voice/prop_syllable_2.wav",
+		"res://assets/audio/voice/prop_syllable_3.wav",
+		"res://assets/audio/voice/prop_syllable_4.wav",
+		"res://assets/audio/voice/prop_syllable_5.wav",
+		"res://assets/audio/voice/prop_syllable_6.wav",
+		"res://assets/audio/voice/prop_syllable_7.wav",
+		"res://assets/audio/voice/prop_syllable_8.wav",
+		"res://assets/audio/voice/prop_syllable_9.wav",
+		"res://assets/audio/voice/prop_syllable_10.wav",
+		"res://assets/audio/voice/prop_syllable_11.wav",
+		"res://assets/audio/voice/prop_syllable_12.wav",
+		"res://assets/audio/voice/prop_syllable_13.wav",
+		"res://assets/audio/voice/prop_syllable_14.wav",
+		"res://assets/audio/voice/prop_syllable_15.wav",
+		"res://assets/audio/voice/prop_syllable_16.wav",
+		"res://assets/audio/voice/prop_syllable_17.wav",
+		"res://assets/audio/voice/prop_syllable_18.wav",
+		"res://assets/audio/voice/prop_syllable_19.wav",
+		"res://assets/audio/voice/prop_syllable_20.wav",
+		"res://assets/audio/voice/prop_syllable_21.wav",
+		"res://assets/audio/voice/prop_syllable_22.wav",
+		"res://assets/audio/voice/prop_syllable_23.wav",
+		"res://assets/audio/voice/prop_syllable_24.wav",
+		"res://assets/audio/voice/prop_syllable_25.wav",
+		"res://assets/audio/voice/prop_syllable_26.wav",
+		"res://assets/audio/voice/prop_syllable_27.wav",
+		"res://assets/audio/voice/prop_syllable_28.wav",
+		"res://assets/audio/voice/prop_syllable_29.wav",
+		"res://assets/audio/voice/prop_syllable_30.wav",
+		"res://assets/audio/voice/prop_syllable_31.wav",
+		"res://assets/audio/voice/prop_syllable_32.wav",
+		"res://assets/audio/voice/prop_syllable_33.wav",
+		"res://assets/audio/voice/prop_syllable_34.wav",
+		"res://assets/audio/voice/prop_syllable_35.wav",
+		"res://assets/audio/voice/prop_syllable_36.wav"
+	],
+	"purchase": [
+		"res://assets/audio/sfx/purchase.wav"
+	],
+	"quota_jingle": [
+		"res://assets/audio/sfx/quota_jingle.wav"
+	],
+	"radio_skip": [
+		"res://assets/audio/amb/radio_skip_1.wav",
+		"res://assets/audio/amb/radio_skip_2.wav"
+	],
+	"ratchet_click": [
+		"res://assets/audio/sfx/ratchet_click_1.wav",
+		"res://assets/audio/sfx/ratchet_click_2.wav",
+		"res://assets/audio/sfx/ratchet_click_3.wav",
+		"res://assets/audio/sfx/ratchet_click_4.wav",
+		"res://assets/audio/sfx/ratchet_click_5.wav",
+		"res://assets/audio/sfx/ratchet_click_6.wav"
+	],
+	"scrap_charge": [
+		"res://assets/audio/sfx/scrap_charge.wav"
+	],
+	"spanner_turn": [
+		"res://assets/audio/sfx/spanner_turn_1.wav",
+		"res://assets/audio/sfx/spanner_turn_2.wav",
+		"res://assets/audio/sfx/spanner_turn_3.wav",
+		"res://assets/audio/sfx/spanner_turn_4.wav",
+		"res://assets/audio/sfx/spanner_turn_5.wav"
+	],
+	"step": [
+		"res://assets/audio/sfx/step_1.wav",
+		"res://assets/audio/sfx/step_2.wav",
+		"res://assets/audio/sfx/step_3.wav",
+		"res://assets/audio/sfx/step_4.wav",
+		"res://assets/audio/sfx/step_5.wav",
+		"res://assets/audio/sfx/step_6.wav",
+		"res://assets/audio/sfx/step_7.wav",
+		"res://assets/audio/sfx/step_8.wav"
+	],
+	"terminal_beep": [
+		"res://assets/audio/sfx/terminal_beep.wav"
+	],
+	"throw": [
+		"res://assets/audio/sfx/throw_1.wav",
+		"res://assets/audio/sfx/throw_2.wav",
+		"res://assets/audio/sfx/throw_3.wav"
+	],
+	"thump": [
+		"res://assets/audio/sfx/thump_1.wav",
+		"res://assets/audio/sfx/thump_2.wav",
+		"res://assets/audio/sfx/thump_3.wav",
+		"res://assets/audio/sfx/thump_4.wav"
+	],
+	"ui_click": [
+		"res://assets/audio/sfx/ui_click_1.wav",
+		"res://assets/audio/sfx/ui_click_2.wav",
+		"res://assets/audio/sfx/ui_click_3.wav"
+	]
+}

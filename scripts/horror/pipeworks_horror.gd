@@ -4,7 +4,7 @@ extends AreaHorror
 ##   - the Pipeworks' rule, PressureRule: if a pipe knocks, turn its valve before it bursts
 ##   - the Overtime in the corridors: it comes out of the long way and the far corners
 ##   - the gaslighting: room numbers change every shift (and sometimes mid-shift, behind you);
-##     the long way gets longer each visit and Prop says it never has
+##     the long way gets longer each visit
 ##   - scares: knocks walking along the pipe towards you; a steam vent bursting next to you
 ##     (it never hurts); a valve wheel turning by itself; a room number changing as you pass
 

@@ -13,7 +13,7 @@ extends WreckArea
 ## Past z = -36 the corridor keeps going north into fog, lockers on both sides. Walk it
 ## forwards and it never ends: past LOOP_WRAP you are carried back LOOP_SHIFT metres onto an
 ## identical stretch. Walk it backwards (facing south, moving north) and it lets you through
-## to a small room at the end, where the Auditor left a note.
+## to a small room at the end, where a root has broken through.
 ##
 ## Also: painted numbered spots on the floor for roll call (RollCallRule), a locker with
 ## "YOURS" on it, and a head-count board that always counts one more than there are bunks.
@@ -48,6 +48,7 @@ const BAYS := [[Vector3(-12.6, 0, 9.0), 0.0], [Vector3(13.0, 0, 9.0), PI]]
 const CORR_DOORS := [9.0, -9.0, -27.0]
 
 ## Roll-call spots, area space, each with its number. Built by _build_spots.
+const SPOT_SIZE := 1.9
 var spots: Array = []  # of {"pos": Vector3, "n": int}
 var room_lights: Dictionary = {}  # room name -> Array[OmniLight3D]
 var your_locker: Node3D
@@ -177,13 +178,10 @@ func _slab(x0: float, x1: float, z0: float, z1: float, floor_mat: Material, room
 
 
 func _wall(center: Vector3, size: Vector3, tiled := false) -> void:
-	Art.solid(self, center, size, _mat("tile_wall") if tiled else _mat("wall"))
-	# The green lower band only on pieces that reach the floor: never across a doorway
-	# under a lintel.
-	if not tiled and center.y - size.y / 2.0 < 0.05:
-		var band := size + Vector3(0.04 if size.x < 1.0 else 0.0, 0, 0.04 if size.z < 1.0 else 0.0)
-		band.y = 1.1
-		Art.box(self, Vector3(center.x, 0.55, center.z), band, _mat("wall_low"))
+	if not tiled and center.y - size.y / 2.0 < 0.05 and size.y > 1.1:
+		Art.banded(self, center, size, _mat("wall"), _mat("wall_low"), 1.1)
+	else:
+		Art.solid(self, center, size, _mat("tile_wall") if tiled else _mat("wall"))
 
 
 ## A wall along Z at x, from z0 to z1, with doorways (z centres) cut in it.
@@ -267,7 +265,7 @@ func _build_loop() -> void:
 	_wall_x(END_ROOM.y, -4.0, -CORR)
 	_wall_x(END_ROOM.y, CORR, 4.0)
 	_bunk(Vector3(-2.6, 0, -112.0), PI / 2, true)
-	AuditorClue.place(self, "quarters", "You found the way out of the corridor. Backwards. Everything here works backwards. Prop says you live here now. You don't. Keep walking. R.",
+	RootKnot.place(self, "quarters",
 		Vector3(0, 1.2, END_ROOM.x + 0.15), 0.0)
 
 
@@ -392,8 +390,8 @@ func _spot(p: Vector3, number := -1) -> void:
 	if number < 0:
 		_spot_n += 1
 	var at := p + Vector3(0, 0.007 + (WATER_Y if POOL.has_point(Vector2(p.x, p.z)) else 0.0), 0)
-	Art.floor_decal(self, at, Vector2(0.9, 0.9), _mat("spot"), 0.0)
-	var lab := Greybox.label(self, str(n), at + Vector3(0, 0.003, 0), 0.012, Color(0.12, 0.1, 0.06), 48)
+	Art.floor_decal(self, at, Vector2.ONE * SPOT_SIZE, _mat("spot"), 0.0)
+	var lab := Greybox.label(self, str(n), at + Vector3(0, 0.008, 0), 0.019, Color(0.12, 0.1, 0.06), 48)
 	lab.rotation.x = -PI / 2
 	spots.append({"pos": p, "n": n})
 
@@ -449,7 +447,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	var p := workshop.player
 	var l := to_local(p.global_position)
-	if l.z > LOOP_WRAP or absf(l.x) > CORR + 0.5:
+	if l.z > LOOP_WRAP or l.z < LOOP_WRAP - 3.0 or absf(l.x) > CORR:
 		return
 	var moving_north: bool = p.velocity.dot(global_basis * Vector3(0, 0, -1)) > 0.05
 	var facing_north: bool = (-p.global_basis.z).dot(global_basis * Vector3(0, 0, -1)) > 0.0

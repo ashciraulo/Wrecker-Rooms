@@ -3,14 +3,7 @@ extends AreaHorror
 ## The Assembly's horror: the keep-the-line-moving rule (LineRule), the reveal set piece,
 ## the Overtime's ways in, and the area's scares (only while the player is in the Assembly).
 ##
-##   from the first day here  the line stops dead and everything goes quiet; a horn in the
-##                            fog at the entry; Prop reads a roll call off the name tags
-##   after a couple of days   the wrecker arms stop and turn to watch you; the Auditor
-##                            stands out in the fog by the old clock's walkway
-##   after three              the next car's tag reads YOU
-##
-## The reveal plays when the second-to-last Assembly set is done: the line stops, the light
-## goes red, and Prop says what the cars are.
+## The thing at the far end of the belt appears before the final quota.
 
 var rule: LineRule
 var assembly: Assembly
@@ -31,10 +24,9 @@ func _setup() -> void:
 		add_entry(e)
 	register(&"line_stops", _line_stops, 1.0, 1, 180.0)
 	register(&"entry_horn", _entry_horn, 0.8, 1)
-	register(&"roll_call", _roll_call, 0.6, 1, 600.0)
+	register(&"pulse", _pulse, 0.6, 1, 600.0)
 	register(&"arms_watch", _arms_watch, 1.0, 1, 300.0)
-	register(&"tag_reads_you", _tag_reads_you, 0.7, 1, 600.0)
-	register(&"auditor_by_clock", _auditor_glimpse, 0.9, 1, 300.0)
+	register(&"bloom", _bloom, 0.7, 1, 600.0)
 	GameState.quota_set_completed.connect(_on_set_completed)
 	GameState.clocked_out.connect(func(_d, _s): _count_day())
 	_rule_sign()
@@ -77,33 +69,14 @@ func reveal() -> void:
 	if GameState.flags.get("assembly.revealed", false):
 		return
 	GameState.flags["assembly.revealed"] = true
-	var line: AssemblyLine = assembly.line
-	line.set_process(false)
-	_arms_look(true)
-	var env: Environment = assembly.env
-	var old := {}
-	if env:
-		old = {"ambient": env.ambient_light_color, "fog": env.fog_light_color}
-		var tw := create_tween().set_parallel(true)
-		tw.tween_property(env, "ambient_light_color", Color(0.5, 0.08, 0.05), 3.0)
-		tw.tween_property(env, "fog_light_color", Color(0.25, 0.03, 0.02), 3.0)
-	var swell := HorrorSounds.play_2d(&"dread_swell", -10.0)
-	Prop.event("as_reveal")
-	if Prop.is_speaking():
-		await Prop.queue_finished
-	else:
-		await get_tree().create_timer(3.0).timeout
-	_arms_look(false)
-	line.set_process(true)
-	if swell and is_instance_valid(swell):
-		swell.queue_free()
-	if env and not old.is_empty():
-		var tw2 := create_tween().set_parallel(true)
-		tw2.tween_property(env, "ambient_light_color", old.ambient, 4.0)
-		tw2.tween_property(env, "fog_light_color", old.fog, 4.0)
+	GameState.flags["said.as_quota_4_done"] = true
+	var view: EndingScreen = assembly.finale.screen
+	assembly.source.show()
+	view.stage(assembly.workshop,assembly,Vector3(-17,5.6,2),Vector3(-41,5.6,0),Prop.lines["as_reveal"])
+	HorrorSounds.play_2d(&"dread_swell",-10)
 
 
-# --- Scares ---------------------------------------------------------------------------------
+# --- Scares# --- Scares ---------------------------------------------------------------------------------
 
 ## The line stops. The hum cuts out. Nothing moves for a few seconds. Then it carries on.
 func _line_stops() -> bool:
@@ -114,7 +87,7 @@ func _line_stops() -> bool:
 	Sfx.play_3d(&"clunk", line.to_global(Vector3(0, 1, 0)), 2.0, 0.5, 0.0)
 	if hum:
 		hum.stream_paused = true
-	for arm in assembly.arms:
+	for arm in _crew():
 		arm.set_physics_process(false)
 	var tw := create_tween()
 	tw.tween_interval(_rng.randf_range(4.0, 7.0))
@@ -122,7 +95,7 @@ func _line_stops() -> bool:
 		Sfx.play_3d(&"clunk", line.to_global(Vector3(0, 1, 0)), 0.0, 0.7, 0.0)
 		if hum and is_instance_valid(hum):
 			hum.stream_paused = false
-		for arm in assembly.arms:
+		for arm in _crew():
 			if is_instance_valid(arm):
 				arm.set_physics_process(true))
 	return true
@@ -142,24 +115,18 @@ func _entry_horn() -> bool:
 	return true
 
 
-## Prop reads the names off the tags on the line, one by one. The last one is yours.
-func _roll_call() -> bool:
-	if not _inside() or Prop.is_speaking():
+func _pulse() -> bool:
+	if not _inside():
 		return false
-	var names: Array[String] = []
-	for c in assembly.cars:
-		if c != null and is_instance_valid(c) and c.has_meta(&"name_tag"):
-			names.append(String(c.get_meta(&"name_tag")).capitalize())
-	if names.is_empty():
-		return false
-	Prop.say("Roll call. %s." % ". ".join(names))
-	Prop.say("And you. Present." if _days_here() >= 2 else "Everyone's here. Lovely.")
+	for organ in get_tree().get_nodes_in_group(&"prop_organs"):
+		organ.feed()
+	Sfx.play_3d(&"chute_swallow",player().global_position+Vector3.UP,-5,.5)
 	return true
 
 
 ## The wrecker arms stop work and turn, slowly, to look at you.
 func _arms_watch() -> bool:
-	if not _inside() or _days_here() < 2 or assembly.arms.is_empty():
+	if not _inside() or _days_here() < 2 or _crew().is_empty():
 		return false
 	_arms_look(true)
 	Sfx.play_3d(&"building_creak", player().global_position + Vector3(0, 2, 3), 0.0, 1.4, 0.1)
@@ -167,70 +134,21 @@ func _arms_watch() -> bool:
 	return true
 
 
-## Stops the arms and turns them to face the player, or lets them get back to work.
+func _crew() -> Array:
+	return workshop.gofers.filter(func(unit): return workshop.area_at(unit.global_position) == &"assembly")
+
+
 func _arms_look(on: bool) -> void:
-	for arm in assembly.arms:
-		if not is_instance_valid(arm):
-			continue
-		arm.set_physics_process(not on)
+	for unit in _crew():
+		unit.set_physics_process(not on)
 		if on:
-			var tw := arm.create_tween()
-			tw.tween_method(func(_t): if is_instance_valid(arm) and player(): arm._aim_at(player().camera.global_position, 0.03), 0.0, 1.0, 2.0)
+			var delta_pos: Vector3 = player().global_position - unit.global_position
+			unit.create_tween().tween_property(unit, "rotation:y", atan2(-delta_pos.x, -delta_pos.z), 1.2)
 
 
-## The next car out of the fog has your name on its tag.
-func _tag_reads_you() -> bool:
+## The next car arrives with an overgrown aperture.
+func _bloom() -> bool:
 	if not _inside() or _days_here() < 3:
 		return false
-	assembly.line.set_meta(&"next_name", "YOU")
-	return true
-
-
-## The Auditor, standing in the fog near the exit spot, looking at you. Gone when you look.
-func _auditor_glimpse() -> bool:
-	if not _inside() or _days_here() < 2:
-		return false
-	var p: Node3D = player()
-	var options: Array = []
-	var near = ScareSpot.near_view(p, &"assembly", 12.0, 26.0, 0.3, 0.9, _rng)
-	if near != null:
-		options.append(near)
-	else:
-		for s in assembly.glimpse_spots():
-			var d := view_dot(s + Vector3.UP)
-			var dist: float = s.distance_to(p.global_position)
-			if d > 0.3 and d < 0.9 and dist > 12.0 and dist < 45.0:
-				options.append(s)
-	if options.is_empty():
-		return false
-	var at: Vector3 = options.pick_random()
-	var fig := Node3D.new()
-	fig.name = "AuditorGlimpse"
-	assembly.add_child(fig)
-	fig.global_position = at
-	var flat := Vector3(p.global_position.x, at.y, p.global_position.z)
-	if flat.distance_to(at) > 0.1:
-		fig.look_at(flat, Vector3.UP)
-	var black := Greybox.mat(Color(0.03, 0.03, 0.035), 0.0, false)
-	Art.box(fig, Vector3(0, 1.05, 0), Vector3(0.5, 1.1, 0.25), black)
-	Art.box(fig, Vector3(0, 1.85, 0), Vector3(0.26, 0.32, 0.24), black)
-	Art.box(fig, Vector3(0, 1.4, 0.13), Vector3(0.08, 0.3, 0.01), Greybox.mat(Color(0.12, 0.25, 0.6), 0.0, false))  # a lanyard
-	for sx in [-0.14, 0.14]:
-		Art.box(fig, Vector3(sx, 0.25, 0), Vector3(0.12, 0.5, 0.12), black)
-		Art.box(fig, Vector3(sx * 2.2, 0.95, 0), Vector3(0.1, 1.0, 0.1), black)
-	var start := p.global_position
-	var seen := [0.0, 0.0]
-	var watch := Timer.new()
-	watch.wait_time = 0.1
-	watch.autostart = true
-	fig.add_child(watch)
-	watch.timeout.connect(func():
-		if not is_instance_valid(p):
-			fig.queue_free()
-			return
-		seen[1] += 0.1
-		if view_dot(fig.global_position + Vector3.UP * 1.4) > 0.97:
-			seen[0] += 0.1
-		if seen[0] >= 0.4 or p.global_position.distance_to(start) > 3.0 or seen[1] > 9.0:
-			fig.queue_free())
+	assembly.line.set_meta(&"bloom", true)
 	return true

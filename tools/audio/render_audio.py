@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Renders every sound in Wrecker Rooms from code: no samples, no licences to track.
+"""Renders every sound in Eldritch Engine Co. from code: no samples, no licences to track.
 
     pip install numpy scipy        # plus ffmpeg on PATH for the .ogg files
     python3 tools/audio/render_audio.py            # everything

@@ -27,6 +27,7 @@ func _run() -> void:
 		GameState.reset()
 		failed_reasons.clear()
 		await call(t)
+	await get_tree().create_timer(3.0).timeout
 	print("\n%d assembly checks, %d failed" % [checks, failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -94,8 +95,8 @@ func _rule_free(objs: Array) -> void:
 # --- Tests -------------------------------------------------------------------------------
 
 func test_scripts_load() -> void:
-	for p in ["res://scripts/world/assembly.gd", "res://scripts/world/assembly_line.gd", 
-			"res://scripts/world/finale.gd", "res://scripts/world/auditor_clue.gd", "res://scripts/ui/ending_screen.gd",
+	for p in ["res://scripts/world/assembly.gd", "res://scripts/world/assembly_line.gd",
+			"res://scripts/world/finale.gd", "res://scripts/world/root_knot.gd", "res://scripts/ui/ending_screen.gd",
 			"res://scripts/horror/line_rule.gd", "res://scripts/horror/assembly_horror.gd"]:
 		var s: Script = load(p)
 		check(s != null and s.can_instantiate(), "%s compiles" % p)
@@ -107,6 +108,31 @@ func test_line_car_data() -> void:
 		check(d != null and d.parts.size() >= 15, "%s has parts" % id)
 		check(d.total_value() > 10000, "%s is worth more than a yard car ($%d)" % [id, d.total_value()])
 		check(not d.body.is_empty(), "%s has a body for CarBody" % id)
+		var car := Car.new()
+		add_child(car)
+		car.build(d)
+		var line := AssemblyLine.new()
+		if id == "line_ute":
+			line.set_meta(&"bloom", true)
+		line.infest(car)
+		line.free()
+		var organ := car.get_node("Prop") as PropBody
+		var dims := CarBody.dims(d)
+		var mount := organ.transform
+		check(is_equal_approx(mount.origin.y, dims.roof + .03) and mount.basis.z.normalized().is_equal_approx(Vector3.UP), id + " growth faces up on the roof")
+		check(organ.scale.x > .33, id + " crown larger than wall growth")
+		var coils := organ.get_node("CabinCoils") as MeshInstance3D
+		var bounds := (mount * coils.transform) * coils.get_aabb()
+		check(bounds.position.z < -dims.side_z and bounds.end.z > dims.side_z and bounds.position.y < dims.belt, id + " coils reach over both rails and into cabin")
+		for door_id in [&"front_door_l", &"front_door_r"]:
+			var door: Part = car.parts[door_id]
+			for bolt in door.remaining_bolts():
+				bolt.work(1.0)
+			check(not door.attached, id + " door detaches")
+			door.queue_free()
+		await get_tree().physics_frame
+		check(is_instance_valid(organ) and organ.get_parent() == car and organ.transform == mount, id + " growth remains on stripped roof")
+		car.queue_free()
 
 
 func test_area_gating() -> void:
@@ -121,7 +147,7 @@ func test_area_gating() -> void:
 	check(not &"line_arm" in ids, "arms need the key")
 	GameState.owned[&"assembly_key"] = 1
 	ids = GameState.shop_items().map(func(i): return i.id)
-	check(&"line_arm" in ids and &"line_gofer" in ids, "arms and Line Gofers follow the key")
+	check(&"line_arm" not in ids and &"line_gofer" not in ids and GameState.fleet_limit()==4, "key expands shared fleet")
 
 
 func test_line_rule_resolved() -> void:
@@ -218,7 +244,7 @@ func test_automation_flag() -> void:
 	for u in GameState.upgrades:
 		if u.automation:
 			ids.append(u.id)
-	check(&"gofer" in ids and &"line_arm" in ids and &"line_gofer" in ids, "Gofers and line arms count as automation (%s)" % [ids])
+	check(&"gofer" in ids and &"line_arm" not in ids and &"line_gofer" not in ids, "shared fleet counts as automation (%s)" % [ids])
 
 
 func test_speaker_box_strips() -> void:
@@ -262,8 +288,6 @@ func _free(ws: Node) -> void:
 	GameState.shift_active = false
 	for p in get_tree().get_nodes_in_group(&"loose_parts"):
 		p.remove_from_group(&"loose_parts")
-	for n in get_tree().get_nodes_in_group(&"clue_note"):
-		n.queue_free()
 	ws.queue_free()
 	await get_tree().process_frame
 	while GameState.quota_sets.size() > 0 and GameState.quota_sets[-1].get("endless", false):
@@ -301,11 +325,10 @@ func test_area_built() -> void:
 	check(Workshop.area_id_at(a.global_position) == &"assembly", "it's out in the Assembly's spot")
 	check(a.cars.size() == 2 and a.cars.all(func(c): return c is Car), "a car at each of the two stations")
 	check(a.cars.all(func(c): return c.def.id in [&"line_saloon", &"line_ute"]), "line cars only")
-	check(a.cars.all(func(c): return c.has_meta(&"name_tag") and c.get_node_or_null("Personal") != null), "every car has a name tag and a lanyard")
+	check(a.cars.all(func(c): return c.get_node_or_null("Prop") is PropBody), "every car has a living aperture")
 	check(a.find_children("*", "Chute", true, false).is_empty() and a.find_children("*", "TimeClock", true, false).is_empty(), "no Chute or clock on the island: everything goes back to the Workshop")
 	check(a.finale != null and a.finale.screen != null, "the endings are set up")
-	check(get_tree().get_nodes_in_group(&"auditor_clues").size() >= 3, "time cards in the Workshop, the Back Lot and the Assembly")
-	check(get_tree().get_nodes_in_group(&"auditor_clues").size() >= 4, "the Wash Bay has its time card too")
+	check(get_tree().get_nodes_in_group(&"roots").size() == 8, "one attachment in each area")
 	var h := ws.get_node_or_null("AssemblyHorror") as AssemblyHorror
 	check(h != null and h.rule != null, "the Assembly's horror and its rule are set up")
 	check(get_tree().get_nodes_in_group(&"overtime_entries").filter(func(m): return a.is_ancestor_of(m)).size() == 4, "four Overtime entries")
@@ -370,18 +393,20 @@ func test_arm_keeps_line_moving() -> void:
 	var a := _asm(ws)
 	GameState.owned[&"engine_hoist"] = 1
 	GameState.owned[&"assembly_key"] = 1
-	GameState.owned[&"line_arm"] = 1
-	a.sync_arms()
-	check(a.arms.size() == 1 and a.arms[0].bay == 0, "the first arm goes on the head station")
-	check(a.arms[0].global_position.z < a.to_global(a.bays[0].pos).z, "on the far side of the belt")
+	GameState.owned[&"gofer"] = 1
+	GameState.owned[&"wash_bay_key"] = 1
+	GameState.cash = 1200
+	ws.sync_gofers()
+	GameState.fit(0, "Wreck")
+	await _go_in(ws)
 	GameState.start_shift()
-	var arm: WreckerArm = a.arms[0]
-	var car: Car = a.cars[0]
-	var guard := 0
-	while not car.parts.is_empty() and guard < 200:
-		arm._physics_process(WreckerArm.bolt_time() + 0.01)
-		guard += 1
-	arm._physics_process(WreckerArm.CRUSH_DELAY + 0.1)
+	var unit := ws.gofers[0]
+	unit._find_work()
+	check(unit._car == a.cars[0], "priority goes to the Assembly head")
+	for i in 2000:
+		if unit.state != Gofer.State.STRIP:
+			break
+		unit._physics_process(.15 if not unit._path.is_empty() else 6.0)
 	await _wait(1.6)
 	check(GameState.get_stat(&"line_shipped") == 1, "the arm stripped and shipped the head car on its own")
 	await _free(ws)
@@ -403,9 +428,9 @@ func test_gofer_route_avoids_cars() -> void:
 		prev = p
 	check(route.size() >= 2 and ok, "the Gofer crosses the belt between cars")
 	GameState.owned[&"assembly_key"] = 1
-	GameState.owned[&"line_gofer"] = 1
+	GameState.owned[&"gofer"] = 1
 	ws.sync_gofers()
-	check(ws.gofers.filter(func(g): return g.home_area == &"assembly").size() == 1, "Line Gofers work the Assembly first")
+	check(ws.gofers.size() == 1, "one shared Gofer")
 	await _free(ws)
 
 
@@ -428,7 +453,7 @@ func test_save_roundtrip() -> void:
 	a2.cars.fill(null)
 	a2.restore(d.assembly)
 	check(a2.cars[1].def.id == kind and not a2.cars[1].has_part(&"wheel_fl"), "the car at station 2 comes back as it was")
-	check(a2.cars[1].has_meta(&"name_tag"), "with its name tag")
+	check(a2.cars[1].has_node("Prop"), "with its aperture")
 	await _free(ws2)
 
 
@@ -472,19 +497,21 @@ func test_scares_run() -> void:
 	var a := _asm(ws)
 	var h: AssemblyHorror = ws.get_node("AssemblyHorror")
 	GameState.owned[&"assembly_key"] = 1
-	GameState.owned[&"line_arm"] = 2
-	a.sync_arms()
+	GameState.owned[&"gofer"] = 2
+	ws.sync_gofers()
+	for i in 2:
+		ws.gofers[i].global_position = a.to_global(a.arrive_pos + Vector3.RIGHT * i)
 	GameState.stats[&"line_days"] = 5
 	GameState.day = 9
 	await _go_in(ws)
 	GameState.start_shift()
 	ws.player.rotation.y = PI / 2  # looking towards -X, down the line into the fog
-	for id in [&"line_stops", &"entry_horn", &"roll_call", &"arms_watch", &"tag_reads_you"]:
+	for id in [&"line_stops", &"entry_horn", &"pulse", &"arms_watch", &"bloom"]:
 		check(h.director.play(id), "%s runs in the Assembly" % id)
 	await _wait(0.3)
 	a.send()
 	await _wait(Assembly.ARRIVE_TIME + 1.5)
-	check(a.cars.any(func(c): return c is Car and is_instance_valid(c) and c.get_meta(&"name_tag", "") == "YOU"), "a car came in with YOU on its tag")
+	check(a.cars.any(func(c): return c is Car and is_instance_valid(c) and c.has_node("Prop") and c.get_node("Prop").is_in_group("bloom")), "the next aperture has grown")
 	ws.player.global_position = Vector3(0, 0.05, 5)
 	ws.sync_areas()
 	check(not h.director.play(&"line_stops"), "Assembly scares don't play in the Workshop")
@@ -500,7 +527,9 @@ func test_reveal() -> void:
 	GameState.quota_set_completed.emit(fi - 1)
 	await _wait(0.2)
 	check(GameState.flags.get("assembly.revealed", false), "finishing the second-to-last set plays the reveal")
-	await _wait(3.5)
+	check(get_tree().paused, "reveal pauses the line")
+	_asm(ws).finale.screen._close()
+	await _wait(1.5)
 	check(_asm(ws).line.is_processing(), "the line starts again after")
 	await _free(ws)
 
@@ -520,10 +549,20 @@ func test_employee_of_the_month() -> void:
 			GameState.bump_stat(StringName(t.stat), 1)
 	await get_tree().process_frame
 	check(Finale.ending_seen(&"employee"), "finishing the final set is Employee of the Month")
-	check(a.finale.screen.visible, "the credits roll over the game")
+	check(a.finale.screen.visible, "full ending visible")
 	check(GameState.current_quota().get("endless", false), "and a new obligation is on the board")
-	check(ws.player.input_enabled, "you keep working while they roll")
+	check(not ws.player.input_enabled and get_tree().paused, "final words stop play")
+	var left := GameState.shift_time_left
+	var screen := a.finale.screen
+	while screen._caption.visible:
+		screen._next_beat()
+	check(screen.is_showing and not screen._scroll,"epilogue precedes the credits")
+	await _wait(.3)
+	check(GameState.shift_time_left == left and get_tree().paused,"clock stays frozen during epilogue")
 	a.finale.screen.skip()
+	a.finale.screen._close()
+	await _wait(1.5)
+	check(not get_tree().paused and ws.player.input_enabled,"resume after credits")
 	await _free(ws)
 
 
@@ -531,16 +570,18 @@ func test_clock_out_ending() -> void:
 	var ws := await _workshop()
 	var a := _asm(ws)
 	GameState.quota_index = Finale.final_index()
+	GameState.quota_set_completed.emit(0)
 	a.finale._check_unlocks()
-	check(a.finale.auditor_clock == null, "no old clock without the time cards")
-	for c in get_tree().get_nodes_in_group(&"auditor_clues"):
+	check(a.finale.exit_seam == null,"sealed until all roots cut")
+	for c in get_tree().get_nodes_in_group(&"roots"):
 		c.interact(ws.player)
-	check(GameState.get_stat(&"clues_found") == a.finale.clue_areas().size(), "each card counts once")
-	check(a.finale.all_clues_found(), "all the cards are read")
+		c.interact(ws.player)
+	check(GameState.get_stat(&"roots_cut") == 8,"each cut counts once")
+	check(a.finale.all_roots_cut(),"every room disconnected")
 	a.finale._check_unlocks()
-	check(a.finale.auditor_clock != null, "the old clock appears at the end of the walkway")
-	check(a.finale.auditor_clock.get_hold_time() >= 2.0, "punching it backwards needs a long hold")
-	a.finale.auditor_clock.interact(ws.player)
+	check(a.finale.exit_seam != null,"exit at end of walkway")
+	check(a.finale.exit_seam.get_hold_time() >= 2.0, "escape needs a long hold")
+	a.finale.exit_seam.interact(ws.player)
 	await _wait(0.2)
 	check(Finale.ending_seen(&"clock_out") and a.finale.screen.is_showing, "Clock Out plays")
 	check(not ws.player.input_enabled, "the player waits for the ending")
@@ -569,10 +610,41 @@ func test_takeover_ending() -> void:
 			box = c
 	check(box != null, "the speaker box is on the line")
 	if box:
+		check(not a.send(box), "SEND cannot bypass the speaker scene")
 		for arm in a.arms:
 			arm.set_physics_process(false)
-		await _strip(box)
+		var player := ws.player
+		player.global_position = box.to_global(Vector3(2.1, 0.05, 0))
+		ws.sync_areas()
+		await _wait(0.3)
+		if a.finale.screen._caption.visible:
+			a.finale.screen._next_beat()
+		await _wait(1.5)
+		var coil: Part = box.parts[&"voice_coil"]
+		check(not coil.remaining_bolts()[0].is_workable(), "the cabinet still blocks the coil")
+		for id in [&"grille", &"cone", &"panel_left", &"panel_right", &"amplifier"]:
+			var part: Part = box.parts[id]
+			for bolt in part.remaining_bolts():
+				bolt.work(1.0)
+			part.queue_free()
+		await _wait(0.1)
+		# Aim and hold Use. Calling Bolt.work directly would bypass the player's lock checks.
+		for bolt in coil.remaining_bolts():
+			player.camera.look_at(bolt.global_position)
+			player._update_target()
+			check(player.get_target() == bolt, "the exposed coil bolt is reachable")
+			Input.action_press(&"use")
+			var duration := GameState.bolt_time(GameState.get_tool()) * bolt.work_factor()
+			player._update_work(duration * 0.5)
+			check(bolt.progress > 0 and not bolt.removed, "holding Use turns the coil bolt")
+			player._update_work(duration * 0.51)
+			Input.action_release(&"use")
+			check(bolt.removed, "the player can remove the coil bolt")
+			await _wait(0.1)
 		await _wait(2.5)
 		check(Finale.ending_seen(&"takeover"), "stripping it is the Hostile Takeover")
 	a.finale.screen.skip()
+	a.finale.screen._close()
+	await _wait(1.5)
+	check(not get_tree().paused and ws.player.input_enabled,"resume after credits")
 	await _free(ws)

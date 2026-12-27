@@ -15,7 +15,7 @@
 			"done_event": "bl_quota_2_done",
 			"tasks": [
 				{"stat": "owned.dual_ratchets", "target": 1, "label": "Buy the dual ratchets"},
-				{"stat": "owned.yard_gofer", "target": 1, "label": "Hire a Yard Gofer"},
+				{"stat": "owned.gofer", "target": 3, "label": "Own 3 Gofers in total"},
 				{"stat": "yard_crushed", "target": 4, "label": "Crush 4 yard shells"},
 				{"stat": "yard_earned", "target": 5000, "stretch": 6000, "stretch_event": "stretch_1", "label": "Earn ${target} in the yard"}
 			]
@@ -25,7 +25,7 @@
 			"done_event": "bl_quota_3_done",
 			"tasks": [
 				{"stat": "owned.flatbed_cart", "target": 1, "label": "Buy the flatbed cart"},
-				{"stat": "owned.yard_gofer", "target": 2, "label": "Run two Yard Gofers"},
+				{"stat": "owned.gofer", "target": 4, "label": "Own 4 Gofers in total"},
 				{"stat": "yard.engines", "target": 4, "stretch": 5, "stretch_event": "stretch_2", "label": "Deliver {target} yard engines"},
 				{"stat": "yard_earned", "target": 9000, "label": "Earn ${target} in the yard"}
 			]

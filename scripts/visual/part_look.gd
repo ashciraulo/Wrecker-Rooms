@@ -135,6 +135,9 @@ static func _car_def(part: Node) -> CarDef:
 ## Door glass shaped to the pillars around it, up to the roof. Leaves with the door.
 static func _door_window(part: Node3D, def: PartDef, color: Color) -> void:
 	var cd := _car_def(part)
+	# Leave both front windows open for the Assembly growth.
+	if cd and cd.id in [&"line_saloon",&"line_ute"] and def.position.x > 0:
+		return
 	var s := def.size
 	var x0 := def.position.x - s.x / 2 + 0.03
 	var x1 := def.position.x + s.x / 2 - 0.03

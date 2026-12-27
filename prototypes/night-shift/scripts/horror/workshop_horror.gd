@@ -1,0 +1,319 @@
+class_name WorkshopHorror
+extends Node3D
+## The Workshop's horror: sets up the director, the blackout, the clock-out threat (the
+## Overtime), the radio rule, and the area's ambient scares. Added by Workshop after the
+## room, props, player and ambience exist.
+##
+## Ambient scares escalate by day. Day 1 is nearly normal; the oddities pile up after.
+##   day 1+  radio skip, lights stutter, a bang on a roller door
+##   day 2+  a car horn from a stripped car, footsteps behind you, a part moved while you
+##           weren't looking, the Gofers stop and watch you, a PA line meant for someone else
+##   day 3+  the wall clock moves off 7:58, someone standing outside a high window
+
+const ENTRIES := [Vector3(-6, 0, -7.2), Vector3(0, 0, -7.2), Vector3(6, 0, -7.2)]
+const WINDOWS := [Vector3(-9.9, 3.45, -5), Vector3(-9.9, 3.45, -1), Vector3(-9.9, 3.45, 3),
+	Vector3(9.9, 3.45, -5), Vector3(9.9, 3.45, -1), Vector3(9.9, 3.45, 3)]
+const FOOTSTEP_SPOTS := [Vector3(-8.5, 0, -6.5), Vector3(8.5, 0, -6.5), Vector3(-8.5, 0, 5.5),
+	Vector3(0, 0, -7), Vector3(-3, 0, -6.8), Vector3(3, 0, -6.8)]
+
+var workshop: Node3D
+var director: HorrorDirector
+var blackout: Blackout
+var overtime: OvertimeThreat
+var radio_rule: RadioRule
+var radio: WorkshopRadio
+var _rng := RandomNumberGenerator.new()
+
+
+func _init(p_workshop: Node3D = null) -> void:
+	workshop = p_workshop
+	name = "Horror"
+
+
+func _ready() -> void:
+	_rng.randomize()
+	if workshop == null:
+		workshop = get_parent()
+	director = HorrorDirector.new()
+	director.name = "Director"
+	add_child(director)
+
+	blackout = Blackout.new()
+	blackout.name = "Blackout"
+	add_child(blackout)
+	_tag_lights()
+	blackout.collect(workshop)
+	blackout.add_emissive(Art.surface("window"))
+
+	var clock: Node3D = workshop.get_node_or_null("TimeClock")
+	if clock:
+		clock.add_to_group(&"time_clock")
+	overtime = OvertimeThreat.new()
+	overtime.name = "Overtime"
+	add_child(overtime)
+	overtime.setup(director, blackout, workshop.player, clock if clock else self)
+	for e in ENTRIES:
+		overtime.entries.append(e)
+
+	var ambience: WorkshopAmbience = workshop.get_node_or_null("Ambience")
+	radio = ambience.radio if ambience else null
+	if radio:
+		radio_rule = RadioRule.new()
+		add_child(radio_rule)
+		radio_rule.setup(radio, workshop.player)
+		for s in FOOTSTEP_SPOTS:
+			radio_rule.footstep_spots.append(s)
+		_rule_sign()
+
+	for s in FOOTSTEP_SPOTS:
+		director.register_spot(&"footsteps", s)
+	for w in WINDOWS:
+		director.register_spot(&"glimpse", w)
+	_register_events()
+
+	GameState.shift_started.connect(_on_shift_started)
+
+
+func _on_shift_started(day: int) -> void:
+	if day == 2:
+		later(3.0, func(): Prop.event("radio_rule_intro"))
+
+
+## Puts the ceiling lights in the blackout group, with their tubes and their hum.
+func _tag_lights() -> void:
+	var meshes: Array[MeshInstance3D] = []
+	for c in workshop.get_children():
+		if c is MeshInstance3D and c.position.y > 4.6 and c.position.y < 4.72:
+			meshes.append(c)
+	var buzzes: Array[AudioStreamPlayer3D] = []
+	var ambience := workshop.get_node_or_null("Ambience")
+	if ambience:
+		for c in ambience.get_children():
+			if c is AudioStreamPlayer3D and c.global_position.y > 4.0:
+				buzzes.append(c)
+	for c in workshop.get_children():
+		if c is OmniLight3D and c.position.y > 3.5:
+			c.add_to_group(&"area_lights")
+			var own_meshes := []
+			for m in meshes:
+				if Vector2(m.position.x, m.position.z).distance_to(Vector2(c.position.x, c.position.z)) < 0.5:
+					own_meshes.append(m)
+			c.set_meta(&"fixture_meshes", own_meshes)
+			var own_buzz := []
+			for b in buzzes:
+				if b.global_position.distance_to(c.global_position) < 1.2:
+					own_buzz.append(b)
+			c.set_meta(&"buzz", own_buzz)
+		elif c is OmniLight3D:
+			# The Chute's lamp goes too.
+			c.add_to_group(&"area_lights")
+
+
+## A printed notice taped above the radio. One Label3D per line (multi-line Label3D draws
+## stray glyphs in the Compatibility renderer).
+func _rule_sign() -> void:
+	var base := Vector3(9.97, 1.72, 0.95)
+	var rot := Vector3(0, -PI / 2, 0)
+	Art.quad(workshop, base, Vector2(0.58, 0.36), Greybox.mat(Color(0.93, 0.9, 0.8), 0.0, false), rot)
+	var lines := [["HOUSE RULE", 0.002, Color(0.7, 0.1, 0.08), 0.11], ["KEEP THE RADIO ON", 0.0017, Color(0.08, 0.08, 0.08), 0.03],
+		["It's for morale.", 0.0013, Color(0.25, 0.25, 0.25), -0.05], ["- Prop :)", 0.0013, Color(0.25, 0.25, 0.25), -0.11]]
+	for line in lines:
+		var l := Greybox.label(workshop, line[0], base + Vector3(-0.01, line[3], 0), line[1], line[2], 48)
+		l.rotation = rot
+
+
+# --- Ambient scares ---------------------------------------------------------------------
+
+func _register_events() -> void:
+	director.register_event(&"radio_skip", _radio_skip, 1.0, 1)
+	director.register_event(&"lights_stutter", _lights_stutter, 1.0, 1)
+	director.register_event(&"door_bang", _door_bang, 0.8, 1)
+	director.register_event(&"car_horn", _car_horn, 1.0, 2)
+	director.register_event(&"footsteps_behind", _footsteps_behind, 1.0, 2)
+	director.register_event(&"part_moved", _part_moved, 0.8, 2)
+	director.register_event(&"gofers_watch", _gofers_watch, 0.8, 2)
+	director.register_event(&"prop_wrong_channel", _prop_wrong_channel, 0.6, 2, 600.0)
+	director.register_event(&"wall_clock", _wall_clock, 0.6, 3, 400.0)
+	director.register_event(&"window_glimpse", _window_glimpse, 0.7, 3, 300.0)
+	# These all happen in the Workshop: skip them while the player is out in the Back Lot
+	# (BackLotHorror registers the yard's own).
+	for id in director.events:
+		var fn: Callable = director.events[id].fn
+		director.events[id].fn = func() -> bool: return _player_in_workshop() and fn.call()
+
+
+func _player_in_workshop() -> bool:
+	var p := _player()
+	return p != null and Workshop.area_id_at(p.global_position) == &"workshop"
+
+
+func _player() -> Node3D:
+	return workshop.player
+
+
+func _view_dot(pos: Vector3) -> float:
+	var p := _player()
+	if p == null or not ("camera" in p) or p.camera == null:
+		return 0.0
+	var cam: Camera3D = p.camera
+	return (-cam.global_basis.z).dot((pos - cam.global_position).normalized())
+
+
+func _radio_skip() -> bool:
+	if radio == null or not radio.is_on:
+		return false
+	radio.skip()
+	later(0.7, radio.skip)
+	return true
+
+
+func _lights_stutter() -> bool:
+	if blackout.is_dark:
+		return false
+	blackout.stutter(_rng.randf_range(0.8, 1.8))
+	Sfx.play_3d(&"pipe_tick", Vector3(0, 4.6, 0), -4.0, 0.7, 0.1)
+	return true
+
+
+func _door_bang() -> bool:
+	var door: Vector3 = ENTRIES.pick_random() + Vector3(0, 1.6, -0.6)
+	Sfx.play_3d(&"thump", door, 8.0, 0.55, 0.05)
+	Sfx.play_3d(&"door_rattle", door, 4.0, 0.9, 0.05)
+	var p := _player()
+	if p and p.global_position.distance_to(door) < 10.0 and p.has_method(&"add_shake"):
+		p.add_shake(0.25)
+	return true
+
+
+func _car_horn() -> bool:
+	# Only from a car whose battery is already out: it shouldn't be able to.
+	var best: Node3D = null
+	for c in workshop.cars:
+		if c == null or not is_instance_valid(c):
+			continue
+		if "parts" in c and c.parts.has(&"battery") and c.parts[&"battery"].attached:
+			continue
+		best = c
+	if best == null:
+		return false
+	var h := HorrorSounds.play(&"car_horn", best.global_position + Vector3.UP * 0.8, 0.0, _rng.randf_range(0.92, 1.0))
+	if h:
+		# Held a bit too long, then cut.
+		later(_rng.randf_range(0.5, 1.0), func(): if is_instance_valid(h): h.stop())
+	return true
+
+
+func _footsteps_behind() -> bool:
+	var p := _player()
+	if p == null:
+		return false
+	var steps := _rng.randi_range(3, 5)
+	for i in steps:
+		later(0.55 * i, func():
+			if p == null or not is_instance_valid(p):
+				return
+			var back: Vector3 = p.camera.global_basis.z if "camera" in p else Vector3.BACK
+			back.y = 0.0
+			var pos: Vector3 = p.global_position + back.normalized() * (3.5 - i * 0.4)
+			# They stop when you turn round.
+			if _view_dot(pos) < 0.3:
+				Sfx.play_3d(&"step", pos, -2.0, 0.8, 0.06))
+	return true
+
+
+func _part_moved() -> bool:
+	var p := _player()
+	for part in get_tree().get_nodes_in_group(&"loose_parts"):
+		if not is_instance_valid(part) or part.held or part.consumed or not workshop.is_ancestor_of(part):
+			continue
+		if _view_dot(part.global_position) > 0.2 or part.global_position.distance_to(p.global_position) < 4.0:
+			continue
+		# Stood up neatly in the middle of the aisle, somewhere you'll walk past.
+		var spot := Vector3(_rng.randf_range(-7.0, 7.0), 0.6, _rng.randf_range(0.8, 1.6))
+		if _view_dot(spot) > 0.2:
+			spot.x = -spot.x
+		part.global_position = spot
+		part.global_rotation = Vector3(0, _rng.randf() * TAU, 0)
+		if part is RigidBody3D:
+			part.linear_velocity = Vector3.ZERO
+			part.angular_velocity = Vector3.ZERO
+		return true
+	return false
+
+
+func _gofers_watch() -> bool:
+	var gofers := get_tree().get_nodes_in_group(&"gofers")
+	var p := _player()
+	if gofers.is_empty() or p == null:
+		return false
+	for g in gofers:
+		g.set_physics_process(false)
+		var flat := Vector3(p.global_position.x, g.global_position.y, p.global_position.z)
+		if flat.distance_to(g.global_position) > 0.1:
+			g.look_at(flat, Vector3.UP)
+	later(_rng.randf_range(3.0, 4.5), func():
+		for g in gofers:
+			if is_instance_valid(g):
+				g.set_physics_process(true))
+	return true
+
+
+func _prop_wrong_channel() -> bool:
+	if Prop.is_speaking():
+		return false
+	Prop.event_random("wrong_channel")
+	return true
+
+
+func _wall_clock() -> bool:
+	var wc: Label3D = workshop.get_node_or_null("WallClock")
+	if wc == null or wc.text != "7:58":
+		return false
+	if _view_dot(wc.global_position) > 0.5:
+		return false
+	wc.text = ["7:59", "3:33", "8:00", "0:00"].pick_random()
+	later(_rng.randf_range(20.0, 35.0), func():
+		if is_instance_valid(wc):
+			wc.text = "7:58")
+	return true
+
+
+func _window_glimpse() -> bool:
+	# A window at the edge of view, so it's there when you glance across.
+	var options: Array = []
+	for w in director.spots_of(&"glimpse"):
+		var d := _view_dot(w)
+		if d > 0.3 and d < 0.85:
+			options.append(w)
+	if options.is_empty():
+		return false
+	var w: Vector3 = options.pick_random()
+	var sil := Node3D.new()
+	sil.name = "Glimpse"
+	workshop.add_child(sil)
+	sil.position = w + Vector3(0.05 * signf(w.x), 0, 0)
+	var black := Greybox.mat(Color(0.015, 0.015, 0.015), 0.0, false)
+	Art.box(sil, Vector3(0, 0.55, 0), Vector3(0.06, 0.5, 0.3), black)   # shoulders
+	Art.box(sil, Vector3(0, 0.92, 0), Vector3(0.06, 0.24, 0.19), black)  # head
+	var tw := sil.create_tween()
+	tw.tween_interval(6.0)
+	tw.tween_callback(sil.queue_free)
+	# Gone the moment you look straight at it.
+	var watch := Timer.new()
+	watch.wait_time = 0.1
+	watch.autostart = true
+	sil.add_child(watch)
+	var seen := [0.0]
+	watch.timeout.connect(func():
+		if _view_dot(sil.global_position + Vector3.UP * 0.7) > 0.96:
+			seen[0] += 0.1
+			if seen[0] >= 0.3:
+				sil.queue_free())
+	return true
+
+
+## Runs fn after a delay, unless this node is gone by then.
+func later(seconds: float, fn: Callable) -> void:
+	var tw := create_tween()
+	tw.tween_interval(seconds)
+	tw.tween_callback(fn)

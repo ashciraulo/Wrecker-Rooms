@@ -26,7 +26,7 @@ func _setup() -> void:
 	rule.setup(quarters, workshop.player)
 	for p in [Vector3(-12.0, 0, -9.0), Vector3(12.0, 0, -9.0), Vector3(0, 0, -45.0)]:
 		add_entry(p)
-	GameState.shift_started.connect(func(day): quarters.set_headcount(2 + GameState.level(&"gofer"), 1 + day % 3))
+	GameState.shift_started.connect(func(day): quarters.set_headcount(2 + GameState.active_fleet_size(), 1 + day % 3))
 	if director == null:
 		return
 	for m in get_tree().get_nodes_in_group(&"glimpse_spots"):

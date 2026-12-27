@@ -7,7 +7,7 @@ extends Node3D
 ## Ambient scares escalate by day. Day 1 is nearly normal; the oddities pile up after.
 ##   day 1+  radio skip, lights stutter, a bang on a roller door
 ##   day 2+  a car horn from a stripped car, footsteps behind you, a part moved while you
-##           weren't looking, the Gofers stop and watch you, a PA line meant for someone else
+##           weren't looking, the Gofers stop and watch you
 ##   day 3+  the wall clock moves off 7:58, someone standing outside a high window
 ##
 ## The Overtime is seen on the floor too, from day 2, but never touches anyone during a
@@ -195,7 +195,6 @@ func _register_events() -> void:
 	director.register_event(&"footsteps_behind", _footsteps_behind, 1.0, 2)
 	director.register_event(&"part_moved", _part_moved, 0.8, 2)
 	director.register_event(&"gofers_watch", _gofers_watch, 0.8, 2)
-	director.register_event(&"prop_wrong_channel", _prop_wrong_channel, 0.6, 2, 600.0)
 	director.register_event(&"wall_clock", _wall_clock, 0.6, 3, 400.0)
 	director.register_event(&"window_glimpse", _window_glimpse, 0.7, 3, 300.0)
 	director.register_event(&"overtime_peek", func(): return _lurk(OvertimeLurker.Mode.PEEK), 1.6, 2, 90.0)
@@ -332,15 +331,8 @@ func _gofers_watch() -> bool:
 	return true
 
 
-func _prop_wrong_channel() -> bool:
-	if Prop.is_speaking():
-		return false
-	Prop.event_random("wrong_channel")
-	return true
-
-
 func _wall_clock() -> bool:
-	var wc: Label3D = workshop.get_node_or_null("WallClock")
+	var wc = workshop.get_node_or_null("WallClock")
 	if wc == null or wc.text != "7:58":
 		return false
 	if _view_dot(wc.global_position) > 0.5:

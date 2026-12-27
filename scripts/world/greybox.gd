@@ -81,12 +81,14 @@ static func solid(parent: Node3D, center: Vector3, size: Vector3, color: Color, 
 
 
 static func label(parent: Node3D, text: String, pos: Vector3, pixel_size: float = 0.01, color: Color = Color.WHITE, font_size: int = 32, max_width: float = 0.0) -> Label3D:
-	var l: Label3D = Label3D.new()
+	var l: Label3D
 	if max_width > 0.0:
 		var fl := FitLabel3D.new()
 		fl.max_width = max_width
 		fl.base_pixel_size = pixel_size
 		l = fl
+	else:
+		l = Label3D.new()
 	l.text = text
 	l.position = pos
 	l.pixel_size = pixel_size

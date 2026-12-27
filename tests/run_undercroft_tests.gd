@@ -29,6 +29,7 @@ func _run() -> void:
 		gs.reset()
 		failed_reasons.clear()
 		await call(t)
+	await get_tree().create_timer(1.5).timeout
 	print("\n%d undercroft checks, %d failed" % [checks, failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -190,10 +191,10 @@ func test_shop_gating() -> void:
 	check(not gs.shop_items().has(key), "not offered before then")
 	gs.quota_index = first
 	check(gs.shop_items().has(key), "offered from then")
-	for id in [&"torch_battery", &"under_gofer", &"lift_line"]:
+	for id in [&"torch_battery", &"lift_line"]:
 		check(not gs.shop_items().any(func(i): return i.id == id), "%s needs the key first" % id)
 	gs.owned[&"undercroft_key"] = 1
-	for id in [&"torch_battery", &"under_gofer", &"lift_line"]:
+	for id in [&"torch_battery", &"lift_line"]:
 		check(gs.shop_items().any(func(i): return i.id == id), "%s is offered once you have the key" % id)
 
 
@@ -211,8 +212,8 @@ func test_area_built() -> void:
 	check(u.find_children("*", "Chute", true, false).is_empty() and u.find_children("*", "TimeClock", true, false).is_empty(), "no Chute or clock down here: everything goes back to the Workshop")
 	check(u.layout.chargers.size() == UndercroftLayout.CHARGERS.size(), "the chargers are on the pillars")
 	check(u.torch != null and u.torch.beam != null, "the torch is on the player's camera")
-	check(u.get_node_or_null("AuditorClue_undercroft") is AuditorClue, "the Auditor left a time card down here")
-	for id in [&"under_gofer", &"lift_line"]:
+	check(u.get_node_or_null("Root_undercroft") is RootKnot, "root in the Deep")
+	for id in [&"gofer", &"lift_line"]:
 		check(gs.get_item(id).automation, "%s counts as automation" % id)
 	await _free(ws)
 
@@ -482,7 +483,7 @@ func test_scares() -> void:
 	var h: WorkshopHorror = ws.get_node("Horror")
 	var uh: UndercroftHorror = ws.get_node("UndercroftHorror")
 	gs.start_shift()
-	for id in [&"under_glimpse", &"sodium_stutter", &"headlights", &"follow_steps", &"part_dragged", &"pipe_knock"]:
+	for id in [&"sodium_stutter", &"headlights", &"follow_steps", &"part_dragged", &"pipe_knock"]:
 		check(h.director.events.has(id), "%s is registered" % id)
 	check(h.director.play(&"pipe_knock"), "a knock in the pipes plays down here")
 	check(h.director.play(&"sodium_stutter"), "a sodium bank stutters")

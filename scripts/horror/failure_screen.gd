@@ -28,6 +28,7 @@ var reason: Label
 var cost: Label
 var prop_line: Label
 var caption_label: Label
+var _caption_fade: Tween
 
 
 func _ready() -> void:
@@ -69,7 +70,10 @@ func _ready() -> void:
 func caption(text: String, seconds := 3.0) -> void:
 	visible = true
 	caption_label.text = "[ %s ]" % text
+	if _caption_fade and _caption_fade.is_valid():
+		_caption_fade.kill()
 	var tw := caption_label.create_tween()
+	_caption_fade = tw
 	tw.tween_property(caption_label, "modulate:a", 1.0, 0.2)
 	tw.tween_interval(seconds)
 	tw.tween_property(caption_label, "modulate:a", 0.0, 0.6)

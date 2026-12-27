@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"back_lot_key"
+display_name = "Back Lot key"
+price = 440
+description = "The key to the door behind the parts shelf. More room, bigger cars. Staff discount applied."
+max_level = 1
+price_growth = 1.0
+requires = &""
+min_quota = 5

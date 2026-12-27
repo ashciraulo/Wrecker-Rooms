@@ -1,0 +1,135 @@
+{
+	"sets": [
+		{
+			"title": "TARGETS",
+			"done_event": "bl_quota_1_done",
+			"tasks": [
+				{
+					"stat": "owned.back_lot_key",
+					"target": 1,
+					"label": "Open the Back Lot"
+				},
+				{
+					"stat": "yard.cats",
+					"target": 1,
+					"label": "Deliver a catalytic converter"
+				},
+				{
+					"stat": "yard_earned",
+					"target": 1600,
+					"label": "Earn ${target} in the yard"
+				}
+			]
+		},
+		{
+			"title": "TARGETS",
+			"done_event": "bl_quota_2_done",
+			"tasks": [
+				{
+					"stat": "owned.dual_ratchets",
+					"target": 1,
+					"label": "Buy the dual ratchets"
+				},
+				{
+					"stat": "owned.yard_gofer",
+					"target": 1,
+					"label": "Hire a Yard Gofer"
+				},
+				{
+					"stat": "yard_crushed",
+					"target": 4,
+					"label": "Crush {target} yard shells"
+				},
+				{
+					"stat": "yard_earned",
+					"target": 5100,
+					"stretch": 5508,
+					"stretch_event": "stretch_1",
+					"label": "Earn ${target} in the yard"
+				},
+				{
+					"stat": "owned.forks",
+					"target": 1,
+					"label": "Fit Gofer lifting forks"
+				}
+			]
+		},
+		{
+			"title": "STRETCH TARGETS",
+			"done_event": "bl_quota_3_done",
+			"tasks": [
+				{
+					"stat": "owned.flatbed_cart",
+					"target": 1,
+					"label": "Buy the flatbed cart"
+				},
+				{
+					"stat": "owned.yard_gofer",
+					"target": 2,
+					"label": "Run two Yard Gofers"
+				},
+				{
+					"stat": "yard.engines",
+					"target": 5,
+					"stretch": 6,
+					"stretch_event": "stretch_2",
+					"label": "Deliver {target} yard engines"
+				},
+				{
+					"stat": "yard_earned",
+					"target": 9000,
+					"label": "Earn ${target} in the yard"
+				}
+			]
+		},
+		{
+			"title": "STRETCH TARGETS",
+			"done_event": "bl_quota_4_done",
+			"tasks": [
+				{
+					"stat": "owned.yard_crane",
+					"target": 1,
+					"label": "Buy crane priority"
+				},
+				{
+					"stat": "owned.yard_gofer",
+					"target": 3,
+					"label": "Run three Yard Gofers"
+				},
+				{
+					"stat": "yard.cats",
+					"target": 13,
+					"label": "Deliver {target} catalytic converters"
+				},
+				{
+					"stat": "yard_earned",
+					"target": 13700,
+					"label": "Earn ${target} in the yard"
+				}
+			]
+		},
+		{
+			"title": "STRETCH TARGETS",
+			"done_event": "bl_quota_5_done",
+			"tasks": [
+				{
+					"stat": "yard_crushed",
+					"target": 16,
+					"label": "Crush {target} yard shells"
+				},
+				{
+					"stat": "yard.engines",
+					"target": 14,
+					"label": "Deliver {target} yard engines"
+				},
+				{
+					"stat": "yard_earned",
+					"target": 14500,
+					"stretch": 15660,
+					"stretch_event": "stretch_3",
+					"label": "Earn ${target} in the yard"
+				}
+			]
+		}
+	]
+}

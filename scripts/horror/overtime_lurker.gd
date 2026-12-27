@@ -28,7 +28,7 @@ enum Mode { PEEK, STAND, CROSS, CHARGE }
 ## Head-on: how close to the centre of view counts as looking at it.
 const SEEN_DOT := 0.93
 ## Seconds of being looked at before it reacts.
-const SEEN_HOLD := 0.3
+const SEEN_HOLD := 0.65
 ## Closer than this and it goes whether or not you've looked.
 const TOO_CLOSE := 3.5
 const CHARGE_SPEED := 9.5
@@ -36,8 +36,8 @@ const CHARGE_SPEED := 9.5
 const CHARGE_STOP := 1.4
 const CROSS_SPEED := 0.9
 ## Seconds before the first cue, then between cues, while it waits to be noticed.
-const FIRST_CUE := Vector2(1.0, 2.2)
-const CUE_GAP := Vector2(4.0, 6.5)
+const FIRST_CUE := Vector2(0.45, 1.0)
+const CUE_GAP := Vector2(2.8, 4.0)
 const CUES := [&"flicker", &"knock", &"drop", &"tap", &"spanner", &"gofers", &"creak"]
 ## How far it walks between cover, shortest first.
 const CROSS_LENGTHS := [2.4, 3.2, 4.0, 4.8, 5.6, 6.4]
@@ -103,6 +103,8 @@ func begin(p_mode: Mode) -> bool:
 	figure.name = "Figure"
 	add_child(figure)
 	figure.appear(spot, _cam_pos())
+	if cues_enabled and mode != Mode.CHARGE:
+		ScareSpot.draw_attention(self, _cam_pos(), spot)
 	_cue_timer = rng.randf_range(FIRST_CUE.x, FIRST_CUE.y)
 	match mode:
 		Mode.PEEK:
@@ -121,8 +123,9 @@ func begin(p_mode: Mode) -> bool:
 		Mode.CHARGE:
 			life = 16.0
 			# Something behind you: make the player turn round.
-			Sfx.play_3d(&"ratchet_click", spot + Vector3.UP * 1.2, 2.0, 0.5, 0.05)
-			Sfx.play_3d(&"step", spot, 4.0, 0.55, 0.05)
+			Sfx.focus_sighting()
+			Sfx.sighting(&"ratchet_click", spot + Vector3.UP * 1.2, 2.0, 0.5, 0.05)
+			Sfx.sighting(&"step", spot, 4.0, 0.55, 0.05)
 	return true
 
 
@@ -144,6 +147,13 @@ func find_spot(m: Mode) -> Dictionary:
 		x += grid_step
 	if options.is_empty():
 		return {}
+	if m != Mode.CHARGE:
+		var heading := -player.global_basis.z
+		var edge := options.filter(func(o):
+			var offset: Vector3 = o.pos - player.global_position
+			return heading.dot(offset.normalized()) > 0.62)
+		if not edge.is_empty():
+			return edge.pick_random()
 	return options[rng.randi() % options.size()]
 
 
@@ -151,13 +161,15 @@ func _try_spot(m: Mode, p: Vector3, cam: Vector3, fwd: Vector3) -> Dictionary:
 	var flat := Vector2(p.x - player.global_position.x, p.z - player.global_position.z)
 	var d := flat.length()
 	var head := p + Vector3.UP * 2.1
-	var dot := fwd.dot((head - cam).normalized())
+	# Looking down at a wheel shouldn't disqualify a whole room.
+	var direction := fwd if m == Mode.CHARGE else -player.global_basis.z
+	var dot := direction.dot((head - cam).normalized())
 	match m:
 		Mode.PEEK:
 			if d < 5.0 or d > 14.0 or dot < -0.4 or dot > 0.8:
 				return {}
 		Mode.STAND:
-			if d < 8.0 or d > 16.0 or dot < 0.2 or dot > 0.85:
+			if d < 8.0 or d > 16.0 or dot < 0.2 or dot > 0.93:
 				return {}
 		Mode.CROSS:
 			if d < 6.0 or d > 15.0 or dot < 0.3 or dot > 0.9:
@@ -171,6 +183,11 @@ func _try_spot(m: Mode, p: Vector3, cam: Vector3, fwd: Vector3) -> Dictionary:
 		Mode.PEEK:
 			# Hidden from the hips to the chest; only the head shows, leaning out or over.
 			if _clear(cam, p + Vector3.UP * 0.8) or _clear(cam, p + Vector3.UP * 1.3):
+				return {}
+			if _clear(cam, head):
+				return {"pos": p, "lean": Vector3.ZERO}
+			# Only lean around cover within arm's reach, never a distant obstruction.
+			if _clear(p + Vector3.UP * 1.3, p + Vector3.UP * 1.3 + (cam-p).normalized()*1.25):
 				return {}
 			var side := Vector3(-(p - cam).z, 0, (p - cam).x).normalized()
 			for lean in [side * 0.45, -side * 0.45, Vector3.ZERO]:
@@ -304,6 +321,11 @@ func _process(delta: float) -> void:
 	if director and (not director.threats.is_empty() or director.has_failed or not GameState.shift_active or GameState.shift_time_left <= 0.0):
 		_end(&"cancelled")
 		return
+	if mode == Mode.PEEK and lean_side.length() > .01 and state in [&"waiting",&"staring"]:
+		if _clear(_cam_pos(), figure.global_position + Vector3.UP * 1.3):
+			lean_side = Vector3.ZERO
+			figure.set_lean(0)
+			mode = Mode.STAND
 	match state:
 		&"waiting":
 			_wait(delta)
@@ -474,6 +496,7 @@ func _cross(delta: float) -> void:
 ## A slight lurch as it walks, and its footsteps.
 func _lurch(step: float, stride: float, volume_db: float) -> void:
 	_step_dist += step
+	figure.stride(step)
 	figure.set_lean(sin(_step_dist * 2.4) * 0.05)
 	if _step_dist >= stride:
 		_step_dist -= stride
@@ -495,6 +518,8 @@ func _end(how: StringName) -> void:
 ## more often than not, because it's the one you can see from anywhere.
 func play_cue(id: StringName = &"") -> StringName:
 	var pool: Array = CUES.duplicate()
+	if cues_played.is_empty() and id == &"":
+		pool.erase(&"knock")  # The opening knock is still ringing.
 	if not cues_played.is_empty():
 		pool.erase(cues_played[-1])
 	if id == &"":
@@ -509,6 +534,8 @@ func play_cue(id: StringName = &"") -> StringName:
 		if pool.is_empty():
 			_run_cue(id)
 			break
+	if id not in [&"flicker", &"gofers"]:
+		Sfx.focus_sighting(1.55 if id == &"tap" else .95)
 	cues_played.append(id)
 	return id
 
@@ -522,25 +549,24 @@ func _run_cue(id: StringName) -> bool:
 		&"flicker":
 			return _flicker_nearest_light()
 		&"knock":
-			# Three slow knocks on metal, right where it is.
-			for i in 3:
-				_later(i * 0.42, func(): if figure: Sfx.play_3d(&"distant_knock", _cue_pos(), 6.0, 0.8, 0.04))
+			# One recorded pattern already contains all three strikes.
+			Sfx.sighting(&"sighting_knock", _cue_pos(), 1.0, 1.02, 0.02)
 			return true
 		&"drop":
-			Sfx.play_3d(&"clang", _cue_pos(), 4.0, 0.85, 0.08)
-			_later(0.35, func(): if figure: Sfx.play_3d(&"bolt_clink", _cue_pos() - Vector3.UP * 0.9, 2.0, 0.9, 0.1))
-			_later(0.7, func(): if figure: Sfx.play_3d(&"bolt_clink", _cue_pos() - Vector3.UP * 0.9, -2.0, 1.1, 0.1))
+			Sfx.sighting(&"clang", _cue_pos(), 4.0, 0.85, 0.08)
+			_later(0.35, func(): if figure: Sfx.sighting(&"bolt_clink", _cue_pos() - Vector3.UP * 0.9, 2.0, 0.9, 0.1))
+			_later(0.7, func(): if figure: Sfx.sighting(&"bolt_clink", _cue_pos() - Vector3.UP * 0.9, -2.0, 1.1, 0.1))
 			return true
 		&"tap":
 			for i in 4:
-				_later(i * 0.5, func(): if figure: Sfx.play_3d(&"ratchet_click", _cue_pos() + Vector3.UP * 0.6, 4.0, 0.55, 0.02))
+				_later(i * 0.5, func(): if figure: Sfx.sighting(&"ratchet_click", _cue_pos() + Vector3.UP * 0.6, 4.0, 0.55, 0.02))
 			return true
 		&"spanner":
-			Sfx.play_3d(&"spanner_turn", _cue_pos(), 4.0, 0.7, 0.05)
-			_later(0.8, func(): if figure: Sfx.play_3d(&"spanner_turn", _cue_pos(), 4.0, 0.65, 0.05))
+			Sfx.sighting(&"spanner_turn", _cue_pos(), 4.0, 0.7, 0.05)
+			_later(0.8, func(): if figure: Sfx.sighting(&"spanner_turn", _cue_pos(), 4.0, 0.65, 0.05))
 			return true
 		&"creak":
-			Sfx.play_3d(&"building_creak", _cue_pos() + Vector3.UP, 6.0, 0.8, 0.05)
+			Sfx.sighting(&"building_creak", _cue_pos() + Vector3.UP, 6.0, 0.8, 0.05)
 			return true
 		&"gofers":
 			return _gofers_stare()

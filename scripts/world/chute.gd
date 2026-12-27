@@ -10,6 +10,8 @@ const STEEL_DARK := Color(0.22, 0.23, 0.23)
 var intake: Area3D
 var display: Label3D
 var mouth: Node3D
+var swallowed := false
+
 
 
 func _ready() -> void:
@@ -65,6 +67,18 @@ func _ready() -> void:
 	add_child(mouth)
 
 
+func transform_intake() -> void:
+	if swallowed:
+		return
+	swallowed = true
+	# Keep the hopper's physical rim. Its mouth and sensor share the new gum line.
+	for mesh in find_children("*","MeshInstance3D",true,false):
+		mesh.hide()
+	display.hide()
+	mouth.position = Vector3(0,1.08,.69)
+	intake.set_deferred("position", Vector3(0,.85,.69))
+
+
 func _on_body_entered(body: Node) -> void:
 	if body is Part and not body.attached and not body.held:
 		consume(body)
@@ -94,7 +108,7 @@ func consume(part: Part) -> void:
 	part.collision_mask = 0
 	var tw := part.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(part, "global_position", global_position + global_basis * Vector3(0, -0.4, 0.65), 0.45).set_ease(Tween.EASE_IN)
+	tw.tween_property(part, "global_position", global_position + global_basis * Vector3(0, .46 if swallowed else -.4, .69), 0.45).set_ease(Tween.EASE_IN)
 	tw.tween_property(part, "scale", Vector3.ONE * 0.2, 0.45).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(part.queue_free)
 

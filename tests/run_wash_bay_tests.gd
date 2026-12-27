@@ -125,10 +125,10 @@ func test_shop_gating() -> void:
 	check(not ids.has(&"angle_grinder") and not ids.has(&"wash_gofer"), "Wash Bay items wait for the key")
 	gs.owned[&"wash_bay_key"] = 1
 	ids = gs.shop_items().map(func(i): return i.id)
-	check(ids.has(&"angle_grinder") and ids.has(&"wash_gofer"), "Wash Bay items show with the key")
+	check(ids.has(&"angle_grinder") and gs.can_fit("Wreck"), "Wash Bay items show with the key")
 	gs.quota_index = first + 1
 	ids = gs.shop_items().map(func(i): return i.id)
-	check(ids.has(&"rattle_gun") and ids.has(&"wash_arm"), "the rattle gun and arms come with the second set")
+	check(ids.has(&"rattle_gun") and not ids.has(&"wash_arm"), "rattle gun unlocks without stationary arms")
 
 
 # --- The area ---------------------------------------------------------------------------
@@ -238,21 +238,34 @@ func test_rattle_gun_chains() -> void:
 func test_arms() -> void:
 	var ws := await _in_wash(Vector3(0, 0.1, 8))
 	var wb := _wash(ws)
-	gs.owned[&"wash_arm"] = 2
-	wb.sync_arms()
-	check(wb.arms.size() == 2, "two arms")
-	for arm in wb.arms:
-		check(wb.lane_at(arm.global_position) == -1, "%s stands on the walkway, out of the lane" % arm.name)
-		check(not wb.is_inside_car_footprint(arm.global_position), "%s is clear of the cars" % arm.name)
+	gs.owned[&"gofer"] = 2
+	gs.owned[&"wash_bay_key"] = 1
+	gs.owned[&"angle_grinder"] = 1
+	gs.cash = 2400
+	ws.sync_gofers()
+	check(gs.fit(0, "Wreck") and gs.fit(1, "Wreck"), "both can specialise alike")
 	gs.start_shift()
-	var arm: WreckerArm = wb.arms[1]
-	var car: Car = wb.cars[1]
-	for i in 400:
-		if car.parts.is_empty():
-			break
-		arm._physics_process(WreckerArm.bolt_time() * 2.6)
-	check(car.parts.is_empty(), "an arm strips a rusted car too")
-	check(gs.get_stat(&"arm_bolts") >= car.def.total_bolts(), "arm bolts counted")
+	var a := ws.gofers[0]
+	var b := ws.gofers[1]
+	a._find_work()
+	b._find_work()
+	check(is_instance_valid(a._car) and a._car == b._car and a._dock != b._dock,"share a car at distinct docks")
+	var car := a._car
+	if is_instance_valid(car):
+		check(car in wb.cars,"priority goes to latest floor")
+		for unit in [a,b]:
+			unit._path.clear()
+			unit.global_position = unit._dock
+			unit._strip(.01)
+		check(a._bolt != null and b._bolt != null and a._bolt != b._bolt,"distinct bolts on one car")
+		b._leave_car()
+		check(b._path.is_empty(),"wait beside the next car instead of returning home")
+		for i in 2000:
+			if car.parts.is_empty():
+				break
+			a._physics_process(.15 if not a._path.is_empty() else 12.0)
+		check(car.parts.is_empty(),"mobile wrecker can clear a rusted vehicle")
+		check(gs.get_stat(&"arm_bolts") >= car.def.total_bolts(),"bolt credit")
 	await _free(ws)
 
 
@@ -276,29 +289,10 @@ func test_gofer_route() -> void:
 func test_notes() -> void:
 	var ws := await _in_wash(Vector3(0, 0.1, 8))
 	var wb := _wash(ws)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 3
-	var note: WorkerNote = null
-	for i in 40:
-		note = WorkerNote.maybe_place(wb.cars[1], rng)
-		if note:
-			break
-	check(note != null, "notes turn up in Wash Bay cars")
-	var idx := note.index
-	check(not note.is_corrected() and note.lines() == WorkerNote.NOTES[idx].text, "the first read is the worker's own words")
-	note.interact(ws.player)
-	await get_tree().process_frame
-	check(gs.get_stat(&"notes_read") == 1 and gs.flags.get("note.%d.read" % idx, false), "reading counts")
-	check(get_tree().root.get_node_or_null("NoteReader") != null, "the note shows on screen")
-	var again := WorkerNote.new()
-	again.index = idx
-	wb.cars[1].add_child(again)
-	check(again.is_corrected() and again.lines() == WorkerNote.NOTES[idx].prop, "found again, Prop has corrected it")
-	again.interact(ws.player)
-	check(gs.get_stat(&"notes_read") == 1, "a corrected note doesn't count twice")
-	var r := get_tree().root.get_node_or_null("NoteReader")
-	if r:
-		r.queue_free()
+	check(not wb.cars.is_empty(),"wash cars still spawn")
+	for c in wb.cars:
+		if c:
+			check(not c.has_node("WorkerNote"),"no correspondence in the wash")
 	await _free(ws)
 
 
@@ -309,8 +303,11 @@ func test_save_roundtrip() -> void:
 	var wb := _wash(ws)
 	gs.owned[&"back_lot_key"] = 1
 	gs.owned[&"wash_bay_key"] = 1
-	gs.owned[&"wash_arm"] = 2
-	wb.sync_arms()
+	gs.owned[&"gofer"] = 2
+	ws.sync_gofers()
+	gs.cash = 2400
+	gs.fit(0, "Heavy")
+	gs.fit(1, "Wreck")
 	var car: Car = wb.cars[1]
 	var kind := car.def.id
 	for b in car.parts[&"front_bumper"].remaining_bolts():
@@ -324,7 +321,7 @@ func test_save_roundtrip() -> void:
 	var wb2 := _wash(ws2)
 	check(wb2.cars[1].def.id == kind, "bay 2 keeps its car type")
 	check(not wb2.cars[1].has_part(&"front_bumper"), "removed parts stay removed")
-	check(wb2.arms.size() == 2, "arms come back")
+	check(ws2.gofers.size()==2 and ws2.gofers[0].role=="Heavy" and ws2.gofers[1].role=="Wreck", "individual roles come back")
 	check(wb2.player_inside and ws2.world_environment().environment == wb2.env, "loading in the Wash Bay puts you back there, with its sky")
 	await _free(ws2)
 	GameState.delete_save(path)
@@ -391,7 +388,7 @@ func test_scares() -> void:
 	var h: WorkshopHorror = ws.get_node("Horror")
 	ws.player.rotation.y = 0.0
 	gs.day = 3
-	for id in [&"brushes_turn", &"false_alarm", &"pool_ripple", &"echo_steps", &"wash_glimpse"]:
+	for id in [&"brushes_turn", &"false_alarm", &"pool_ripple", &"echo_steps"]:
 		check(h.director.events.has(id), "%s is registered" % id)
 	check(h.director.play(&"brushes_turn"), "brushes turn")
 	check(h.director.play(&"false_alarm"), "a false alarm")

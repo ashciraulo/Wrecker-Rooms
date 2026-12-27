@@ -88,6 +88,7 @@ func crush() -> void:
 	is_crushed = true
 	Sfx.play_3d(&"crush", global_position + Vector3.UP, 0.0)
 	GameState.add_cash(def.shell_value)
+	Playtest.journal.event("crush",{"model":def.id,"value":def.shell_value})
 	GameState.bump_stat(&"crushed")
 	Greybox.float_text(get_parent(), "+$%d" % def.shell_value, global_position + Vector3.UP * 1.6)
 	Prop.event("first_crush")

@@ -256,8 +256,17 @@ func _cut_doorway(area: Node3D, door: Vector3, out: Vector3, thick: float) -> vo
 	var hole := AABB(lo, hi - lo)
 	var meshes: Array = []
 	_collect_boxes(area, hole, meshes)
+	# A tiled wall has two meshes sharing its collider. Split both before
+	# detaching the parent so the upper and lower wall retain their transforms.
+	var originals := {}
 	for mi in meshes:
+		var body := mi.get_parent() as StaticBody3D
+		if body != null and not _box_of(body).is_empty():
+			originals[body] = true
 		_split(mi, hole, lat)
+	for body in originals:
+		body.get_parent().remove_child(body)
+		body.queue_free()
 
 
 func _collect_boxes(node: Node, hole: AABB, out: Array) -> void:
@@ -323,10 +332,7 @@ func _split(mi: MeshInstance3D, hole: AABB, lat: int) -> void:
 				vis.cast_shadow = mi.cast_shadow
 		else:
 			made.cast_shadow = mi.cast_shadow
-	if solid:
-		body.get_parent().remove_child(body)
-		body.queue_free()
-	else:
+	if not solid:
 		mi.get_parent().remove_child(mi)
 		mi.queue_free()
 

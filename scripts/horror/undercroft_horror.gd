@@ -3,7 +3,7 @@ extends AreaHorror
 ## The Undercroft's horror, on top of the shared director, blackout and Overtime. Adds:
 ##   - the area's rule, TorchRule: never let your torch die in an unlit section
 ##   - the Overtime down here: it comes up the ramp or out of the dark rows
-##   - car park scares: the Auditor at the edge of the torch beam, a sodium bank stuttering,
+##   - car park scares: a sodium bank stuttering,
 ##     headlights flashing in an empty car, footsteps that stop a beat after you do, a loose
 ##     part dragged off into the dark (Prop charges you for it on the payslip), a knock in
 ##     the pipes
@@ -38,11 +38,6 @@ func _setup() -> void:
 	_rule_sign()
 	GameState.shift_started.connect(func(_d): scattered = 0)
 	GameState.quota_set_completed.connect(_on_quota_set_completed)
-	if director:
-		for m in get_tree().get_nodes_in_group(&"glimpse_spots"):
-			if undercroft.is_ancestor_of(m):
-				director.register_spot(&"under_glimpse", m.global_position)
-	register(&"under_glimpse", _beam_glimpse, 1.2, 1, 200.0)
 	register(&"sodium_stutter", _sodium_stutter, 0.9, 1)
 	register(&"headlights", _headlights, 0.8, 1)
 	register(&"follow_steps", _start_follow_steps, 1.0, 1)
@@ -77,64 +72,6 @@ func _process(delta: float) -> void:
 
 
 # --- Scares ----------------------------------------------------------------------------------
-
-## The Auditor, standing in the dark right at the edge of where the torch reaches. It's gone
-## when you put the beam on it, or step towards it.
-func _beam_glimpse() -> bool:
-	if not _in_area() or not undercroft.torch.is_on:
-		return false
-	var p := _player()
-	var options: Array = []
-	var near = ScareSpot.near_view(p, &"undercroft", 8.0, 18.0, 0.5, 0.93, _rng, func(q: Vector3) -> bool: return undercroft.is_dark_point(q))
-	if near != null:
-		options.append(near)
-	for s in ([] if near != null else director.spots_of(&"under_glimpse")):
-		var d := _view_dot(s + Vector3.UP)
-		var dist: float = s.distance_to(p.global_position)
-		if d > 0.5 and d < 0.93 and dist > 8.0 and dist < 22.0 and undercroft.is_dark_point(s):
-			options.append(s)
-	if options.is_empty():
-		return false
-	var at: Vector3 = options.pick_random()
-	var fig := _silhouette(at)
-	var start := p.global_position
-	var watch := Timer.new()
-	watch.wait_time = 0.1
-	watch.autostart = true
-	fig.add_child(watch)
-	var seen := [0.0, 0.0]
-	watch.timeout.connect(func():
-		if not is_instance_valid(p):
-			fig.queue_free()
-			return
-		seen[1] += 0.1
-		if _view_dot(fig.global_position + Vector3.UP * 1.3) > 0.97:
-			seen[0] += 0.1
-		if seen[0] >= 0.3 or p.global_position.distance_to(start) > 2.5 or seen[1] > 8.0:
-			Sfx.play_3d(&"step", fig.global_position, -6.0, 0.6, 0.05)
-			fig.queue_free())
-	return true
-
-
-func _silhouette(at: Vector3) -> Node3D:
-	var p := _player()
-	var fig := Node3D.new()
-	fig.name = "UnderGlimpse"
-	undercroft.add_child(fig)
-	fig.global_position = at
-	var flat := Vector3(p.global_position.x, at.y, p.global_position.z)
-	if flat.distance_to(at) > 0.1:
-		fig.look_at(flat, Vector3.UP)
-	var black := Greybox.mat(Color(0.02, 0.02, 0.022), 0.0, false)
-	Art.box(fig, Vector3(0, 1.05, 0), Vector3(0.46, 1.1, 0.24), black)
-	Art.box(fig, Vector3(0, 1.82, 0), Vector3(0.25, 0.3, 0.23), black)
-	for sx in [-0.13, 0.13]:
-		Art.box(fig, Vector3(sx, 0.25, 0), Vector3(0.11, 0.5, 0.11), black)
-		Art.box(fig, Vector3(sx * 2.2, 0.9, 0), Vector3(0.09, 1.05, 0.09), black)
-	# A lanyard: the same one you wear.
-	Art.box(fig, Vector3(0, 1.3, -0.13), Vector3(0.08, 0.11, 0.01), Greybox.mat(Color(0.85, 0.82, 0.7), 0.3, false))
-	return fig
-
 
 ## A lit section's lamps stutter, as if thinking about going out.
 func _sodium_stutter() -> bool:

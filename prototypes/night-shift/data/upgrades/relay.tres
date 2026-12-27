@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"relay"
+display_name = "Freight warp"
+description = "Gofers beam parts straight to the Workshop Chute. Press V to send your own load."
+price = 9000
+requires = &"forks"
+min_area = "wash_bay"
+max_level = 1
+price_growth = 1.4

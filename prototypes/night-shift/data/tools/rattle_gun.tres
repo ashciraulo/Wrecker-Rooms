@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ToolDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/tool_def.gd" id="1_tool"]
+
+[resource]
+script = ExtResource("1_tool")
+id = &"rattle_gun"
+display_name = "Rattle gun"
+tier = 5
+speed = 6.0
+bolts_at_once = 1
+chains = true
+price = 22000
+description = "A cordless impact gun. Six times faster per bolt, and keep the trigger held: it moves on to the part's next bolt by itself."
+color = Color(0.85, 0.62, 0.1, 1)
+min_quota = 11
+requires = &"wash_bay_key"

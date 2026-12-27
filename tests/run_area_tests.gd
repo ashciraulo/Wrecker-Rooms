@@ -244,10 +244,10 @@ func test_arm_strips_and_crushes() -> void:
 func test_gofer_interface() -> void:
 	var ws := await _workshop()
 	var a := _with_area(ws)
-	gs.owned[&"test_gofer"] = 2
+	gs.owned[&"gofer"] = 2
 	gs.owned[&"gofer_speed"] = 3
 	ws.sync_gofers()
-	var mine := ws.gofers.filter(func(g): return g.home_area == &"wash_bay")
+	var mine := ws.gofers
 	check(mine.size() == 2, "a Gofer per level, working the area first")
 	var g: Gofer = mine[0]
 	check(ws.owns_point(g.home), "every Gofer parks in the Workshop")
@@ -285,7 +285,8 @@ func test_gofer_interface() -> void:
 	check(gs.get_stat(&"test.panels") >= 1, "area category stats count")
 	check(p.global_position.distance_to(ws.chute.global_position) < 4.0 or not is_instance_valid(p) or p.consumed, "it went down the Workshop's Chute")
 	# With the warp upgrade, the next part goes straight down the Chute from the area.
-	gs.owned[&"gofer_warp"] = 1
+	for bot in mine:
+		bot.configure(0, "Warp")
 	var q: Part = car.parts[&"rear_bumper"] if car.parts.has(&"rear_bumper") else car.parts[&"bonnet"]
 	for b in q.remaining_bolts():
 		b.work(1.0)
@@ -295,7 +296,7 @@ func test_gofer_interface() -> void:
 	var before: int = gs.get_stat(&"gofer_warps")
 	for i in 6000:
 		await get_tree().physics_frame
-		if gs.get_stat(&"gofer_warps") > before and (q.consumed or not is_instance_valid(q)):
+		if gs.get_stat(&"gofer_warps") > before and (not is_instance_valid(q) or q.consumed):
 			break
 	check(gs.get_stat(&"gofer_warps") > before, "a Gofer warped a part")
 	check(not is_instance_valid(q) or q.consumed, "and it went down the Chute")

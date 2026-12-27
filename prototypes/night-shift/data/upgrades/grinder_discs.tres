@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"grinder_discs"
+display_name = "Grinder discs"
+price = 4000
+description = "Better cutting discs. Each level takes a quarter off the extra time a rusted bolt costs."
+max_level = 3
+price_growth = 1.8
+requires = &"angle_grinder"
+min_quota = 11

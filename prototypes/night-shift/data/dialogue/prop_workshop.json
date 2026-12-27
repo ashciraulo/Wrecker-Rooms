@@ -1,0 +1,112 @@
+{
+	"_comment": "Prop's PA lines for the Workshop. Each key is an event; lines play in order. Text only for now.",
+	"intro": [
+		"You’re early. The clock says 7:58 again.",
+		"Press E at the clock. Turn around and hold the left mouse button on a bolt.",
+		"There’s one Chute, here in the Workshop. Anything you find comes back here.",
+		"All six doors are on this floor. I counted them twice."
+	],
+	"first_bolt": [
+		"Lefty loosey! You're a natural."
+	],
+	"first_part": [
+		"Listen to that. Beautiful."
+	],
+	"first_deposit": [
+		"Ooh. Thank you. That one was... great. Great work."
+	],
+	"blocked_hint": [
+		"Some parts hide behind others. Bonnet before the battery, bumper before the radiator. You'll learn."
+	],
+	"first_crush": [
+		"Into the crusher. Waste not. A fresh one's on its way."
+	],
+	"first_engine": [
+		"A whole engine. For me? You shouldn't have.",
+		"You should, actually. Do that again."
+	],
+	"bought_dual_spanners": [
+		"Two hands, two bolts. Efficiency is a kind of love."
+	],
+	"bought_ratchet": [
+		"A ratchet! Now we're cooking. Don't thank me. Thank the work."
+	],
+	"bought_engine_hoist": [
+		"Engines are where the real money is. Lift with your legs."
+	],
+	"clock": [
+		"Punched in. 7:58. Right on time, as always."
+	],
+	"idle": [
+		"Everything okay over there? Just checking in. No pressure.",
+		"The cars won't strip themselves. Not yet, anyway."
+	],
+	"quota_1_done": [
+		"Look at you! Goals smashed. I knew I picked right.",
+		"Here's a few more. The doors open once we hit target."
+	],
+	"quota_2_done": [
+		"You're doing so well. Just a little stretch goal now.",
+		"I've called them targets. Sounds more exciting, doesn't it?"
+	],
+	"quota_3_done": [
+		"That's target! Almost. The numbers just need to settle.",
+		"While they do, I've put some new things in the catalogue. A trolley. Some help. I think of everything."
+	],
+	"quota_4_done": [
+		"Have you noticed how quiet it is when you stop? I haven't. You never stop. Good.",
+		"Let's get another Gofer running. They don't talk back. You'll like that."
+	],
+	"quota_5_done": [
+		"Look at that. The whole place humming. You did this. We did this.",
+		"There's a door behind the parts shelf. The key's in the catalogue. Staff discount, because I like you."
+	],
+	"bought_sack_trolley": [
+		"Four hands! Well, a trolley. Close enough."
+	],
+	"bought_gofer": [
+		"Say hello to your Gofer. It doesn't need breaks. Something to aspire to."
+	],
+	"bought_gofer_speed": [
+		"Faster motors. They'll be grateful. They can't be, but they would be."
+	],
+	"first_gofer_delivery": [
+		"See? Teamwork."
+	],
+	"time_up": [
+		"That's time! Clock out, please. Don't keep the clock waiting.",
+		"Shift's over. The clock is by the board. You know where it is.",
+		"Time. Clock out. Now would be lovely."
+	],
+	"clocked_out": [
+		"Lovely work today. Same time tomorrow? It's always the same time.",
+		"Good shift. Have a look in the catalogue. Treat yourself. Treat the business.",
+		"Off the clock! Well. Nobody is ever really off the clock."
+	],
+	"used_coffee": [
+		"Coffee! Fresh pot. Well, fresh enough."
+	],
+	"used_overdrive": [
+		"Overdrive. Look at them go. Little legs. Little wheels."
+	],
+	"radio_rule_intro": [
+		"One house rule, since you're staying with us. Keep the radio on.",
+		"It's for morale. Mine. If it ever goes quiet, switch it back on. Quickly, please."
+	],
+	"radio_first_outage": [
+		"Oh dear. The radio. Could you get that? I don't like it quiet in here. Neither will you."
+	],
+	"radio_back": [
+		"Much better.",
+		"There we go. Nobody heard a thing.",
+		"Thank you. Let's keep it that way."
+	],
+	"overtime_first": [
+		"Don't stay late. I mean that kindly. The workshop isn't ours after hours."
+	],
+	"wrong_channel": [
+		"...no, that one's still working. Leave it in bay two. Oh. Sorry, wrong channel.",
+		"Has anyone seen Dale? Dale's card is still in the rack. ...Ignore me.",
+		"Night crew, you're on in five. ...That wasn't for you."
+	]
+}

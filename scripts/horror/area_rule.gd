@@ -102,6 +102,8 @@ func _process(delta: float) -> void:
 	if GameState.shift_time_left < end_margin * 0.5:
 		_schedule.clear()
 		return
+	if director and director.threats.has(&"floor_drop"):
+		return
 	if Prop.is_speaking() or not _can_trigger():
 		return
 	_schedule.pop_front()

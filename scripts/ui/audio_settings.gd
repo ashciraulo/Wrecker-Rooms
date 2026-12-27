@@ -32,7 +32,7 @@ func _ready() -> void:
 		s.drag_ended.connect(func(_changed): if bus != &"Master": Sfx.play_2d(_preview_id(bus), -6.0, 1.0, bus))
 		h.add_child(s)
 	var babble := CheckBox.new()
-	babble.text = "Prop murmurs while talking"
+	babble.text = "PA murmur"
 	babble.button_pressed = Sfx.prop_babble
 	babble.add_theme_font_size_override("font_size", 11)
 	babble.toggled.connect(Sfx.set_prop_babble)

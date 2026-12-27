@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PowerupDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/powerup_def.gd" id="1_pw"]
+
+[resource]
+script = ExtResource("1_pw")
+id = &"coffee"
+display_name = "Coffee"
+action = &"powerup_1"
+key_label = "R"
+base_duration = 30.0
+duration_per_level = 15.0
+base_strength = 1.5
+strength_per_level = 0.25

@@ -248,6 +248,24 @@ func test_turntables() -> void:
 	sr._process(2.0)
 	sr._process(2.0)
 	check(absf(car.rotation.y - yaw1) < 0.001, "it stops once someone starts on it")
+	gs.owned[&"engine_hoist"] = 1
+	gs.owned[&"flatbed_cart"] = 1
+	var def := ws.car_def(&"hatchback")
+	var engine := Part.create(def.get_part(&"engine"),Color.GRAY,def.id)
+	ws.add_child(engine)
+	engine.make_loose()
+	var pl := ws.player
+	pl.global_position = car.global_position + Vector3(0,-.09,3.65)
+	pl.rotation.y = 0
+	for frame in 12:
+		await get_tree().physics_frame
+	gs.start_shift()
+	check(pl.pick_up(engine) and pl.carry_speed_factor() <= .6, "holding engine blocks jump")
+	Input.action_press(&"move_forward")
+	for frame in 36:
+		await get_tree().physics_frame
+	Input.action_release(&"move_forward")
+	check(pl.global_position.y > .12 and pl.is_on_floor(), "walk onto real plinth carrying engine, y %f" % pl.global_position.y)
 	await _free(ws)
 
 

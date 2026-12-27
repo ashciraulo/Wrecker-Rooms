@@ -1,0 +1,128 @@
+{
+	"sets": [
+		{
+			"title": "TARGETS (REVISED)",
+			"done_event": "wash_quota_1_done",
+			"tasks": [
+				{
+					"stat": "owned.wash_bay_key",
+					"target": 1,
+					"label": "Open the Wash Bay"
+				},
+				{
+					"stat": "owned.angle_grinder",
+					"target": 1,
+					"label": "Buy the angle grinder"
+				},
+				{
+					"stat": "rust_cut",
+					"target": 20,
+					"label": "Cut 20 rusted bolts"
+				},
+				{
+					"stat": "wash_earned",
+					"target": 12000,
+					"label": "Earn ${target} in the Wash Bay"
+				}
+			]
+		},
+		{
+			"title": "TARGETS (REVISED)",
+			"done_event": "wash_quota_2_done",
+			"tasks": [
+				{
+					"stat": "owned.wash_gofer",
+					"target": 1,
+					"label": "Hire a Wash Bay Gofer"
+				},
+				{
+					"stat": "wash_crushed",
+					"target": 6,
+					"label": "Crush {target} Wash Bay shells"
+				},
+				{
+					"stat": "wash_earned",
+					"target": 35000,
+					"stretch": 37800,
+					"stretch_event": "wash_stretch_1",
+					"label": "Earn ${target} in the Wash Bay"
+				},
+				{
+					"stat": "owned.relay",
+					"target": 1,
+					"label": "Install freight warp"
+				}
+			]
+		},
+		{
+			"title": "OBLIGATIONS",
+			"done_event": "wash_quota_3_done",
+			"tasks": [
+				{
+					"stat": "owned.rattle_gun",
+					"target": 1,
+					"label": "Buy the rattle gun"
+				},
+				{
+					"stat": "owned.wash_arm",
+					"target": 1,
+					"label": "Install a wrecker arm"
+				},
+				{
+					"stat": "wash.engines",
+					"target": 8,
+					"label": "Deliver 8 Wash Bay engines"
+				},
+				{
+					"stat": "wash_earned",
+					"target": 75000,
+					"label": "Earn ${target} in the Wash Bay"
+				}
+			]
+		},
+		{
+			"title": "OBLIGATIONS",
+			"done_event": "wash_quota_4_done",
+			"tasks": [
+				{
+					"stat": "owned.wash_arm",
+					"target": 3,
+					"label": "Run four wrecker arms"
+				},
+				{
+					"stat": "wash.cats",
+					"target": 14,
+					"label": "Deliver {target} catalytic converters"
+				},
+				{
+					"stat": "wash_earned",
+					"target": 115000,
+					"stretch": 124200,
+					"stretch_event": "wash_stretch_2",
+					"label": "Earn ${target} in the Wash Bay"
+				}
+			]
+		},
+		{
+			"title": "OBLIGATIONS",
+			"done_event": "wash_quota_5_done",
+			"tasks": [
+				{
+					"stat": "wash_crushed",
+					"target": 22,
+					"label": "Crush {target} Wash Bay shells"
+				},
+				{
+					"stat": "arm_bolts",
+					"target": 300,
+					"label": "Arms remove {target} bolts"
+				},
+				{
+					"stat": "wash_earned",
+					"target": 148000,
+					"label": "Earn ${target} in the Wash Bay"
+				}
+			]
+		}
+	]
+}

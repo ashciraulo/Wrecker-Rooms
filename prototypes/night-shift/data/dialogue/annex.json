@@ -1,0 +1,44 @@
+{
+  "enter_records": [
+    "Your file is at the far counters. If you reach the same cabinet twice, keep walking."
+  ],
+  "enter_departures": [
+    "There is one passenger still to board. Each car has their name on the keys."
+  ],
+  "repeat_records": [
+    "I moved the cabinets so you would never be far from your desk."
+  ],
+  "repeat_departures": [
+    "Your connecting service has been replaced by this one."
+  ],
+  "records_stamp_1": [
+    "I remember that signature. You were so pleased to start."
+  ],
+  "records_stamp_2": [
+    "That was the copy we keep in case you change your mind."
+  ],
+  "records_stamp_3": [
+    "Date of termination. Leave that blank."
+  ],
+  "departures_stamp_1": [
+    "We found your bags. We put them back in the boot."
+  ],
+  "departures_stamp_2": [
+    "The person already in your seat has your badge."
+  ],
+  "departures_stamp_3": [
+    "Last call. You are needed in Assembly."
+  ],
+  "bought_relay": [
+    "Press V to send a load home. Keep your fingers clear of the seam."
+  ],
+  "long_hall": [
+    "You\u2019re looking for the exit. That\u2019s on tomorrow\u2019s floor."
+  ],
+  "records_done_4": [
+    "The ink is still wet. Departures is through door 06 in the Workshop."
+  ],
+  "departures_done_4": [
+    "Your service is ready. Workshop door 07, the Assembly."
+  ]
+}

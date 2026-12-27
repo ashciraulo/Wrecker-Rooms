@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"assembly_key"
+display_name = "The Assembly"
+price = 350000
+description = "On the Workshop wall of numbered doors. All freight returns to the Workshop."
+max_level = 1
+price_growth = 1.0
+requires = &"departures_key"
+min_area = "assembly"

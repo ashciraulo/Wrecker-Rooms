@@ -1,0 +1,39 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Wrecker Rooms | Design decisions</title>
+<style>body{background:#171814;color:#e7e2d4;font:17px/1.55 system-ui;margin:5vh auto;max-width:790px;padding:1em}h1,h2,b,small{color:#ffc250}h1{margin:0}h2{margin-top:2em;font-size:1.3em}label{border-top:1px solid #554d38;display:flex;padding:16px 10px;gap:14px;cursor:pointer}label:has(:checked){background:#333321}input{width:21px;height:21px;flex:none;accent-color:#ffc250}footer{background:#23231bf5;padding:14px;position:sticky;bottom:0}button{background:#ffc250;color:#151515;padding:12px;border:0;font:bold 15px system-ui;cursor:pointer;margin-right:15px}textarea{background:#24251f;color:white;box-sizing:border-box;width:100%;padding:12px;font:inherit}</style>
+<small>WRECKER ROOMS &nbsp; / &nbsp; DESIGN REVIEW &nbsp; 04</small><h1>Which ideas should return?</h1>
+<p>Compare the eight-area game with the original handover and earlier prototypes. Check a replacement to change the current game. Check an addition to include it alongside the existing design. Empty boxes keep things as they are. Your requested fixes and mobile Gofers are already included.</p>
+<h2>Replacements</h2>
+<label><input type=checkbox id="R1"><span><b>R1 &nbsp; Shift structure.</b> Replace repeated timed shifts and daily resets with one continuous working day. Progress through signed orders and take breaks whenever the intake is closed.</span></label>
+<label><input type=checkbox id="R2"><span><b>R2 &nbsp; Car supply.</b> Replace automatic refills with finite batches behind a shutter. Later the player can automate acceptance and still stop it at any time.</span></label>
+<label><input type=checkbox id="R3"><span><b>R3 &nbsp; Progression.</b> Replace fixed quota sequences with a choice of two contracts from three offers. Keep at least one untimed and pay base salvage even if a rush bonus expires.</span></label>
+<label><input type=checkbox id="R4"><span><b>R4 &nbsp; Opening.</b> Replace the three-bay start with two cars, a shutter and a visible exit latch. Clearing the first lot briefly opens the exit before the PA requests one more customer.</span></label>
+<label><input type=checkbox id="R5"><span><b>R5 &nbsp; Campaign map.</b> Replace the eight locations with Receiving, Fleet Service, Returns, Productivity, Staff Parking and Dispatch. This sacrifices the current eight-area pacing target. The story additions below can use the existing rooms instead.</span></label>
+<label><input type=checkbox id="R6"><span><b>R6 &nbsp; Supervisor.</b> Replace Prop’s separate management role with Relief, a presence that needs a worker to accept orders to keep the building alive. Rewrite PA lines and the reason the shift repeats.</span></label>
+<label><input type=checkbox id="R7"><span><b>R7 &nbsp; Scare consequences.</b> Replace lethal pursuit by the Overtime with nonlethal sightings. The optional figure can vanish when missed. Other safety rules can still fail a shift.</span></label>
+<label><input type=checkbox id="R8"><span><b>R8 &nbsp; Carrying.</b> Replace visible held physics objects with a trolley load indicator and nearby pickup on E. Keep the single Workshop deposit.</span></label>
+<label><input type=checkbox id="R9"><span><b>R9 &nbsp; Right mouse.</b> Replace throwing with a preview of compatible parts and their dependencies. Move throwing to a separate binding if retained.</span></label>
+<label><input type=checkbox id="R10"><span><b>R10 &nbsp; Clock Out.</b> Replace the all-time-cards gate and backward punch with closing intake, clearing pending work and returning your badge. Your own car is intact outside.</span></label>
+<label><input type=checkbox id="R11"><span><b>R11 &nbsp; Endless mode.</b> Replace automatic Employee of the Month overtime with a signed promotion. The camera cuts to a new hire hearing your voice over the PA. Preserve a pre-choice save and keep Hostile Takeover available.</span></label>
+<h2>Additions that can coexist with the current game</h2>
+<label><input type=checkbox id="A1"><span><b>A1 &nbsp; Fleet dispatch.</b> Give the player an orders screen with a destination, current job and idle reason for each Gofer. Allow nearest, high value or finish-shell priorities.</span></label>
+<label><input type=checkbox id="A2"><span><b>A2 &nbsp; Two-stop routes.</b> Let a player place a pickup zone and a return waypoint for selected couriers. Keep automatic routing as the default.</span></label>
+<label><input type=checkbox id="A3"><span><b>A3 &nbsp; Recovery tray.</b> Send unreachable cargo to a marked tray for pickup. Only the Workshop Chute pays for it.</span></label>
+<label><input type=checkbox id="A4"><span><b>A4 &nbsp; Complete-car bonus.</b> Pay a separate bonus for returning every eligible part from one vehicle. Track what is still missing in a manifest.</span></label>
+<label><input type=checkbox id="A5"><span><b>A5 &nbsp; Special orders.</b> Offer optional matched pairs, intact components and rush jobs alongside normal quotas.</span></label>
+<label><input type=checkbox id="A6"><span><b>A6 &nbsp; Accessible tools.</b> Add a hold-or-toggle option for unbolting with a clear cancel action.</span></label>
+<label><input type=checkbox id="A7"><span><b>A7 &nbsp; Fleet Service in the Back Lot.</b> Four cars have the same dent. A receipt shows a new order signed in your name while you worked.</span></label>
+<label><input type=checkbox id="A8"><span><b>A8 &nbsp; Lost property.</b> A warm ring turns up in different cars. Sending a punch card through lost property removes a name from the roster.</span></label>
+<label><input type=checkbox id="A9"><span><b>A9 &nbsp; Productivity in the Wash Bay.</b> A mobile wrecker copies the timing of your own spanner strokes. A maintenance docket ties its work to your badge.</span></label>
+<label><input type=checkbox id="A10"><span><b>A10 &nbsp; Staff Parking in the Undercroft.</b> Show your own red hatchback progressively stripped. Your keychain and a stack of old badges reveal how long you have worked here.</span></label>
+<label><input type=checkbox id="A11"><span><b>A11 &nbsp; Dispatch in Assembly.</b> Add upside-down parking bays overhead and a ceiling that inhales when the line stops.</span></label>
+<label><input type=checkbox id="A12"><span><b>A12 &nbsp; Quiet scares.</b> A clock ticks only while tools are silent, a third spanner answers a pair, or a mirror shows an office behind a blank wall.</span></label>
+<label><input type=checkbox id="A13"><span><b>A13 &nbsp; Local pacing log.</b> Record time per area, hauling time, first purchases, idle machines and exit times for playtesting. Keep everything local.</span></label>
+<h2>Notes and exceptions</h2><textarea id=notes rows=5 placeholder="Refer to the numbered ideas here." aria-label="Notes"></textarea>
+<footer><button id=save>Download decisions</button><output></output></footer>
+<script>
+const inputs=Array.from(document.querySelectorAll('input')), notes=document.querySelector('textarea'), key='wrReview04'
+try{let d=JSON.parse(localStorage.getItem(key));if(d){inputs.forEach(i=>i.checked=d.ids.includes(i.id));notes.value=d.notes}}catch{}
+function update(){let ids=inputs.filter(i=>i.checked).map(i=>i.id);document.querySelector('output').value=ids.length+' of '+inputs.length+' selected';try{localStorage.setItem(key,JSON.stringify({ids,notes:notes.value}))}catch{}}
+document.addEventListener('input',update);update()
+document.querySelector('button').onclick=()=>{let txt=inputs.map(i=>(i.id[0]=='R'?(i.checked?'REPLACE':'KEEP'):(i.checked?'ADD':'SKIP'))+'  '+i.parentNode.innerText.trim()).join('\n\n');let a=document.createElement('a');a.download='Wrecker-Rooms-decisions.txt';a.href=URL.createObjectURL(new Blob([txt+'\n\nNotes\n'+notes.value],{type:'text/plain'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+</script></html>

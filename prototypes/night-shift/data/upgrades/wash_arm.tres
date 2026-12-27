@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"wash_arm"
+display_name = "Wrecker arm"
+price = 4500
+description = "A robot arm on a Wash Bay car. It unbolts the car by itself, slowly, and sends the shell to the crusher. One per bay, nine bays."
+max_level = 9
+price_growth = 1.35
+requires = &"wash_bay_key"
+min_quota = 11
+automation = true

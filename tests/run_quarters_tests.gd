@@ -26,7 +26,10 @@ func _run() -> void:
 		gs.reset()
 		failed_reasons.clear()
 		await call(t)
+	await get_tree().create_timer(1.5).timeout
 	print("\n%d checks, %d failed" % [checks, failures])
+	# Let pending audio playback and SceneTree timers finish before teardown.
+	await get_tree().create_timer(2.0, true, false, true).timeout
 	get_tree().quit(1 if failures > 0 else 0)
 
 
@@ -186,7 +189,7 @@ func test_magnet() -> void:
 
 
 func test_roll_call_pass() -> void:
-	var ws := await _in_quarters(Vector3(0.3, 0.1, 13.0))
+	var ws := await _in_quarters(Vector3(0.90, 0.1, 13.90))
 	var rule := _rule(ws)
 	gs.start_shift()
 	rule.start_roll_call()

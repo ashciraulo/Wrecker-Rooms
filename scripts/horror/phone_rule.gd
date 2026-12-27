@@ -28,7 +28,7 @@ var _inside_time := 0.0
 func _init() -> void:
 	name = "PhoneRule"
 	reason_id = &"phone"
-	fail_text = "The phone rang and rang. Prop was only checking in. Prop is still checking."
+	fail_text = "You let it ring too long."
 	first_day = 1
 	min_delay = 50.0
 	end_margin = 40.0

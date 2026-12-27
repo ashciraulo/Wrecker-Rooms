@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ToolDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/tool_def.gd" id="1_tool"]
+
+[resource]
+script = ExtResource("1_tool")
+id = &"dual_rattle_guns"
+display_name = "Dual rattle guns"
+tier = 6
+speed = 6.0
+bolts_at_once = 2
+chains = true
+price = 300000
+description = "A rattle gun in each hand. Two bolts at once, six times faster, and each one runs on to the next. The last tool you'll ever need."
+color = Color(0.2, 0.22, 0.25, 1)
+requires = &"rattle_gun"
+min_area = "assembly"

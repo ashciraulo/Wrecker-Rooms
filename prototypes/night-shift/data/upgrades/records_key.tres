@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"records_key"
+display_name = "Records key"
+description = "Door 05. Check the three file counters beyond the cars."
+price = 180000
+requires = &"undercroft_key"
+min_area = "records"
+max_level = 1
+price_growth = 1.4

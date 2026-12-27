@@ -32,9 +32,9 @@
 			"done_event": "wash_quota_2_done",
 			"tasks": [
 				{
-					"stat": "owned.wash_gofer",
-					"target": 1,
-					"label": "Hire a Wash Bay Gofer"
+					"stat": "owned.gofer",
+					"target": 5,
+					"label": "Own 5 Gofers in total"
 				},
 				{
 					"stat": "wash_crushed",
@@ -60,9 +60,9 @@
 					"label": "Buy the rattle gun"
 				},
 				{
-					"stat": "owned.wash_arm",
+					"stat": "sockets",
 					"target": 1,
-					"label": "Install a wrecker arm"
+					"label": "Fit 1 Gofer in Fleet"
 				},
 				{
 					"stat": "wash.engines",
@@ -81,9 +81,9 @@
 			"done_event": "wash_quota_4_done",
 			"tasks": [
 				{
-					"stat": "owned.wash_arm",
+					"stat": "sockets",
 					"target": 2,
-					"label": "Run two wrecker arms"
+					"label": "Fit 2 Gofers in Fleet"
 				},
 				{
 					"stat": "wash.cats",
@@ -109,9 +109,9 @@
 					"label": "Crush 34 Wash Bay shells"
 				},
 				{
-					"stat": "arm_bolts",
-					"target": 500,
-					"label": "Arms remove 500 bolts"
+					"stat": "wash.engines",
+					"target": 20,
+					"label": "Return 20 Wash Bay engines"
 				},
 				{
 					"stat": "wash_earned",

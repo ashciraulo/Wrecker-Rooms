@@ -96,6 +96,8 @@ func restore(fade := 1.2) -> void:
 	for i in lights.size():
 		var l: Light3D = lights[i]
 		_tween.parallel().tween_callback(func():
+			if not is_instance_valid(l) or not l.is_inside_tree():
+				return
 			_set_light(l, true)
 			Sfx.play_3d(&"pipe_tick", l.global_position, -10.0, 1.4, 0.2)).set_delay(fade * i / maxf(lights.size(), 1))
 	_tween.tween_callback(func(): restored.emit())
@@ -143,7 +145,7 @@ func _set_light(l: Light3D, on: bool) -> void:
 				m.set_meta(&"lit_material", m.material_override)
 			m.material_override = m.get_meta(&"lit_material") if on else _dark_tube
 	for b in l.get_meta(&"buzz", []):
-		if is_instance_valid(b) and b.stream:
+		if is_instance_valid(b) and b.is_inside_tree() and b.stream:
 			if on and not b.playing:
 				b.play(randf() * b.stream.get_length())
 			elif not on:

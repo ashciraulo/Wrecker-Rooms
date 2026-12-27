@@ -117,6 +117,19 @@ static func box(parent: Node3D, center: Vector3, size: Vector3, material: Materi
 
 
 ## A static box with collision on the world layer.
+# One collider and separate upper and lower meshes. No hidden wall face behind tiles.
+static func banded(parent: Node3D, center: Vector3, size: Vector3, wall: Material, tile: Material, height: float) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = Greybox.LAYER_WORLD
+	body.collision_mask = 0
+	body.position = center
+	parent.add_child(body)
+	Greybox.box_shape(body, Vector3.ZERO, size)
+	box(body, Vector3.UP * height * .5, Vector3(size.x, size.y-height, size.z), wall)
+	box(body, Vector3.DOWN * (size.y-height) * .5, Vector3(size.x, height, size.z), tile)
+	return body
+
+
 static func solid(parent: Node3D, center: Vector3, size: Vector3, material: Material) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.collision_layer = Greybox.LAYER_WORLD

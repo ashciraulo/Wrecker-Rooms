@@ -154,9 +154,9 @@ func _build_shell() -> void:
 	# North and south walls.
 	# North and south walls; the north one has the doorway to the Workshop's hallway, at the
 	# back of the stairwell.
-	_solid(Vector3(0, CEIL / 2, HALF.y + t / 2), Vector3(2.0 * HALF.x + 2.0 * t, CEIL, t), mat("wall"))
+	Art.banded(root, Vector3(0, CEIL / 2, HALF.y + t / 2), Vector3(2.0 * HALF.x + 2.0 * t, CEIL, t), mat("wall"), Art.make("wall_scuffs", Color(0.25, 0.24, 0.22), {"scale": 1.25, "world": true, "mask": true}), 1.0)
 	for span in _north_spans(-HALF.x - t, HALF.x + t):
-		_solid(Vector3((span.x + span.y) / 2, CEIL / 2, -HALF.y - t / 2), Vector3(span.y - span.x, CEIL, t), mat("wall"))
+		Art.banded(root, Vector3((span.x + span.y) / 2, CEIL / 2, -HALF.y - t / 2), Vector3(span.y - span.x, CEIL, t), mat("wall"), Art.make("wall_scuffs", Color(0.25, 0.24, 0.22), {"scale": 1.25, "world": true, "mask": true}), 1.0)
 	_solid(Vector3(STAIRS.x, (AreaDoor.DOORWAY_H + CEIL) / 2, -HALF.y - t / 2), Vector3(AreaDoor.DOORWAY_W, CEIL - AreaDoor.DOORWAY_H, t), mat("wall"))
 	# West wall, whole.
 	_solid(Vector3(-HALF.x - t / 2, CEIL / 2, 0), Vector3(t, CEIL, 2.0 * HALF.y), mat("wall"))
@@ -175,8 +175,6 @@ func _build_shell() -> void:
 			spans = _north_spans(-HALF.x, HALF.x)
 		for span in spans:
 			var cx := (span.x + span.y) / 2
-			var band := Art.box(root, Vector3(cx, 0.5, z), Vector3(span.y - span.x, 1.0, 0.02), Art.make("wall_scuffs", Color(0.25, 0.24, 0.22), {"scale": 1.25, "world": true, "mask": true}))
-			band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			Art.box(root, Vector3(cx, 1.02, z), Vector3(span.y - span.x, 0.06, 0.025), mat("yellow"))
 	# Ducts and a pipe run along the ceiling.
 	for z in [-9.5, 9.5]:

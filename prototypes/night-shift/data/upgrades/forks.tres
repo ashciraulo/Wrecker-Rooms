@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"forks"
+display_name = "Gofer lifting forks"
+description = "All crews can now lift engines and other heavy cargo."
+price = 600
+requires = &"gofer"
+min_area = "back_lot"
+max_level = 1
+price_growth = 1.4

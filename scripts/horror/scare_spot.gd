@@ -1,9 +1,6 @@
 class_name ScareSpot
 extends RefCounted
-## Finds a spot for a sighting near the player, at the edge of their view, instead of a
-## hand-placed spot at the far end of a big room (Ash's playtest, 2026-12-17: in the big
-## areas the Auditor was lurking where nobody had any reason to look). The spot is in the
-## given area, on its floor, with room to stand, and in plain sight from the player's eyes.
+## Sightings need a clear line of sight and room to stand.
 
 
 ## A floor point (world) `min_d`..`max_d` metres from the player, off to the side of where
@@ -61,3 +58,24 @@ static func _fits(space: PhysicsDirectSpaceState3D, p: Vector3) -> bool:
 static func _clear(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> bool:
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Greybox.LAYER_WORLD))
 	return hit.is_empty() or (hit.position as Vector3).distance_to(to) < 0.2
+
+# A brief pool of light behind the silhouette gives the eye a destination.
+static func draw_attention(host: Node3D, eye: Vector3, point: Vector3) -> void:
+	var away := point - eye
+	away.y = 0
+	var lamp := OmniLight3D.new()
+	host.add_child(lamp)
+	lamp.global_position = point + away.normalized() * 1.1 + Vector3.UP * 1.65
+	lamp.light_color = Color("b5d6cb")
+	lamp.omni_range = 4.0
+	lamp.light_energy = 0
+	Sfx.focus_sighting()
+	# Dry panel strikes carry the rhythm on small speakers. Keep the rumble underneath.
+	Sfx.sighting(&"sighting_knock", lamp.global_position, 3.0, 1.05, 0.02)
+	Sfx.sighting(&"distant_knock", lamp.global_position, -10.0, 1.04, 0.02)
+	var tw := lamp.create_tween()
+	tw.tween_property(lamp, "light_energy", 2.6, 0.28)
+	tw.tween_property(lamp, "light_energy", 0.55, 0.54)
+	tw.tween_property(lamp, "light_energy", 2.1, 0.42)
+	tw.tween_property(lamp, "light_energy", 0.0, 3.6)
+	tw.tween_callback(lamp.queue_free)

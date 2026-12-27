@@ -1,0 +1,124 @@
+{
+	"sets": [
+		{
+			"title": "GOALS",
+			"done_event": "quota_1_done",
+			"tasks": [
+				{
+					"stat": "removed.wheels",
+					"target": 4,
+					"label": "Take off 4 wheels"
+				},
+				{
+					"stat": "earned",
+					"target": 60,
+					"label": "Deliver $60 of parts"
+				},
+				{
+					"stat": "removed.doors",
+					"target": 1,
+					"label": "Strip a door"
+				}
+			]
+		},
+		{
+			"title": "GOALS",
+			"done_event": "quota_2_done",
+			"tasks": [
+				{
+					"stat": "owned.dual_spanners",
+					"target": 1,
+					"label": "Buy the dual spanners"
+				},
+				{
+					"stat": "crushed",
+					"target": 1,
+					"label": "Crush a stripped shell"
+				},
+				{
+					"stat": "earned",
+					"target": 400,
+					"label": "Earn $400 in total"
+				}
+			]
+		},
+		{
+			"title": "TARGETS",
+			"done_event": "quota_3_done",
+			"tasks": [
+				{
+					"stat": "owned.engine_hoist",
+					"target": 1,
+					"label": "Buy the engine hoist"
+				},
+				{
+					"stat": "delivered.engines",
+					"target": 1,
+					"label": "Deliver an engine block"
+				},
+				{
+					"stat": "owned.ratchet",
+					"target": 1,
+					"label": "Buy the ratchet"
+				},
+				{
+					"stat": "earned",
+					"target": 900,
+					"label": "Earn ${target} in total"
+				}
+			]
+		},
+		{
+			"title": "TARGETS",
+			"done_event": "quota_4_done",
+			"tasks": [
+				{
+					"stat": "owned.sack_trolley",
+					"target": 1,
+					"label": "Buy the sack trolley"
+				},
+				{
+					"stat": "owned.gofer",
+					"target": 1,
+					"label": "Hire a Gofer"
+				},
+				{
+					"stat": "delivered.engines",
+					"target": 3,
+					"label": "Deliver 3 engine blocks"
+				},
+				{
+					"stat": "earned",
+					"target": 1500,
+					"label": "Earn ${target} in total"
+				}
+			]
+		},
+		{
+			"title": "TARGETS",
+			"done_event": "quota_5_done",
+			"tasks": [
+				{
+					"stat": "owned.gofer",
+					"target": 2,
+					"label": "Run two Gofers"
+				},
+				{
+					"stat": "gofer_deliveries",
+					"target": 36,
+					"label": "Let the Gofers deliver {target} parts"
+				},
+				{
+					"stat": "crushed",
+					"target": 14,
+					"label": "Crush {target} shells in total"
+				},
+				{
+					"stat": "earned",
+					"target": 2320,
+					"label": "Earn ${target} in total"
+				}
+			]
+		}
+	]
+}

@@ -1,0 +1,119 @@
+{
+	"sets": [
+		{
+			"title": "OBLIGATIONS",
+			"done_event": "as_quota_1_done",
+			"tasks": [
+				{
+					"stat": "owned.assembly_key",
+					"target": 1,
+					"label": "Open the Assembly"
+				},
+				{
+					"stat": "line_shipped",
+					"target": 3,
+					"label": "Ship 3 cars down the line"
+				},
+				{
+					"stat": "line_earned",
+					"target": 110000,
+					"label": "Earn ${target} on the line"
+				}
+			]
+		},
+		{
+			"title": "OBLIGATIONS",
+			"done_event": "as_quota_2_done",
+			"tasks": [
+				{
+					"stat": "owned.dual_rattle_guns",
+					"target": 1,
+					"label": "Buy the dual rattle guns"
+				},
+				{
+					"stat": "owned.line_arm",
+					"target": 1,
+					"label": "Put an arm on the line"
+				},
+				{
+					"stat": "line.seats",
+					"target": 12,
+					"label": "Deliver 12 seats. Don't look at them."
+				},
+				{
+					"stat": "line_earned",
+					"target": 360000,
+					"label": "Earn ${target} on the line"
+				}
+			]
+		},
+		{
+			"title": "OBLIGATIONS",
+			"done_event": "as_quota_3_done",
+			"tasks": [
+				{
+					"stat": "owned.line_gofer",
+					"target": 2,
+					"label": "Run two Line Gofers"
+				},
+				{
+					"stat": "owned.line_arm",
+					"target": 2,
+					"label": "Arms on two stations"
+				},
+				{
+					"stat": "line.engines",
+					"target": 13,
+					"label": "Deliver {target} line engines"
+				},
+				{
+					"stat": "line_earned",
+					"target": 640000,
+					"label": "Earn ${target} on the line"
+				}
+			]
+		},
+		{
+			"title": "OBLIGATIONS",
+			"done_event": "as_quota_4_done",
+			"tasks": [
+				{
+					"stat": "owned.line_arm",
+					"target": 3,
+					"label": "Arms on three stations"
+				},
+				{
+					"stat": "line_shipped",
+					"target": 24,
+					"label": "Ship {target} cars"
+				},
+				{
+					"stat": "line_earned",
+					"target": 900000,
+					"label": "Earn ${target} on the line"
+				}
+			]
+		},
+		{
+			"title": "FINAL OBLIGATION",
+			"done_event": "as_finale",
+			"tasks": [
+				{
+					"stat": "line_shipped",
+					"target": 34,
+					"label": "Ship {target} cars"
+				},
+				{
+					"stat": "line.cats",
+					"target": 26,
+					"label": "Deliver {target} catalytic converters"
+				},
+				{
+					"stat": "line_earned",
+					"target": 1220000,
+					"label": "Earn ${target} on the line"
+				}
+			]
+		}
+	]
+}

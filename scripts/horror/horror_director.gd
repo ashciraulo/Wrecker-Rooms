@@ -16,7 +16,7 @@ signal scare_played(id: StringName)
 signal failed(reason: StringName)
 
 ## Seconds of calm shift time between ambient scares, before jitter.
-@export var scare_gap := Vector2(55.0, 110.0)
+@export var scare_gap := Vector2(42.0, 74.0)
 ## After a rule threat is dealt with, how far tension drops below zero: a longer breather
 ## before the next ambient scare (0.5 = about half a gap more).
 @export var calm_after_threat := 0.5
@@ -33,6 +33,7 @@ var has_failed := false
 var auto_scares := true
 
 var _gap := 60.0
+var _ambient_since_figure := 1
 var _recent: Array[StringName] = []
 var _rng := RandomNumberGenerator.new()
 
@@ -112,6 +113,17 @@ func play_random() -> StringName:
 			continue
 		pool.append(id)
 		total += e.weight
+	# Every second ambient opportunity tries a figure first. Keep the usual
+	# day, recent-event, threat, dialogue and spatial eligibility checks.
+	if _ambient_since_figure >= 1:
+		var choices := pool.filter(func(id): return String(id).contains("overtime_"))
+		choices.shuffle()
+		for id in choices:
+			if play(id):
+				_ambient_since_figure = 0
+				return id
+			total -= events[id].weight
+			pool.erase(id)
 	while not pool.is_empty():
 		var r := _rng.randf() * total
 		var pick: StringName = pool[0]
@@ -121,6 +133,10 @@ func play_random() -> StringName:
 				pick = id
 				break
 		if play(pick):
+			if String(pick).contains("overtime_"):
+				_ambient_since_figure = 0
+			else:
+				_ambient_since_figure += 1
 			return pick
 		pool.erase(pick)
 		total -= events[pick].weight

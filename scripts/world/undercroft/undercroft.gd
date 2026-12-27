@@ -11,7 +11,7 @@ extends WreckArea
 ##   - cars come up on lifts in each bay; the "Car lift line" upgrade halves the wait
 ##   - the ramp off the east wall goes down forever (_update_ramp): the level signs count up
 ##   - the payslip: at clock-out Prop docks your breaks (time at chargers) and the parts the
-##     Auditor scattered, capped at PAYSLIP_CAP of what you earned down here that shift
+##     darkness took, capped at PAYSLIP_CAP of what you earned down here that shift
 
 const ORIGIN := Vector3(300, 0, 0)
 ## Cars down here, with weights. The dark end gets more utes (worth more).
@@ -48,7 +48,6 @@ func _init() -> void:
 	car_colors = CAR_COLORS
 	respawn_delay_base = 10.0
 	respawn_upgrade = &"lift_line"
-	gofer_upgrade = &"under_gofer"
 	arrive_pos = UndercroftLayout.ARRIVE
 	arrive_yaw = PI
 	arrive_event = "enter_undercroft"
@@ -85,8 +84,7 @@ func _build() -> void:
 	layout.number_ramp(2)
 	add_hub(UndercroftLayout.HUB_CHUTE, 0.0)
 	_light_hub_props()
-	# The Auditor's note down here: pinned by the mattress at the dark end of the Deep.
-	AuditorClue.place(self, "undercroft", "They docked me for every second at the chargers, so I stopped charging. The torch died on P4. In the dark I could still hear the clock ticking upstairs. Follow the ticking. Punch out and walk. R.",
+	RootKnot.place(self, "undercroft",
 		Vector3(25.9, 1.25, -16.96), 0.0)
 	torch = UndercroftTorch.new()
 	torch.area = self
@@ -404,7 +402,3 @@ func _on_clocked_out(_day: int, _summary: Dictionary) -> void:
 		return
 	GameState.add_cash(-amount)
 	GameState.bump_stat(&"under_docked", amount)
-	var key := "payslip_scatter" if scattered > 0 else "payslip"
-	if Prop.lines.has(key):
-		var line: String = Prop.lines[key][0]
-		Prop.say(line.replace("{seconds}", str(int(torch.break_time))).replace("{parts}", str(scattered)).replace("{amount}", GameState._thousands(amount)))

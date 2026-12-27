@@ -1,7 +1,9 @@
 .godot/
-/build/
+build/
+.env*
+*.log
 *.tmp
+*.pfx
+*.p12
 export_credentials.cfg
-.import/
-tools/audio/.source_cache/
 __pycache__/

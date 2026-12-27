@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"wash_gofer"
+display_name = "Wash Bay Gofer"
+price = 2600
+description = "A Gofer for the Wash Bay. It only works the wash hall. Waterproof, mostly. Buy up to four."
+max_level = 4
+price_growth = 1.6
+requires = &"wash_bay_key"
+min_quota = 10
+automation = true

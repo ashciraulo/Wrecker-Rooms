@@ -3,12 +3,13 @@ extends RefCounted
 ## How the shop is laid out: two tabs, each split into headed groups. Tools (ToolDef) always
 ## go under Items > Tools; upgrades say where they go with UpgradeDef.shop_tab / shop_group.
 
-const TABS: Array[StringName] = [&"items", &"skills"]
-const TAB_TITLES := {&"items": "ITEMS & TOOLS", &"skills": "SKILLS & UPGRADES"}
+const TABS: Array[StringName] = [&"items", &"skills", &"fleet"]
+const TAB_TITLES := {&"items": "ITEMS & TOOLS", &"skills": "SKILLS", &"fleet": "FLEET"}
 ## Group headings per tab, in display order.
 const GROUPS := {
+	&"fleet": [],
 	&"items": ["Tools", "Carrying", "Helpers", "Powerups", "Keys"],
-	&"skills": ["Shifts", "Tools", "Coffee", "Overdrive", "Gofers", "Wrecker arms", "Fresh cars"],
+	&"skills": ["Shifts", "Tools", "Coffee", "Overdrive", "Gofers", "Fresh cars"],
 }
 
 

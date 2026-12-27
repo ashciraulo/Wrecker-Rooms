@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"angle_grinder"
+display_name = "Angle grinder"
+price = 3000
+description = "Cuts through rusted bolts the spanners can't shift. Slower than unbolting. Wear goggles. We don't sell goggles."
+max_level = 1
+price_growth = 1.0
+requires = &"wash_bay_key"
+min_quota = 10

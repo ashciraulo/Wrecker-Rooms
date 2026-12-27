@@ -100,6 +100,8 @@ static func rust_factor() -> float:
 
 
 func work_factor() -> float:
+	if part and part.def.id == &"voice_coil":
+		return 9.0
 	if rusted:
 		return rust_factor()
 	return GLUE_FACTOR if glued else 1.0

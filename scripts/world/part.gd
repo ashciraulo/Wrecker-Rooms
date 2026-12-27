@@ -152,6 +152,7 @@ func detach() -> void:
 	if def.category != &"":
 		GameState.bump_stat(StringName("removed." + def.category))
 	GameState.bump_stat(&"parts_removed")
+	Playtest.journal.event("detach",{"part":def.id,"model":car_def_id})
 	Prop.event("first_part")
 	detached.emit(self)
 

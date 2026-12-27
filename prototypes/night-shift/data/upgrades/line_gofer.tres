@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"line_gofer"
+display_name = "Line Gofer"
+price = 55000
+description = "A Gofer for the Assembly. It carries loose parts from the line to the Chute. Buy up to four."
+max_level = 4
+price_growth = 1.5
+requires = &"assembly_key"
+min_area = "assembly"
+automation = true

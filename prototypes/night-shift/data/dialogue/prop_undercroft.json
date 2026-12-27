@@ -1,0 +1,95 @@
+{
+	"_comment": "Prop's PA lines for the Undercroft. Act 4: 'After everything I've done for you.' Cold now. Docks pay for breaks, charges you for what the Auditor scatters, guilt. Each key is an event; lines play in order. {amount} and {seconds} are filled in by code.",
+	"bought_undercroft_key": [
+		"The stairs are behind Workshop door 04. Mind the steps. Mind the bill for the key, too.",
+		"I'm not angry about the price. I'm disappointed you think it's a lot."
+	],
+	"enter_undercroft": [
+		"The car park. Staff only. You're staff. Only.",
+		"The lights down here cost money, so some of them are off. You've got a torch. I bought you a torch.",
+		"Charge it at the pillars. Charging is a break. Breaks come out of your pay. That's just maths."
+	],
+	"torch_intro": [
+		"Keep the torch alive in the dark sections. I'd hate to lose you. The paperwork alone."
+	],
+	"first_under_car": [
+		"Older cars down here. People leave things in them. Don't keep anything. It's all stock."
+	],
+	"first_belongings": [
+		"A box of someone's things. Into the Chute. They won't be needing it. They said so."
+	],
+	"section_out_first": [
+		"Hear that buzzing? That bank of lights is going. I'm not paying to fix it.",
+		"Use the torch. That's what it's for. That's what you're for."
+	],
+	"section_out": [
+		"That section's off now. Power saving. Your torch is still on, I hope.",
+		"Another bank gone. It'll come back when it's cheaper.",
+		"Lights out over there. Work by torch. People used to work by candle and they were grateful."
+	],
+	"torch_low_first": [
+		"Your torch is flickering. Get to a pillar. Quickly, but on your own time."
+	],
+	"torch_low": [
+		"Torch is low.",
+		"That light of yours won't last.",
+		"Charge it. Or don't. I can't make you do anything."
+	],
+	"torch_rescued": [
+		"There you are. Don't scare me like that. It costs me.",
+		"Back in the light. Good. The dark doesn't like waiting."
+	],
+	"payslip": [
+		"Payslip. Breaks taken: {seconds} seconds. Deducted: ${amount}. You understand."
+	],
+	"payslip_scatter": [
+		"Payslip. Breaks: {seconds} seconds. Parts the Auditor scattered: {parts}. Deducted: ${amount}. Somebody has to pay."
+	],
+	"level_loop": [
+		"P2? There is no P2. Come back up."
+	],
+	"level_loop_again": [
+		"Still going down? It's all the same floor. I built it that way. For you."
+	],
+	"uc_blackout": [
+		"After everything I've done for you.",
+		"The torch. The key. The roof over your head. Even this one.",
+		"Sit in the dark a moment and think about it."
+	],
+	"uc_blackout_over": [
+		"There. Lights back on. You're welcome. Again."
+	],
+	"bought_torch_battery": [
+		"A bigger battery. Fewer breaks. Everybody wins. Mostly me."
+	],
+	"bought_lift_line": [
+		"The lifts will hurry. Cars come up faster than they used to. So do the bills."
+	],
+	"bought_under_gofer": [
+		"A Gofer for the dark. They don't need torches. Don't ask how they see."
+	],
+	"uc_quota_1_done": [
+		"Fine. That's fine. I expected more, but it's fine.",
+		"New targets. I've been very patient with you."
+	],
+	"uc_quota_2_done": [
+		"You know what I gave up to keep this place open for you? No. You never ask."
+	],
+	"uc_quota_3_done": [
+		"Have you noticed the cars down here are older? They've been waiting. Like me."
+	],
+	"uc_quota_4_done": [
+		"You owe me more than you've made. Don't look at the numbers. Look at me."
+	],
+	"uc_quota_5_done": [
+		"That's the Undercroft cleared. I suppose you want thanking.",
+		"Records called. Something about a missing person.",
+		"Door 05, back in the Workshop. Take your badge."
+	],
+	"uc_stretch_1": [
+		"Oh, you made it. I've moved it. Don't sulk. Sulking is a break."
+	],
+	"uc_stretch_2": [
+		"Good. More. You can always do more. I've seen you."
+	]
+}

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"yard_gofer"
+display_name = "Yard Gofer"
+price = 650
+description = "A Gofer for the Back Lot. It only works the yard. Buy up to four."
+max_level = 4
+price_growth = 1.6
+requires = &"back_lot_key"
+min_quota = 5
+automation = true

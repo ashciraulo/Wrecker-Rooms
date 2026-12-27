@@ -1,0 +1,128 @@
+{
+	"sets": [
+		{
+			"title": "TARGETS",
+			"done_event": "uc_quota_1_done",
+			"tasks": [
+				{
+					"stat": "owned.undercroft_key",
+					"target": 1,
+					"label": "Open the Undercroft"
+				},
+				{
+					"stat": "under.belongings",
+					"target": 1,
+					"label": "Clear out someone's things"
+				},
+				{
+					"stat": "under_earned",
+					"target": 140000,
+					"label": "Earn ${target} below"
+				}
+			]
+		},
+		{
+			"title": "TARGETS",
+			"done_event": "uc_quota_2_done",
+			"tasks": [
+				{
+					"stat": "owned.torch_battery",
+					"target": 1,
+					"label": "Buy a bigger torch battery"
+				},
+				{
+					"stat": "owned.under_gofer",
+					"target": 1,
+					"label": "Hire an Undercroft Gofer"
+				},
+				{
+					"stat": "under_crushed",
+					"target": 7,
+					"label": "Crush {target} cars below"
+				},
+				{
+					"stat": "under_earned",
+					"target": 310000,
+					"stretch": 334800,
+					"stretch_event": "uc_stretch_1",
+					"label": "Earn ${target} below"
+				}
+			]
+		},
+		{
+			"title": "DEDUCTIONS APPLY",
+			"done_event": "uc_quota_3_done",
+			"tasks": [
+				{
+					"stat": "owned.lift_line",
+					"target": 1,
+					"label": "Buy the car lift line"
+				},
+				{
+					"stat": "owned.under_gofer",
+					"target": 2,
+					"label": "Run two Undercroft Gofers"
+				},
+				{
+					"stat": "under.cats",
+					"target": 10,
+					"label": "Deliver {target} catalytic converters"
+				},
+				{
+					"stat": "under_earned",
+					"target": 600000,
+					"label": "Earn ${target} below"
+				}
+			]
+		},
+		{
+			"title": "DEDUCTIONS APPLY",
+			"done_event": "uc_quota_4_done",
+			"tasks": [
+				{
+					"stat": "owned.under_gofer",
+					"target": 3,
+					"label": "Run three Undercroft Gofers"
+				},
+				{
+					"stat": "owned.torch_battery",
+					"target": 2,
+					"label": "Torch battery, level 2"
+				},
+				{
+					"stat": "under.engines",
+					"target": 15,
+					"label": "Deliver {target} engines below"
+				},
+				{
+					"stat": "under_earned",
+					"target": 870000,
+					"label": "Earn ${target} below"
+				}
+			]
+		},
+		{
+			"title": "AFTER EVERYTHING",
+			"done_event": "uc_quota_5_done",
+			"tasks": [
+				{
+					"stat": "under_crushed",
+					"target": 23,
+					"label": "Crush {target} cars below"
+				},
+				{
+					"stat": "under.belongings",
+					"target": 19,
+					"label": "Clear out {target} people's things"
+				},
+				{
+					"stat": "under_earned",
+					"target": 1080000,
+					"stretch": 1166400,
+					"stretch_event": "uc_stretch_2",
+					"label": "Earn ${target} below"
+				}
+			]
+		}
+	]
+}

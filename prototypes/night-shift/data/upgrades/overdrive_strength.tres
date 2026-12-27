@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"overdrive_strength"
+display_name = "Overdrive: hotter motors"
+price = 400
+description = "Each level makes Overdrive 25% stronger."
+max_level = 4
+price_growth = 1.7
+requires = &"overdrive"
+min_quota = 3

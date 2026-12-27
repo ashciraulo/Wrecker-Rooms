@@ -6,7 +6,7 @@ extends WreckArea
 ## it. Reached through a gate in the Back Lot's south fence once the Wash Bay key is bought.
 ##
 ## The cars here are older and rusted: some bolts are rusted solid and need the angle
-## grinder. Some have a note from a past worker tucked on the dash (WorkerNote).
+## grinder.
 ##
 ## Layout, in this node's space (+Z is south, the cars face north):
 ##   - lanes at x = -11, 0, 11, each 4.2 m wide, from z = -16 to z = 6.5
@@ -59,8 +59,6 @@ func _init() -> void:
 	car_colors = COLORS
 	respawn_delay_base = 10.0
 	respawn_upgrade = &"wash_feeder"
-	gofer_upgrade = &"wash_gofer"
-	arm_upgrade = &"wash_arm"
 	arrive_pos = Vector3(18.4, 0.1, 12.0)
 	arrive_yaw = PI / 2
 	arrive_event = "enter_wash_bay"
@@ -148,8 +146,8 @@ func _build_hall() -> void:
 	var W := HALL.x
 	var D := HALL.y
 	var H := HEIGHT
-	Art.solid(self, Vector3(0, -0.1, 0), Vector3(W * 2 + 1, 0.2, D * 2 + 1), _mat("floor"))
-	Art.solid(self, Vector3(0, H + 0.1, 0), Vector3(W * 2 + 1, 0.2, D * 2 + 1), _mat("ceiling"))
+	Art.solid(self, Vector3(0, -0.1, 0), Vector3(W * 2 + 0.4, 0.2, D * 2 + 1), _mat("floor"))
+	Art.solid(self, Vector3(0, H + 0.1, 0), Vector3(W * 2 + 0.4, 0.2, D * 2 + 1), _mat("ceiling"))
 	# The east wall is two pieces and a lintel round the doorway from the Workshop's hallway.
 	var gz := DOOR_POS.z
 	var gw := AreaDoor.DOORWAY_W
@@ -159,10 +157,7 @@ func _build_hall() -> void:
 	for w in [[Vector3(0, H / 2, -D - 0.1), Vector3(W * 2, H, 0.2)], [Vector3(0, H / 2, D + 0.1), Vector3(W * 2, H, 0.2)],
 			[Vector3(-W - 0.1, H / 2, 0), Vector3(0.2, H, D * 2)], [Vector3(W + 0.1, H / 2, -D + north / 2), Vector3(0.2, H, north)],
 			[Vector3(W + 0.1, H / 2, D - south / 2), Vector3(0.2, H, south)]]:
-		Art.solid(self, w[0], w[1], _mat("wall"))
-		var band: Vector3 = w[1] + Vector3(0.04, 0, 0.04)
-		band.y = 1.2
-		Art.box(self, Vector3(w[0].x, 0.6, w[0].z), band, _mat("wall_low"))
+		Art.banded(self, w[0], w[1], _mat("wall"), _mat("wall_low"), 1.2)
 	# Roof beams across the hall, and the roller doors at the north end of each lane, where
 	# the cars would leave if they ever left.
 	for z in range(-15, 17, 5):
@@ -358,8 +353,7 @@ func _build_decor() -> void:
 		var lp := Vector3(-14.0 + i * 0.62, 1.0, HALL.y - 0.32)
 		Art.solid(self, lp, Vector3(0.6, 2.0, 0.5), Art.paint(Color(0.35, 0.45, 0.42), "painted_metal", 3.0))
 		Art.box(self, lp + Vector3(0, 0.6, -0.26), Vector3(0.3, 0.06, 0.01), Greybox.mat(Color(0.9, 0.88, 0.8), 0.0, false))
-	# The Auditor's time card, taped to the last locker.
-	AuditorClue.place(self, "wash_bay", "Every name on these lockers is taped over. Mine too, soon. The water doesn't wash anything off. It only makes it shine for the next one. R.",
+	RootKnot.place(self, "wash_bay",
 		Vector3(-12.14, 1.15, HALL.y - 0.58), PI)
 	# Glimpse spots for the horror director: the far ends of the walkways and the pool.
 	for p in [Vector3(-5.5, 0, -16.5), Vector3(5.5, 0, -16.5), Vector3(18.5, 0, -14.0), Vector3(-17.0, 0, -16.8)]:
@@ -404,8 +398,6 @@ func _steam(p: Vector3) -> CPUParticles3D:
 
 # --- Cars, arms and Gofers --------------------------------------------------------------------
 
-func _on_car_spawned(car: Car, _bay: int) -> void:
-	WorkerNote.maybe_place(car, _rng)
 
 
 ## Where the door down to the Undercroft goes (area space, facing +Z into the hall): the

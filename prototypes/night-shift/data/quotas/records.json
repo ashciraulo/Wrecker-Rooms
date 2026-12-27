@@ -1,0 +1,109 @@
+{
+	"sets": [
+		{
+			"title": "ARCHIVE",
+			"tasks": [
+				{
+					"stat": "owned.records_key",
+					"target": 1,
+					"label": "Buy the Records key"
+				},
+				{
+					"stat": "records_crushed",
+					"target": 1,
+					"label": "Clear {target} shells here"
+				},
+				{
+					"stat": "records_verified",
+					"target": 1,
+					"label": "Stamp file 01 across the hall"
+				},
+				{
+					"stat": "records.belongings",
+					"target": 1,
+					"label": "Return {target} personal effects"
+				}
+			],
+			"done_event": "records_done_0"
+		},
+		{
+			"title": "ARCHIVE",
+			"tasks": [
+				{
+					"stat": "records_crushed",
+					"target": 6,
+					"label": "Clear {target} shells here"
+				},
+				{
+					"stat": "owned.annex_gofer",
+					"target": 1,
+					"label": "Hire {target} Annex Gofers"
+				},
+				{
+					"stat": "records.belongings",
+					"target": 5,
+					"label": "Return {target} personal effects"
+				}
+			],
+			"done_event": "records_done_1"
+		},
+		{
+			"title": "ARCHIVE",
+			"tasks": [
+				{
+					"stat": "records_crushed",
+					"target": 10,
+					"label": "Clear {target} shells here"
+				},
+				{
+					"stat": "records_verified",
+					"target": 2,
+					"label": "Stamp file 03 across the hall"
+				},
+				{
+					"stat": "records.belongings",
+					"target": 9,
+					"label": "Return {target} personal effects"
+				}
+			],
+			"done_event": "records_done_2"
+		},
+		{
+			"title": "ARCHIVE",
+			"tasks": [
+				{
+					"stat": "records_crushed",
+					"target": 15,
+					"label": "Clear {target} shells here"
+				},
+				{
+					"stat": "records.belongings",
+					"target": 13,
+					"label": "Return {target} personal effects"
+				}
+			],
+			"done_event": "records_done_3"
+		},
+		{
+			"title": "ARCHIVE",
+			"tasks": [
+				{
+					"stat": "records_crushed",
+					"target": 23,
+					"label": "Clear {target} shells here"
+				},
+				{
+					"stat": "records_verified",
+					"target": 3,
+					"label": "Stamp file 02 across the hall"
+				},
+				{
+					"stat": "records.belongings",
+					"target": 19,
+					"label": "Return {target} personal effects"
+				}
+			],
+			"done_event": "records_done_4"
+		}
+	]
+}

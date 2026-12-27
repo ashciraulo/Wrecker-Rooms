@@ -1,28 +1,21 @@
 extends Node
-## The Proprietor's PA voice. Text-only for now: queues subtitle lines for the HUD.
+## One queue feeds both the HUD and the PA voice.
 
 signal line_started(text: String, duration: float)
 signal queue_finished
 
-## Prop's lines, one file per area. Later files add events (and win on clashes).
-const DIALOGUE_PATHS := ["res://data/dialogue/prop_workshop.json", "res://data/dialogue/prop_back_lot.json",
-	"res://data/dialogue/prop_showroom.json",
-	"res://data/dialogue/prop_wash_bay.json",
-	"res://data/dialogue/prop_quarters.json",
-	"res://data/dialogue/prop_undercroft.json",
-	"res://data/dialogue/prop_pipeworks.json",
-	"res://data/dialogue/prop_assembly.json",
-	"res://data/dialogue/prop_backrooms.json"]
+## Only events with workshop dialogue can start an announcement.
+const DIALOGUE_PATHS := ["res://data/dialogue/prop_workshop.json"]
 
 var lines: Dictionary = {}
 var muted := false
-## While held (the catalogue is open over the subtitles), lines wait in the queue.
+## While held, lines wait in the queue. Empty event arrays deliberately stay silent.
 var held := false
+var shopping := false
 var _queue: Array[String] = []
 var _current := ""
 var _timer := 0.0
 var _speaking := false
-
 
 func _ready() -> void:
 	for path in DIALOGUE_PATHS:
@@ -32,7 +25,7 @@ func _ready() -> void:
 
 ## Plays the lines for an event. once=true skips events Prop has already said this run.
 func event(name: String, once: bool = true) -> bool:
-	if not lines.has(name):
+	if not lines.has(name) or lines[name].is_empty():
 		return false
 	var key := "said." + name
 	if once and GameState.flags.get(key, false):
@@ -43,18 +36,16 @@ func event(name: String, once: bool = true) -> bool:
 	return true
 
 
-## Plays one random line for an event (for repeatable chatter like "idle").
-func event_random(name: String) -> void:
-	if lines.has(name) and not _speaking:
-		say(lines[name].pick_random())
+# Repeated signals use the physical alarm. Only the first occurrence can speak.
+func event_random(name: String) -> bool:
+	return not is_speaking() and event(name)
 
 
 func say(text: String) -> void:
-	if muted:
+	if muted or text.strip_edges().is_empty():
 		return
 	_queue.append(text)
 	if not _speaking and not held:
-		Sfx.play_2d(&"pa_chime", -8.0)
 		_next()
 
 
@@ -76,7 +67,6 @@ func hold(on: bool) -> void:
 			_timer = 0.0
 			queue_finished.emit()
 	elif not _queue.is_empty() and not _speaking and not muted:
-		Sfx.play_2d(&"pa_chime", -8.0)
 		_next()
 
 
@@ -89,6 +79,8 @@ func skip() -> void:
 
 
 func clear() -> void:
+	if _speaking:
+		queue_finished.emit()
 	_queue.clear()
 	_current = ""
 	held = false

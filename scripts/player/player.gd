@@ -80,6 +80,8 @@ func _ready() -> void:
 # --- Input -------------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
+	if Playtest.visible:
+		return
 	if not input_enabled:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -134,11 +136,46 @@ func _physics_process(delta: float) -> void:
 			velocity.y = JUMP
 	else:
 		velocity.y -= ProjectSettings.get_setting("physics/3d/default_gravity") * delta
+	if is_on_floor() and velocity.y <= 0.0:
+		_step_up(Vector3(velocity.x, 0, velocity.z) * delta)
 	move_and_slide()
 	_update_camera_feel(delta)
 	_update_target()
 	if not _update_hold(delta):
 		_update_work(delta)
+
+
+# Sweep the capsule first. A short forward probe finds the top of a kerb
+# beyond the rounded foot, without spending any horizontal movement twice.
+const STEP_HEIGHT := 0.21
+var _step_lag := 0.0
+
+func _step_up(motion: Vector3) -> void:
+	if motion.length_squared() < 0.000001:
+		return
+	var start := global_transform
+	if not test_move(start, motion):
+		return
+	var lift := Vector3.UP * STEP_HEIGHT
+	if test_move(start, lift):
+		return
+	var raised := start.translated(lift)
+	var probe := motion + motion.normalized() * 0.30
+	if test_move(raised, probe):
+		return
+	var floor_hit := KinematicCollision3D.new()
+	if not test_move(raised.translated(probe), -lift, floor_hit):
+		return
+	if floor_hit.get_normal().dot(Vector3.UP) < cos(floor_max_angle):
+		return
+	var height := STEP_HEIGHT + floor_hit.get_travel().y
+	if height < 0.018 or height > STEP_HEIGHT:
+		return
+	var step := Vector3.UP * height
+	if test_move(start.translated(step), motion):
+		return
+	global_position += step
+	_step_lag += height
 
 
 func carry_speed_factor() -> float:
@@ -164,7 +201,8 @@ func _update_camera_feel(delta: float) -> void:
 		_bob = lerpf(_bob, roundf(_bob / PI) * PI, delta * 6.0)
 	_shake = maxf(_shake - delta * 2.5, 0.0)
 	var shake := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _shake * 0.03
-	camera.position = Vector3(0, EYE + sin(_bob * 2.0) * 0.035, 0) + shake
+	_step_lag = move_toward(_step_lag, 0.0, delta * 1.8)
+	camera.position = Vector3(0, EYE - _step_lag + sin(_bob * 2.0) * 0.035, 0) + shake
 	camera.position.x += cos(_bob) * 0.02
 	# Tool sway while working.
 	if tool_view:
@@ -283,7 +321,7 @@ func _prompt_for(target: Object) -> String:
 	if target == null:
 		return ""
 	if (target is Bolt or (target is Part and not target.attached)) and not GameState.shift_active:
-		return "Off the clock. Clock in at the time clock to start work."
+		return "Off the clock"
 	if target is Bolt:
 		var blocked: Array[String] = target.part.blocked_by()
 		if not blocked.is_empty():
@@ -293,12 +331,12 @@ func _prompt_for(target: Object) -> String:
 		if target.needs_crowbar():
 			return "Glued down for display. Needs the crowbar"
 		if not held.is_empty():
-			return "Hands full  [Q] drop  [RMB] throw"
+			return "Hands full"
 		if target.glued:
-			return "[Hold LMB] Pry off glued bolt  (%s, %d left)" % [target.part.def.display_name.to_lower(), target.part.remaining_bolts().size()]
+			return "Pry %s  (%d left)" % [target.part.def.display_name.to_lower(), target.part.remaining_bolts().size()]
 		if target.rusted:
-			return "[Hold LMB] Grind off rusted bolt  (%s, %d left)" % [target.part.def.display_name.to_lower(), target.part.remaining_bolts().size()]
-		return "[Hold LMB] Unbolt %s  (%d left)" % [target.part.def.display_name.to_lower(), target.part.remaining_bolts().size()]
+			return "Grind %s  (%d left)" % [target.part.def.display_name.to_lower(), target.part.remaining_bolts().size()]
+		return "Unbolt %s  (%d left)" % [target.part.def.display_name.to_lower(), target.part.remaining_bolts().size()]
 	if target is Part:
 		if target.attached:
 			var blocked: Array[String] = target.blocked_by()
@@ -607,49 +645,31 @@ func _rebuild_tool_view(tool: ToolDef) -> void:
 		tool_view.add_child(_tool_left)
 
 
+const FINISHES := {
+	"steel":["bfbbb0",1.], "oxide":["585954",.85], "mark":["ffe5ad",.3],
+	"rubber":["292825",.12], "hide":["664931",.0], "cord":["d39d55",.0],
+	"paint":["e79b20",.45]
+}
+
+
 func _make_tool_mesh(tool: ToolDef) -> Node3D:
+	var model := "impact" if tool.chains else ("ratchet" if tool.speed >= 2.0 else "spanner")
 	var root := Node3D.new()
-	var pivot := Node3D.new()
-	pivot.rotation = Vector3(deg_to_rad(-25), deg_to_rad(15), deg_to_rad(-10))
+	var pivot: Node3D = load("res://assets/takeover/%s.glb" % model).instantiate()
 	root.add_child(pivot)
-	var steel := Color(0.7, 0.7, 0.72)
-	if tool.chains:
-		# Rattle gun: a chunky pistol body in the tool's colour, a pistol grip and a socket.
-		Greybox.box_mesh(pivot, Vector3(0, 0.02, -0.02), Vector3(0.06, 0.08, 0.2), tool.color)
-		Greybox.box_mesh(pivot, Vector3(0, -0.05, 0.06), Vector3(0.045, 0.12, 0.05), Color(0.12, 0.12, 0.13))
-		Greybox.box_mesh(pivot, Vector3(0, -0.12, 0.07), Vector3(0.05, 0.04, 0.06), Color(0.25, 0.25, 0.27))  # battery
-		var sock := MeshInstance3D.new()
-		var sm := CylinderMesh.new()
-		sm.top_radius = 0.018
-		sm.bottom_radius = 0.022
-		sm.height = 0.07
-		sm.radial_segments = 8
-		sock.mesh = sm
-		sock.material_override = Greybox.mat(steel)
-		sock.position = Vector3(0, 0.02, -0.15)
-		sock.rotation.x = PI / 2
-		pivot.add_child(sock)
-	elif tool.speed >= 2.0:
-		# Ratchet: coloured grip, round head.
-		Greybox.box_mesh(pivot, Vector3(0, -0.02, 0.06), Vector3(0.035, 0.03, 0.16), tool.color)
-		Greybox.box_mesh(pivot, Vector3(0, 0, -0.07), Vector3(0.025, 0.02, 0.12), steel)
-		var head := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.03
-		cm.bottom_radius = 0.03
-		cm.height = 0.03
-		cm.radial_segments = 8
-		head.mesh = cm
-		head.material_override = Greybox.mat(steel)
-		head.position = Vector3(0, 0, -0.14)
-		pivot.add_child(head)
-	else:
-		# Spanner: flat bar with an open jaw.
-		Greybox.box_mesh(pivot, Vector3(0, 0, 0), Vector3(0.03, 0.01, 0.26), steel)
-		Greybox.box_mesh(pivot, Vector3(-0.022, 0, -0.14), Vector3(0.015, 0.012, 0.05), steel)
-		Greybox.box_mesh(pivot, Vector3(0.022, 0, -0.14), Vector3(0.015, 0.012, 0.05), steel)
-	# A hand.
-	Greybox.box_mesh(pivot, Vector3(0, -0.02, 0.1), Vector3(0.07, 0.05, 0.09), Color(0.78, 0.6, 0.48), 0.0)
+	pivot.rotation_degrees = Vector3(23, 8, -13) if tool.chains else Vector3(56, 17, 18)
+	pivot.position = Vector3(-.012,.098,.0)
+	pivot.scale = Vector3.ONE * (1.04 if tool.chains else 1.25)
+	for mesh in pivot.get_children():
+		var surface := String(mesh.name).trim_prefix("S0_")
+		var finish: Array = FINISHES[surface]
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://scripts/visual/tool_wear.gdshader")
+		mat.set_shader_parameter("tint",Color(finish[0]))
+		mat.set_shader_parameter("metal",finish[1])
+		mat.set_shader_parameter("paint",float(surface == "paint"))
+		mesh.material_override = mat
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return root
 
 

@@ -33,7 +33,7 @@ SR = 32000
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "assets", "audio")
 CACHE = os.path.join(os.path.dirname(__file__), ".source_cache")
-UA = {"User-Agent": "Mozilla/5.0 (wrecker-rooms audio build)"}
+UA = {"User-Agent": "Mozilla/5.0 (eldritch-engine-co audio build)"}
 CC0 = "CC0 1.0"
 
 # --- Sources ---------------------------------------------------------------------------

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"lift_line"
+display_name = "Car lift line"
+price = 120000
+description = "The car lifts bring a fresh car up into an empty bay faster. Each level halves the wait."
+max_level = 2
+price_growth = 2.0
+requires = &"undercroft_key"
+min_quota = 0
+min_area = "undercroft"
+automation = true

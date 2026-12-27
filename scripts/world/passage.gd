@@ -152,6 +152,10 @@ func _build_copy(copy_name: String, xf: Transform3D, own_leg: float, other_leg: 
 	root.name = copy_name
 	add_child(root)
 	root.global_transform = xf
+	# Bridge the wall thickness between the two floor slabs.
+	var sill := .2 if copy_name == "Near" else .3 if area_id == &"undercroft" else 0.0
+	if sill > 0:
+		Art.solid(root, Vector3(0,-.082,sill/2), Vector3(AreaDoor.DOORWAY_W,.2,sill), floor_mat)
 	var t := turn
 	var h := WIDTH / 2
 	var w := WALL
@@ -161,10 +165,10 @@ func _build_copy(copy_name: String, xf: Transform3D, own_leg: float, other_leg: 
 	var stub := minf(STUB, other_leg)
 	# Boxes are laid out with the run going +u; x = u * turn.
 	var boxes := []  # [center(u, y, z), size(u, y, z), material, solid]
-	# Floors and ceilings: leg, run, stub (not overlapping, so nothing z-fights).
-	for y in [-0.1 + 0.01, H + 0.1]:
+	# Stop the leg at the near edge of the run, including its wall thickness.
+	for y in [-0.082, H + 0.1]:
 		var m: Material = floor_mat if y < 0.5 else ceiling_mat
-		boxes.append([Vector3(0, y, -(A - h) / 2), Vector3(WIDTH + 2 * w, 0.2, A - h), m])
+		boxes.append([Vector3(0, y, -(A - h - w) / 2), Vector3(WIDTH + 2 * w, 0.2, A - h - w), m])
 		boxes.append([Vector3(L / 2, y, -A), Vector3(L + WIDTH + 2 * w, 0.2, WIDTH + 2 * w), m])
 		boxes.append([Vector3(L, y, -A - h - w - stub / 2), Vector3(WIDTH + 2 * w, 0.2, stub), m])
 	# Leg walls: the outer one runs to the corner; the inner one stops at the run.
@@ -181,8 +185,8 @@ func _build_copy(copy_name: String, xf: Transform3D, own_leg: float, other_leg: 
 	# The facade around the doorway (just behind the room's own wall face).
 	var side := (WIDTH + 2 * w - AreaDoor.DOORWAY_W) / 2
 	for s in [-1.0, 1.0]:
-		boxes.append([Vector3(s * (AreaDoor.DOORWAY_W / 2 + side / 2), H / 2, 0.01), Vector3(side, H, 0.1), wall_mat])
-	boxes.append([Vector3(0, (AreaDoor.DOORWAY_H + H) / 2, 0.01), Vector3(AreaDoor.DOORWAY_W, H - AreaDoor.DOORWAY_H, 0.1), wall_mat])
+		boxes.append([Vector3(s * (AreaDoor.DOORWAY_W / 2 + side / 2), H / 2, -0.022), Vector3(side, H, 0.044), wall_mat])
+	boxes.append([Vector3(0, (AreaDoor.DOORWAY_H + H) / 2, -0.022), Vector3(AreaDoor.DOORWAY_W, H - AreaDoor.DOORWAY_H, 0.044), wall_mat])
 	for b in boxes:
 		var c: Vector3 = b[0]
 		Art.solid(root, Vector3(c.x * t, c.y, c.z), b[1], b[2])

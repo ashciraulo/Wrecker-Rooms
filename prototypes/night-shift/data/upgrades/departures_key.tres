@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"departures_key"
+display_name = "Departures key"
+description = "Door 06. Follow the boarding calls."
+price = 220000
+requires = &"records_key"
+min_area = "departures"
+max_level = 1
+price_growth = 1.4

@@ -27,6 +27,8 @@ func _run() -> void:
 		failed_reasons.clear()
 		await call(t)
 	print("\n%d checks, %d failed" % [checks, failures])
+	# Let pending audio playback and SceneTree timers finish before teardown.
+	await get_tree().create_timer(2.0, true, false, true).timeout
 	get_tree().quit(1 if failures > 0 else 0)
 
 
@@ -199,13 +201,18 @@ func test_pressure_bled() -> void:
 	var d: float = v.global_position.distance_to(ws.player.global_position)
 	check(d >= PressureRule.NEAR - 0.1 and d <= PressureRule.FAR + 0.1, "the knocking valve is a walk away (%.1f m)" % d)
 	rule.start_knock(v)
+	check(rule._distance >= d - .2 and rule._distance < 65, "sound follows a bounded route")
 	check(rule.active and v.knocking, "it knocks")
+	check(Sfx._live.get(&"cue.valve_knock",0) > 0, "warning starts with an immediate directional strike")
+	var initial_gap := rule._knock_t
 	check(rule.window == PressureRule.FIRST_WINDOW, "the first one gives extra time")
 	rule._process(10.0)
+	check(rule._knock_t < initial_gap, "knocks accelerate as pressure rises")
 	check(v.pressure > 0.2, "its gauge climbs (%.2f)" % v.pressure)
 	check(v.get_hold_time() > 0.5, "turning the wheel takes a hold")
 	v.interact(ws.player)
 	check(not rule.active and not v.knocking, "turning it ends the knocking")
+	check(rule._strikes.is_empty(), "bleeding stops active sounds")
 	check(gs.get_stat(&"valves_bled") == 1 and failed_reasons.is_empty(), "counted, no failure")
 	await _free(ws)
 
@@ -242,4 +249,6 @@ func test_scares() -> void:
 	check(h._steam_vent(), "a vent bursts")
 	check(h._valve_turns() is bool, "a valve can turn by itself")
 	check(h._renumber() is bool, "room numbers can change behind you")
+	# Allow the staggered corridor clanks to play before freeing their audio host.
+	await get_tree().create_timer(4.2).timeout
 	await _free(ws)

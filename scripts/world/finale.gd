@@ -1,29 +1,15 @@
 class_name Finale
 extends Node
-## The endings, all decided at the Assembly's final quota set (see the plan's Endings).
-##
-## 1. Employee of the Month: finish the final set. Prop thanks you, the credits roll up the
-##    screen while you keep working, and a new quota appears. It never stops: endless
-##    "OBLIGATIONS" sets follow, each a little bigger.
-## 2. Clock Out: read every Auditor time card (one per area, optional) and, once the final
-##    set is on the board, a second, older time clock is standing at the end of the line.
-##    Punch your card backwards. The doors open on a normal morning at 7:58.
-## 3. Hostile Takeover (secret): own every automation upgrade at its top level. Once the
-##    final set is on the board, the next thing down the line is Prop's own speaker box.
-##    Strip it like a car.
-##
-## Endings are flags ("ending.<id>"), so they can all be seen in one save; the game always
-## carries on afterwards.
-
+## All branches freeze the shop until the player explicitly leaves the credits.
 signal ending_played(id: StringName)
 
 const ENDLESS_TITLE := "OBLIGATIONS"
 
 ## The Assembly. Duck-typed: is_player_inside(), queue_special(kind) to send a special car
-## down the line, auditor_clock_spot() -> Vector3 (local to the area) for the old clock.
+## down the line, exit_spot() -> Vector3 (local to the area) for the way out.
 var assembly: Node3D
 var screen: EndingScreen
-var auditor_clock: Node3D
+var exit_seam: Node3D
 var _takeover_queued := false
 
 
@@ -78,12 +64,22 @@ func employee_of_the_month() -> void:
 	if ending_seen(&"employee"):
 		return
 	GameState.flags["ending.employee"] = true
-	Prop.event("as_finale")  # the final set's done_event; plays here too if it hasn't
-	screen.play_over("EMPLOYEE OF THE MONTH")
+	GameState.flags["said.as_finale"] = true
+	assembly.source.show()
+	screen.stage(assembly.workshop, assembly, Vector3(-21,6,0), Vector3(-41,6.2,0),
+		Prop.lines["as_finale"], ["ONE MORE", [
+			"The shutters lift. Cold air moves across your face.",
+			"Behind you, a single bolt drops into the chute.",
+			"Your hand reaches for the spanner. The shutters come down."
+		], Color("130f09"),Color("f3c779")])
 	ending_played.emit(&"employee")
 
 
-# --- Endless sets --------------------------------------------------------------------------
+func inspect(car: Car, beats: Array) -> void:
+	screen.stage(assembly.workshop,car,Vector3(1.45,1.7,-2.6),Vector3(0,1.2,-.5),beats)
+
+
+# --- Endless sets# --- Endless sets --------------------------------------------------------------------------
 # Each endless set is made when the one before it is done, from the stats at that moment,
 # and its targets are kept in flags so a reload builds the same board.
 
@@ -135,32 +131,18 @@ func _set_from_saved(targets: Array) -> Dictionary:
 
 # --- Clock Out -----------------------------------------------------------------------------
 
-## Area ids with a time card in the world right now.
-func clue_areas() -> Array[String]:
-	var out: Array[String] = []
-	for c in get_tree().get_nodes_in_group(&"auditor_clues"):
-		if not c.area in out:
-			out.append(c.area)
-	return out
-
-
-func all_clues_found() -> bool:
-	var areas := clue_areas()
-	if areas.is_empty():
-		return false
-	for a in areas:
-		if not GameState.flags.get(AuditorClue.flag_key(a), false):
-			return false
-	return true
+func all_roots_cut() -> bool:
+	var sites := get_tree().get_nodes_in_group(&"roots")
+	return sites.size() == 8 and sites.all(func(site): return RootKnot.cut(site.area))
 
 
 func clock_out_ready() -> bool:
-	return at_final() and all_clues_found()
+	return at_final() and all_roots_cut() and not ending_seen(&"clock_out")
 
 
 func _check_unlocks() -> void:
-	if clock_out_ready() and auditor_clock == null and assembly:
-		_place_auditor_clock()
+	if clock_out_ready() and exit_seam == null and assembly:
+		_place_exit_seam()
 	if at_final() and automation_complete() and not ending_seen(&"takeover") and not _takeover_queued and assembly:
 		_takeover_queued = true
 		assembly.queue_special(&"speaker_box")
@@ -168,35 +150,30 @@ func _check_unlocks() -> void:
 			Prop.event("takeover_warning")
 
 
-func _place_auditor_clock() -> void:
-	auditor_clock = AuditorClock.new()
-	auditor_clock.name = "AuditorClock"
-	auditor_clock.finale = self
-	assembly.add_child(auditor_clock)
-	auditor_clock.position = assembly.auditor_clock_spot()
-	Sfx.play_3d(&"clock_punch", auditor_clock.global_position, -4.0, 0.6, 0.0)
+func _place_exit_seam() -> void:
+	exit_seam = ExitSeam.new()
+	exit_seam.name = "ExitSeam"
+	exit_seam.finale = self
+	assembly.add_child(exit_seam)
+	exit_seam.position = assembly.exit_spot()
+	Sfx.play_3d(&"clunk",exit_seam.global_position,-1,.52)
 
 
 func clock_out_ending() -> void:
+	if ending_seen(&"clock_out"):
+		return
 	GameState.flags["ending.clock_out"] = true
-	Prop.clear()
-	Sfx.tension = 0.0
-	var p = _player()
-	if p and "input_enabled" in p:
-		p.input_enabled = false
-	screen.play_full("7:58 AM", [
-		"The card goes in upside down. The clock thinks about it, then runs backwards.",
-		"The roller doors are open. Outside it's a normal morning. Birds. Traffic.",
-		"Somebody's left a kettle on.",
-		"You're not sure if you're leaving, or just about to start.",
-	], Color(0.93, 0.92, 0.86), Color(0.15, 0.14, 0.12))
+	screen.stage(assembly.workshop, exit_seam, Vector3(.25,1.5,2.8), Vector3(0,1.38,0),
+		["I can make it easier."], ["OUTSIDE", [
+		"The door gives. A strip of daylight widens across the floor.",
+		"For the first time, you hear the building draw breath.",
+		"You keep walking. It holds it."
+	], Color(0.93, 0.92, 0.86), Color(0.15, 0.14, 0.12)])
 	ending_played.emit(&"clock_out")
 	await screen.finished
-	if p and "input_enabled" in p:
-		p.input_enabled = true
-
-
-# --- Hostile Takeover ----------------------------------------------------------------------
+	exit_seam.queue_free()
+	exit_seam = null
+# --- Hostile# --- Hostile Takeover ----------------------------------------------------------------------
 
 ## Every upgrade marked as automation, at its top level.
 static func automation_complete() -> bool:
@@ -204,7 +181,7 @@ static func automation_complete() -> bool:
 	for u in GameState.upgrades:
 		if u.automation:
 			any = true
-			if not GameState.is_maxed(u.id):
+			if GameState.level(u.id) < u.max_level:
 				return false
 	return any
 
@@ -220,27 +197,17 @@ static func automation_fraction() -> float:
 	return float(have) / float(total) if total > 0 else 0.0
 
 
-func takeover_ending() -> void:
+func takeover_ending(box: Car) -> void:
 	if ending_seen(&"takeover"):
 		return
 	GameState.flags["ending.takeover"] = true
-	Prop.clear()
-	Prop.say("No. No, wait, you can't, I made y")
-	Sfx.tension = 0.0
-	var p = _player()
-	await get_tree().create_timer(2.2).timeout
-	Prop.clear()
-	if p and "input_enabled" in p:
-		p.input_enabled = false
-	screen.play_full("HOSTILE TAKEOVER", [
-		"The PA hisses, then nothing. The line keeps running. Nobody is standing at it.",
-		"The machines don't need you, and they don't need it either.",
-		"The quota board goes blank for the first time since you got here.",
-	], Color(0.05, 0.06, 0.05), Color(0.75, 0.95, 0.7))
+	screen.stage(assembly.workshop, box, Vector3(.6,1.6,-2.3), Vector3(0,1.2,-.6),
+		["I don't need your hands anymore."], ["HANDS FREE", [
+		"The last speaker falls silent. The belt keeps moving.",
+		"A Gofer tips a wheel into the chute. Every wall swells and settles.",
+		"The next wheel is already on its way."
+	], Color("070e0c"),Color("bbf0c4")])
 	ending_played.emit(&"takeover")
-	await screen.finished
-	if p and "input_enabled" in p:
-		p.input_enabled = true
 
 
 ## Prop's speaker box, sent down the line like a car. Built in code: a cabinet shell with its
@@ -258,7 +225,7 @@ static func speaker_box_def() -> CarDef:
 	parts.append(_part(&"cone", "Speaker cone", "wheel", Vector3(0.8, 0.8, 0.2), Vector3(0.62, 1.2, 0), Color(0.55, 0.5, 0.42),
 		PackedVector3Array([Vector3(0.0, 0.36, 0.1), Vector3(0.0, -0.36, 0.1), Vector3(0.36, 0.0, 0.1)]), Vector3.BACK, ["grille"]))
 	parts.append(_part(&"voice_coil", "Voice coil", "box", Vector3(0.3, 0.3, 0.3), Vector3(0.75, 0.5, 0), Color(0.6, 0.35, 0.15),
-		PackedVector3Array([Vector3(0.15, 0.1, 0.1), Vector3(0.15, -0.1, -0.1)]), Vector3.RIGHT, ["cone"]))
+		PackedVector3Array([Vector3(0.15, 0.1, 0.1), Vector3(0.15, -0.1, -0.1)]), Vector3.RIGHT, ["cone", "panel_left", "panel_right", "amplifier"]))
 	for side in [-1.0, 1.0]:
 		var sid := StringName("panel_" + ("left" if side < 0 else "right"))
 		parts.append(_part(sid, "Cabinet panel", "box", Vector3(1.2, 1.4, 0.05), Vector3(0, 1.1, side * 0.63), Color(0.32, 0.2, 0.12),
@@ -293,31 +260,28 @@ func _player() -> Node3D:
 	return w.player if w and "player" in w else null
 
 
-## The other time clock: older, rusted, its card already in the slot, face down.
-class AuditorClock extends Node3D:
+class ExitSeam extends Node3D:
 	var finale: Finale
 
 	func _ready() -> void:
-		var rust := Art.paint(Color(0.38, 0.24, 0.16), "painted_metal", 5.0)
-		Art.solid(self, Vector3(0, 0.6, 0), Vector3(0.12, 1.2, 0.12), Art.surface("steel_dark"))
-		var body := Art.solid(self, Vector3(0, 1.45, 0), Vector3(0.42, 0.56, 0.26), rust)
-		body.set_meta(&"interact_target", self)
-		Art.box(self, Vector3(0, 1.55, 0.135), Vector3(0.3, 0.16, 0.01), Greybox.mat(Color(0.05, 0.04, 0.03), 0.0, false))
-		Greybox.label(self, "7:58", Vector3(0, 1.55, 0.142), 0.006, Color(0.6, 0.9, 1.0), 32, 0.27)
-		Art.box(self, Vector3(0, 1.3, 0.15), Vector3(0.1, 0.16, 0.004), Greybox.mat(Color(0.86, 0.8, 0.62), 0.0, false))
+		var body := Art.solid(self,Vector3(0,1.4,0),Vector3(1.55,2.8,.2),Art.surface("steel_dark"))
+		body.set_meta(&"interact_target",self)
+		var light := Greybox.mat(Color("fff3b4"),3.0)
+		Art.box(self,Vector3(0,1.4,.105),Vector3(.052,2.8,.02),light)
+		Art.box(self,Vector3(0,.012,1.45),Vector3(.3,.01,2.9),light)
 		var lamp := OmniLight3D.new()
-		lamp.light_color = Color(0.75, 0.9, 1.0)
-		lamp.light_energy = 1.2
-		lamp.omni_range = 4.0
-		lamp.position = Vector3(0, 2.2, 0.4)
+		lamp.position = Vector3(0,1.2,.5)
+		lamp.light_color = Color("ffdf99")
+		lamp.light_energy = 3
+		lamp.omni_range = 5
 		add_child(lamp)
 
 	func get_prompt(_player) -> String:
-		return "[Hold E] Punch your card backwards"
+		return "[Hold E] Pull apart"
 
 	func get_hold_time() -> float:
 		return 3.0
 
 	func interact(_player) -> void:
-		Sfx.play_3d(&"clock_punch", global_position + Vector3.UP * 1.4, 0.0, 0.5, 0.0)
+		Sfx.play_3d(&"building_creak",global_position,-2,.62)
 		finale.clock_out_ending()

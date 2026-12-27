@@ -15,8 +15,8 @@
 			"done_event": "as_quota_2_done",
 			"tasks": [
 				{"stat": "owned.dual_rattle_guns", "target": 1, "label": "Buy the dual rattle guns"},
-				{"stat": "owned.line_arm", "target": 1, "label": "Put an arm on the line"},
-				{"stat": "line.seats", "target": 8, "label": "Deliver 8 seats. Don't look at them."},
+				{"stat": "sockets", "target": 3, "label": "Fit 3 Gofers in Fleet"},
+				{"stat": "line.seats", "target": 8, "label": "Deliver 8 seats"},
 				{"stat": "line_earned", "target": 3500000, "label": "Earn ${target} on the line"}
 			]
 		},
@@ -24,8 +24,8 @@
 			"title": "OBLIGATIONS",
 			"done_event": "as_quota_3_done",
 			"tasks": [
-				{"stat": "owned.line_gofer", "target": 2, "label": "Run two Line Gofers"},
-				{"stat": "owned.line_arm", "target": 2, "label": "Arms on two stations"},
+				{"stat": "owned.gofer", "target": 12, "label": "Own 12 Gofers in total"},
+				{"stat": "sockets", "target": 4, "label": "Fit 4 Gofers in Fleet"},
 				{"stat": "line.engines", "target": 10, "label": "Deliver 10 line engines"},
 				{"stat": "line_earned", "target": 8000000, "label": "Earn ${target} on the line"}
 			]
@@ -34,7 +34,7 @@
 			"title": "OBLIGATIONS",
 			"done_event": "as_quota_4_done",
 			"tasks": [
-				{"stat": "owned.line_gofer", "target": 3, "label": "Run three Line Gofers"},
+				{"stat": "owned.gofer", "target": 14, "label": "Own 14 Gofers in total"},
 				{"stat": "line_shipped", "target": 26, "label": "Ship 26 cars"},
 				{"stat": "line_earned", "target": 13000000, "label": "Earn ${target} on the line"}
 			]

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ToolDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/tool_def.gd" id="1_tool"]
+
+[resource]
+script = ExtResource("1_tool")
+id = &"ratchet"
+display_name = "Ratchet"
+tier = 3
+speed = 2.5
+bolts_at_once = 1
+price = 320
+description = "Click-click-click. Two and a half times faster per bolt."
+color = Color(0.75, 0.25, 0.2, 1)

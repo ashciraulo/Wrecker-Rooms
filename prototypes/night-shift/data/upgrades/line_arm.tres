@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"line_arm"
+display_name = "Line wrecker arm"
+price = 95000
+description = "A wrecker arm for a station on the line, head first. It unbolts everything it can reach and sends the shell on. Buy up to four."
+max_level = 4
+price_growth = 1.45
+requires = &"assembly_key"
+min_area = "assembly"
+automation = true

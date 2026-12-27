@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"flatbed_cart"
+display_name = "Flatbed cart"
+price = 850
+description = "Carry six hands' worth of parts, and nothing short of an engine slows you down."
+max_level = 1
+price_growth = 1.0
+requires = &"sack_trolley"
+min_quota = 6

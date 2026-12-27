@@ -42,7 +42,7 @@ func _ready() -> void:
 	var leaf_mat := Art.paint(leaf_color, "painted_metal", 3.0)
 	# Frame: two jambs and a head, inside the doorway so they never block it.
 	for sx in [-1.0, 1.0]:
-		Art.box(self, Vector3(sx * (DOORWAY_W / 2 - 0.03), DOORWAY_H / 2, 0), Vector3(0.06, DOORWAY_H, 0.16), frame)
+		Art.box(self, Vector3(sx * (DOORWAY_W / 2 - 0.03), (DOORWAY_H - 0.06) / 2, 0), Vector3(0.06, DOORWAY_H - 0.06, 0.16), frame)
 	Art.box(self, Vector3(0, DOORWAY_H - 0.03, 0), Vector3(DOORWAY_W, 0.06, 0.16), frame)
 	# The leaf hangs on a hinge at the left jamb (looking at the label side).
 	hinge = Node3D.new()

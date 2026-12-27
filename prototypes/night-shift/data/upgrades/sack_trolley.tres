@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"sack_trolley"
+display_name = "Sack trolley"
+price = 220
+description = "Carry four hands' worth of parts, and wheels and doors no longer slow you down."
+max_level = 1
+price_growth = 1.0
+requires = &""
+min_quota = 3

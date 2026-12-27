@@ -14,7 +14,7 @@ const COUNT := 10.0
 const FIRST_COUNT := 16.0
 const HOLD := 5.0
 ## How close to a spot's centre counts as on it, and how far you may drift while counted.
-const SPOT_R := 0.75
+const SPOT_R := Quarters.SPOT_SIZE * 0.5 + 0.12
 const STILL_R := 0.3
 const SETTLE_TIME := 15.0
 
@@ -26,6 +26,7 @@ var phase := Phase.NONE
 var time_left := 0.0
 var count := COUNT
 var _anchor := Vector3.ZERO
+var _on_number := false
 var _last_said := -1
 var _step_t := 0.0
 var _inside_time := 0.0
@@ -34,7 +35,7 @@ var _inside_time := 0.0
 func _init() -> void:
 	name = "RollCallRule"
 	reason_id = &"roll_call"
-	fail_text = "You were counted missing. And then you were."
+	fail_text = "Stay still on a numbered square until the whistle stops."
 	first_day = 1
 	min_delay = 50.0
 	end_margin = 40.0
@@ -77,7 +78,11 @@ func start_roll_call() -> void:
 
 
 func on_spot() -> bool:
-	return quarters.nearest_spot(player.global_position).dist <= SPOT_R
+	var local := quarters.to_local(player.global_position)
+	for mark in quarters.spots:
+		if absf(mark.pos.x - local.x) <= SPOT_R and absf(mark.pos.z - local.z) <= SPOT_R:
+			return true
+	return false
 
 
 func _process(delta: float) -> void:
@@ -93,9 +98,11 @@ func _process(delta: float) -> void:
 				return
 			time_left -= delta
 			var n := int(ceil(time_left))
-			if n != _last_said and n >= 0:
+			var safe := on_spot()
+			if (n != _last_said or safe != _on_number) and n >= 0:
+				_on_number = safe
 				_last_said = n
-				_caption("ROLL CALL. %d" % n if n > 0 else "ROLL CALL.", 1.1)
+				_caption(("ON NUMBER   /   Stay here   %d" if safe else "OFF NUMBER   /   Find a square   %d") % n, 1.1)
 				Sfx.play_2d(&"terminal_beep", -10.0 if n > 3 else -4.0)
 			Sfx.tension = maxf(Sfx.tension, clampf((1.0 - time_left / count) * 0.8, 0.0, 0.8))
 			if time_left <= 0.0:

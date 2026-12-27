@@ -8,7 +8,7 @@ extends Node
 ## Recorded lines take over automatically: put them at
 ##   res://assets/audio/voice/lines/<event>_<n>.ogg   (or .wav)
 ## where <event> is the key in data/dialogue/*.json and <n> counts that event's lines
-## from 1. For example intro_1.ogg is "Morning! You must be the new hire..."
+## from 1. For example, intro_1.ogg replaces the opening murmur.
 
 const LINES_DIR := "res://assets/audio/voice/lines/"
 const SYLLABLE_GAP := 0.135
@@ -21,7 +21,6 @@ var _line_keys: Dictionary = {}  # text -> "event_n"
 var _schedule: Array = []        # [time, pitch, volume_db]
 var _clock := 0.0
 var _pa_open := false
-var _extra_delay := 0.0
 var _player: AudioStreamPlayer
 
 
@@ -42,11 +41,6 @@ func _index_lines() -> void:
 	Prop.queue_finished.connect(_on_queue_finished)
 
 
-## The next line waits this much longer before speaking (used after the quota jingle).
-func delay_next_line(seconds: float) -> void:
-	_extra_delay = seconds
-
-
 func recorded_line(text: String) -> AudioStream:
 	var key: String = _line_keys.get(text, "")
 	if key == "":
@@ -63,29 +57,35 @@ func _on_line_started(text: String, duration: float) -> void:
 	_clock = 0.0
 	if _player and is_instance_valid(_player):
 		_player.stop()
-	var delay := 0.0
+		_player.queue_free()
+	var rec := recorded_line(text)
+	var delay := 0.0 if _pa_open else FIRST_LINE_DELAY
+	if not rec:
+		if not Sfx.prop_babble:
+			return
+		_schedule = build_babble(text, delay, maxf(duration - delay - 0.3, 0.6))
+		if _schedule.is_empty():
+			return
 	if not _pa_open:
 		_pa_open = true
 		Sfx.play_2d(&"pa_on", -10.0)
-		delay = FIRST_LINE_DELAY
-	delay += _extra_delay
-	_extra_delay = 0.0
-	var rec := recorded_line(text)
+		Sfx.play_2d(&"pa_chime", -8.0)
 	if rec:
 		_player = AudioStreamPlayer.new()
 		_player.stream = rec
 		_player.bus = &"Voice"
 		add_child(_player)
 		_player.finished.connect(_player.queue_free)
+		var playback := _player
 		get_tree().create_timer(delay, true).timeout.connect(func():
-			if is_instance_valid(_player):
-				_player.play())
-		return
-	if Sfx.prop_babble:
-		_schedule = build_babble(text, delay, maxf(duration - delay - 0.3, 0.6))
+			if is_instance_valid(playback) and playback == _player:
+				playback.play())
 
 
 func _on_queue_finished() -> void:
+	if is_instance_valid(_player):
+		_player.queue_free()
+		_player = null
 	if _pa_open:
 		_pa_open = false
 		_schedule.clear()
@@ -98,7 +98,11 @@ func _process(delta: float) -> void:
 	_clock += delta
 	while not _schedule.is_empty() and _schedule[0][0] <= _clock:
 		var s: Array = _schedule.pop_front()
-		Sfx.play_2d(&"prop_syllable", s[2], s[1])
+		# The PA slows down as more of the same body is exposed.
+		var depth := clampf(float(GameState.quota_index)/maxi(1,GameState.quota_sets.size()-1),0,1)
+		if GameState.flags.get("assembly.revealed",false):
+			depth = 1.0
+		Sfx.play_2d(&"prop_syllable", s[2], s[1] * (1.0-.38*depth))
 
 
 ## Turns a line of text into syllable times, pitches and volumes. Static so tests can call it.

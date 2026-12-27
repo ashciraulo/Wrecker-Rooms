@@ -164,6 +164,8 @@ func _build() -> void:
 		for c in COLS:
 			_build_cell(Vector2i(c, r))
 	_build_outer_walls()
+	RootKnot.place(self,"showroom",
+		entry_point() + Vector3(-2.2, 0.82, -WALL / 2 - 0.02), PI)
 	for k in maze.edges:
 		_build_edge(k)
 	for i in CAR_CELLS.size():

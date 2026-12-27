@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"annex_gofer"
+display_name = "Annex Gofers"
+description = "One more freight bot in Records and Departures."
+price = 65000
+requires = &"records_key"
+min_area = "records"
+max_level = 3
+price_growth = 1.4

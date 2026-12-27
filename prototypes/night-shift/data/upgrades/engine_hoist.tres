@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"engine_hoist"
+display_name = "Engine hoist"
+price = 175
+description = "Lets you lift and haul engine blocks, the biggest payout on a car. You'll walk slowly while you do."
+max_level = 1
+price_growth = 1.0
+requires = &""
+min_quota = 1

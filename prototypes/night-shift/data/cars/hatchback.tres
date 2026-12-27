@@ -1,0 +1,296 @@
+[gd_resource type="Resource" script_class="CarDef" load_steps=21 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/car_def.gd" id="1_car"]
+[ext_resource type="Script" path="res://scripts/data/part_def.gd" id="2_part"]
+
+[sub_resource type="Resource" id="wheel_fl"]
+script = ExtResource("2_part")
+id = &"wheel_fl"
+display_name = "Wheel"
+shape = "wheel"
+size = Vector3(0.64, 0.64, 0.22)
+position = Vector3(1.45, 0.32, -0.86)
+color = Color(0.12, 0.12, 0.13, 1)
+weight = 1
+value = 8
+bolts = PackedVector3Array(0.0707, 0.0707, -0.11, -0.0707, 0.0707, -0.11, -0.0707, -0.0707, -0.11, 0.0707, -0.0707, -0.11)
+bolt_normal = Vector3(0, 0, -1)
+requires = PackedStringArray()
+category = &"wheels"
+
+[sub_resource type="Resource" id="wheel_fr"]
+script = ExtResource("2_part")
+id = &"wheel_fr"
+display_name = "Wheel"
+shape = "wheel"
+size = Vector3(0.64, 0.64, 0.22)
+position = Vector3(1.45, 0.32, 0.86)
+color = Color(0.12, 0.12, 0.13, 1)
+weight = 1
+value = 8
+bolts = PackedVector3Array(0.0707, 0.0707, 0.11, -0.0707, 0.0707, 0.11, -0.0707, -0.0707, 0.11, 0.0707, -0.0707, 0.11)
+bolt_normal = Vector3(0, 0, 1)
+requires = PackedStringArray()
+category = &"wheels"
+
+[sub_resource type="Resource" id="wheel_rl"]
+script = ExtResource("2_part")
+id = &"wheel_rl"
+display_name = "Wheel"
+shape = "wheel"
+size = Vector3(0.64, 0.64, 0.22)
+position = Vector3(-1.45, 0.32, -0.86)
+color = Color(0.12, 0.12, 0.13, 1)
+weight = 1
+value = 8
+bolts = PackedVector3Array(0.0707, 0.0707, -0.11, -0.0707, 0.0707, -0.11, -0.0707, -0.0707, -0.11, 0.0707, -0.0707, -0.11)
+bolt_normal = Vector3(0, 0, -1)
+requires = PackedStringArray()
+category = &"wheels"
+
+[sub_resource type="Resource" id="wheel_rr"]
+script = ExtResource("2_part")
+id = &"wheel_rr"
+display_name = "Wheel"
+shape = "wheel"
+size = Vector3(0.64, 0.64, 0.22)
+position = Vector3(-1.45, 0.32, 0.86)
+color = Color(0.12, 0.12, 0.13, 1)
+weight = 1
+value = 8
+bolts = PackedVector3Array(0.0707, 0.0707, 0.11, -0.0707, 0.0707, 0.11, -0.0707, -0.0707, 0.11, 0.0707, -0.0707, 0.11)
+bolt_normal = Vector3(0, 0, 1)
+requires = PackedStringArray()
+category = &"wheels"
+
+[sub_resource type="Resource" id="front_door_l"]
+script = ExtResource("2_part")
+id = &"front_door_l"
+display_name = "Front door"
+shape = "box"
+size = Vector3(0.88, 0.55, 0.06)
+position = Vector3(0.45, 0.725, -0.88)
+color = Color(0.55, 0.22, 0.16, 1)
+weight = 1
+value = 6
+bolts = PackedVector3Array(0.38, 0.17, -0.03, 0.38, -0.17, -0.03)
+bolt_normal = Vector3(0, 0, -1)
+requires = PackedStringArray()
+category = &"doors"
+
+[sub_resource type="Resource" id="front_door_r"]
+script = ExtResource("2_part")
+id = &"front_door_r"
+display_name = "Front door"
+shape = "box"
+size = Vector3(0.88, 0.55, 0.06)
+position = Vector3(0.45, 0.725, 0.88)
+color = Color(0.55, 0.22, 0.16, 1)
+weight = 1
+value = 6
+bolts = PackedVector3Array(0.38, 0.17, 0.03, 0.38, -0.17, 0.03)
+bolt_normal = Vector3(0, 0, 1)
+requires = PackedStringArray()
+category = &"doors"
+
+[sub_resource type="Resource" id="rear_door_l"]
+script = ExtResource("2_part")
+id = &"rear_door_l"
+display_name = "Rear door"
+shape = "box"
+size = Vector3(0.98, 0.55, 0.06)
+position = Vector3(-0.5, 0.725, -0.88)
+color = Color(0.55, 0.22, 0.16, 1)
+weight = 1
+value = 6
+bolts = PackedVector3Array(0.43, 0.17, -0.03, 0.43, -0.17, -0.03)
+bolt_normal = Vector3(0, 0, -1)
+requires = PackedStringArray()
+category = &"doors"
+
+[sub_resource type="Resource" id="rear_door_r"]
+script = ExtResource("2_part")
+id = &"rear_door_r"
+display_name = "Rear door"
+shape = "box"
+size = Vector3(0.98, 0.55, 0.06)
+position = Vector3(-0.5, 0.725, 0.88)
+color = Color(0.55, 0.22, 0.16, 1)
+weight = 1
+value = 6
+bolts = PackedVector3Array(0.43, 0.17, 0.03, 0.43, -0.17, 0.03)
+bolt_normal = Vector3(0, 0, 1)
+requires = PackedStringArray()
+category = &"doors"
+
+[sub_resource type="Resource" id="bonnet"]
+script = ExtResource("2_part")
+id = &"bonnet"
+display_name = "Bonnet"
+shape = "box"
+size = Vector3(1, 0.05, 1.7)
+position = Vector3(1.5, 0.975, 0)
+color = Color(0.55, 0.22, 0.16, 1)
+weight = 1
+value = 8
+bolts = PackedVector3Array(-0.4, 0.025, -0.6, -0.4, 0.025, 0.6)
+bolt_normal = Vector3(0, 1, 0)
+requires = PackedStringArray()
+category = &"panels"
+
+[sub_resource type="Resource" id="boot_lid"]
+script = ExtResource("2_part")
+id = &"boot_lid"
+display_name = "Hatch"
+shape = "box"
+size = Vector3(0.06, 0.43, 1.36)
+position = Vector3(-1.97, 0.765, 0)
+color = Color(0.55, 0.22, 0.16, 1)
+weight = 1
+value = 6
+bolts = PackedVector3Array(-0.03, 0.12, -0.5, -0.03, 0.12, 0.5)
+bolt_normal = Vector3(-1, 0, 0)
+requires = PackedStringArray()
+category = &"panels"
+
+[sub_resource type="Resource" id="front_bumper"]
+script = ExtResource("2_part")
+id = &"front_bumper"
+display_name = "Front bumper"
+shape = "box"
+size = Vector3(0.15, 0.25, 1.8)
+position = Vector3(2.05, 0.5, 0)
+color = Color(0.15, 0.15, 0.16, 1)
+weight = 0
+value = 5
+bolts = PackedVector3Array(0.075, 0, -0.75, 0.075, 0, -0.25, 0.075, 0, 0.25, 0.075, 0, 0.75)
+bolt_normal = Vector3(1, 0, 0)
+requires = PackedStringArray()
+category = &"panels"
+
+[sub_resource type="Resource" id="rear_bumper"]
+script = ExtResource("2_part")
+id = &"rear_bumper"
+display_name = "Rear bumper"
+shape = "box"
+size = Vector3(0.15, 0.25, 1.8)
+position = Vector3(-2.05, 0.5, 0)
+color = Color(0.15, 0.15, 0.16, 1)
+weight = 0
+value = 5
+bolts = PackedVector3Array(-0.075, 0, -0.75, -0.075, 0, -0.25, -0.075, 0, 0.25, -0.075, 0, 0.75)
+bolt_normal = Vector3(-1, 0, 0)
+requires = PackedStringArray()
+category = &"panels"
+
+[sub_resource type="Resource" id="radiator"]
+script = ExtResource("2_part")
+id = &"radiator"
+display_name = "Radiator"
+shape = "box"
+size = Vector3(0.1, 0.4, 1.2)
+position = Vector3(1.9, 0.72, 0)
+color = Color(0.35, 0.38, 0.36, 1)
+weight = 0
+value = 8
+bolts = PackedVector3Array(0.05, 0.15, -0.5, 0.05, 0.15, 0.5, 0.05, -0.15, -0.5, 0.05, -0.15, 0.5)
+bolt_normal = Vector3(1, 0, 0)
+requires = PackedStringArray("front_bumper", "bonnet")
+category = &"engine_bay"
+
+[sub_resource type="Resource" id="battery"]
+script = ExtResource("2_part")
+id = &"battery"
+display_name = "Battery"
+shape = "box"
+size = Vector3(0.25, 0.2, 0.2)
+position = Vector3(1.55, 0.55, 0.55)
+color = Color(0.1, 0.1, 0.1, 1)
+weight = 0
+value = 7
+bolts = PackedVector3Array(-0.08, 0.1, 0, 0.08, 0.1, 0)
+bolt_normal = Vector3(0, 1, 0)
+requires = PackedStringArray("bonnet")
+category = &"engine_bay"
+
+[sub_resource type="Resource" id="engine"]
+script = ExtResource("2_part")
+id = &"engine"
+display_name = "Engine block"
+shape = "box"
+size = Vector3(0.6, 0.45, 0.7)
+position = Vector3(1.3, 0.63, -0.15)
+color = Color(0.3, 0.3, 0.32, 1)
+weight = 2
+value = 30
+bolts = PackedVector3Array(-0.22, 0.225, -0.25, -0.22, 0.225, 0.25, -0.07, 0.225, -0.25, -0.07, 0.225, 0.25, 0.07, 0.225, -0.25, 0.07, 0.225, 0.25, 0.22, 0.225, -0.25, 0.22, 0.225, 0.25)
+bolt_normal = Vector3(0, 1, 0)
+requires = PackedStringArray("bonnet", "radiator", "battery")
+needs_upgrade = &"engine_hoist"
+category = &"engines"
+
+[sub_resource type="Resource" id="seat_l"]
+script = ExtResource("2_part")
+id = &"seat_l"
+display_name = "Seat"
+shape = "seat"
+size = Vector3(0.5, 0.75, 0.5)
+position = Vector3(0.35, 0.775, -0.4)
+color = Color(0.22, 0.2, 0.18, 1)
+weight = 1
+value = 5
+bolts = PackedVector3Array(0.18, -0.15, -0.18, 0.18, -0.15, 0.18, -0.05, -0.15, -0.18, -0.05, -0.15, 0.18)
+bolt_normal = Vector3(0, 1, 0)
+requires = PackedStringArray("front_door_l")
+category = &"seats"
+
+[sub_resource type="Resource" id="seat_r"]
+script = ExtResource("2_part")
+id = &"seat_r"
+display_name = "Seat"
+shape = "seat"
+size = Vector3(0.5, 0.75, 0.5)
+position = Vector3(0.35, 0.775, 0.4)
+color = Color(0.22, 0.2, 0.18, 1)
+weight = 1
+value = 5
+bolts = PackedVector3Array(0.18, -0.15, -0.18, 0.18, -0.15, 0.18, -0.05, -0.15, -0.18, -0.05, -0.15, 0.18)
+bolt_normal = Vector3(0, 1, 0)
+requires = PackedStringArray("front_door_r")
+category = &"seats"
+
+[sub_resource type="Resource" id="exhaust"]
+script = ExtResource("2_part")
+id = &"exhaust"
+display_name = "Exhaust"
+shape = "pipe"
+size = Vector3(1.2, 0.1, 0.1)
+position = Vector3(-1.75, 0.18, 0.45)
+color = Color(0.4, 0.36, 0.32, 1)
+weight = 1
+value = 6
+bolts = PackedVector3Array(-0.28, 0.05, 0)
+bolt_normal = Vector3(0, 1, 0)
+requires = PackedStringArray("rear_bumper")
+category = &"exhaust"
+
+[resource]
+script = ExtResource("1_car")
+id = &"hatchback"
+display_name = "Hatchback"
+body_color = Color(0.55, 0.22, 0.16, 1)
+shell_boxes = PackedVector3Array(0, 0.35, 0, 4, 0.1, 1.7, 0.92, 0.675, 0, 0.06, 0.55, 1.6, -1, 0.675, 0, 0.06, 0.55, 1.6, -0.37, 1.44, 0, 2.02, 0.06, 1.7, 0.8, 0.85, 0, 0.15, 0.2, 1.5, 1.45, 0.675, -0.82, 1.1, 0.55, 0.06, -1.5, 0.675, -0.82, 1, 0.55, 0.06, 0.78, 1.2, -0.82, 0.08, 0.42, 0.06, 0, 0.905, -0.82, 0.08, 1.01, 0.06, -1, 1.2, -0.82, 0.08, 0.42, 0.06, 1.45, 0.675, 0.82, 1.1, 0.55, 0.06, -1.5, 0.675, 0.82, 1, 0.55, 0.06, 0.78, 1.2, 0.82, 0.08, 0.42, 0.06, 0, 0.905, 0.82, 0.08, 1.01, 0.06, -1, 1.2, 0.82, 0.08, 0.42, 0.06)
+parts = Array[ExtResource("2_part")]([SubResource("wheel_fl"), SubResource("wheel_fr"), SubResource("wheel_rl"), SubResource("wheel_rr"), SubResource("front_door_l"), SubResource("front_door_r"), SubResource("rear_door_l"), SubResource("rear_door_r"), SubResource("bonnet"), SubResource("boot_lid"), SubResource("front_bumper"), SubResource("rear_bumper"), SubResource("radiator"), SubResource("battery"), SubResource("engine"), SubResource("seat_l"), SubResource("seat_r"), SubResource("exhaust")])
+shell_value = 15
+body = {
+"belt_y": 0.98,
+"cabin_front": 0.92,
+"cabin_rear": -1.0,
+"floor_y": 0.35,
+"length": 4.24,
+"roof_y": 1.44,
+"style": "hatch",
+"wheel_r": 0.32,
+"wheelbase": 1.45,
+"width": 1.7
+}

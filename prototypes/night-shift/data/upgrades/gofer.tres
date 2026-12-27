@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"gofer"
+display_name = "Gofer"
+price = 360
+description = "A little wheeled helper that carries loose parts to the Chute. Engines are too heavy for it. Buy up to three."
+max_level = 3
+price_growth = 1.5
+requires = &""
+min_quota = 3
+automation = true

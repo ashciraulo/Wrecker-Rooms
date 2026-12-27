@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"yard_crane"
+display_name = "Crane priority"
+price = 800
+description = "The crane drops a fresh car into an empty bay faster. Each level halves the wait."
+max_level = 2
+price_growth = 2.0
+requires = &"back_lot_key"
+min_quota = 6

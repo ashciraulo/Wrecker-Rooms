@@ -1,0 +1,86 @@
+{
+	"_comment": "Prop's PA lines for the Back Lot. Act 2: moving goalposts. Each key is an event; lines play in order.",
+	"bought_back_lot_key": [
+		"There it is. Behind the shelf. I had it moved for you.",
+		"Fresh air! Well. Air."
+	],
+	"enter_back_lot": [
+		"Welcome to the yard. Lovely day for it. It's always a lovely day for it.",
+		"The big cars are out here. Saloons, utes. They've got the good stuff under the bonnet.",
+		"Catalytic converters. Little silver loaves. Bring me those and we'll get on famously."
+	],
+	"first_yard_car": [
+		"Hear that? The crane's bringing you another. Isn't that thoughtful."
+	],
+	"first_cat": [
+		"Oh, that's the stuff. Precious metals. Don't ask which."
+	],
+	"fence_loop": [
+		"Don't wander off. The fence is there for your safety. There's nothing past it."
+	],
+	"fence_loop_again": [
+		"Still looking for the end of the fence? It's very long. Come back. The cars are getting lonely."
+	],
+	"bought_dual_ratchets": [
+		"Two ratchets. Twice the clicking. I could listen to it all day. I do."
+	],
+	"bought_yard_gofer": [
+		"Another little helper. They don't mind the weather. There isn't any."
+	],
+	"bought_flatbed_cart": [
+		"A whole flatbed. You'll be carrying half a car at a time. Proud of you."
+	],
+	"bought_yard_crane": [
+		"I've had a word with the crane. It'll hurry. Everybody hurries, eventually."
+	],
+	"bl_quota_1_done": [
+		"Look at you, settling in. The yard suits you.",
+		"I've drawn up some new targets. Same as before, only bigger. Growth!"
+	],
+	"bl_quota_2_done": [
+		"Wonderful. And since you're doing so well, let's stretch a little.",
+		"Stretch targets. It's a compliment, really. I only stretch the ones I believe in."
+	],
+	"bl_quota_3_done": [
+		"Have you counted the stacks out there? Don't. They're not for counting."
+	],
+	"bl_quota_4_done": [
+		"Nearly there. I can feel it. Can you feel it? You should be able to feel it."
+	],
+	"bl_quota_5_done": [
+		"That's the yard done. Well. The yard is never done. But you are, for now.",
+		"There's a wash bay behind door 03 in the Workshop. It's been closed a while.",
+		"The key's in the catalogue. Staff price. You're staff. You'll always be staff."
+	],
+	"stretch": [
+		"Lovely. Let's nudge that up a touch."
+	],
+	"stretch_1": [
+		"Oh, you've hit it! Wonderful. I've moved it a little. Don't look at me like that."
+	],
+	"stretch_2": [
+		"Six engines. That's lovely. Eight would be lovelier."
+	],
+	"stretch_3": [
+		"So close! Here, a little further. The finish line likes to see you run."
+	],
+	"yard_idle": [
+		"The sky's not going anywhere. Neither are the cars. Neither are you.",
+		"Nice and quiet out here. Shall we make some noise? With a ratchet?"
+	],
+	"siren_intro": [
+		"That's the yard siren. Nothing to worry about. Get under a roof, please.",
+		"The crane does a little sweep with the magnet. It's very strong. Stronger than you.",
+		"The office, the lean-to, the shed, under the container. Anywhere with a lid. Quickly now."
+	],
+	"siren_warn": [
+		"Siren! Roof, please. You know the drill.",
+		"Under something. Now would be lovely.",
+		"Magnet's coming round. Find a lid."
+	],
+	"siren_clear": [
+		"All clear. Back to it.",
+		"There. Wasn't that exciting? Back to work.",
+		"Magnet's up. You can come out. Nobody was in any danger. Probably."
+	]
+}

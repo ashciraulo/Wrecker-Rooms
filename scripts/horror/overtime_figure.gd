@@ -1,12 +1,6 @@
 class_name OvertimeFigure
 extends Node3D
-## "The Overtime": what comes onto the floor when you stay past the bell. Too tall, too thin,
-## in work overalls and a hi-vis vest that catches what little light there is, with a blank
-## time card where its face should be. It walks through cars and benches as if they
-## weren't there, and it gets faster the longer you stay.
-##
-## It never runs the first few seconds, so the player always sees it coming.
-
+## The Gullet emerges when the lights drop. Its arms swing opposite its stride.
 signal caught
 
 const HEIGHT := 2.3
@@ -21,45 +15,55 @@ var age := 0.0
 
 var _step_dist := 0.0
 var _body: Node3D
+var rig: Skeleton3D
+var _motion := 0.0
+var _stride := 0.0
 var _eye_light: OmniLight3D
 
 
 func _ready() -> void:
 	_body = Node3D.new()
 	add_child(_body)
-	var overalls := Greybox.mat(Color(0.05, 0.055, 0.06), 0.0, true)
-	var vest := Greybox.mat(Color(0.32, 0.36, 0.06), 0.04, false)
-	var skin := Greybox.mat(Color(0.28, 0.25, 0.22), 0.0, true)
-	var card := Greybox.mat(Color(0.5, 0.48, 0.42), 0.0, false)
-	# Legs, long and close together.
-	for x in [-0.1, 0.1]:
-		Art.box(_body, Vector3(x, 0.55, 0), Vector3(0.13, 1.1, 0.15), overalls)
-		Art.box(_body, Vector3(x, 0.04, -0.05), Vector3(0.14, 0.08, 0.26), Greybox.mat(Color(0.03, 0.03, 0.03)))
-	# Torso and the vest over it, with two reflective strips.
-	Art.box(_body, Vector3(0, 1.45, 0), Vector3(0.42, 0.75, 0.22), overalls)
-	Art.box(_body, Vector3(0, 1.48, -0.005), Vector3(0.44, 0.6, 0.235), vest)
-	for y in [1.32, 1.6]:
-		Art.box(_body, Vector3(0, y, -0.125), Vector3(0.45, 0.04, 0.01), Greybox.mat(Color(0.6, 0.6, 0.55), 0.15, false))
-	# Arms that hang past the knees.
-	for x in [-0.27, 0.27]:
-		Art.box(_body, Vector3(x, 1.12, 0), Vector3(0.1, 1.05, 0.12), overalls)
-		Art.box(_body, Vector3(x, 0.52, 0), Vector3(0.09, 0.2, 0.1), skin)
-	# Neck and a head that is a blank time card, punched where the eyes should be.
-	Art.box(_body, Vector3(0, 1.9, 0), Vector3(0.09, 0.14, 0.09), skin)
-	Art.box(_body, Vector3(0, 2.1, 0), Vector3(0.26, 0.34, 0.03), card)
-	for x in [-0.055, 0.055]:
-		Art.box(_body, Vector3(x, 2.14, -0.02), Vector3(0.035, 0.025, 0.01), Greybox.mat(Color(1.0, 0.25, 0.12), 3.0, false))
-	for i in 5:
-		Art.box(_body, Vector3(-0.08 + i * 0.04, 2.0, -0.017), Vector3(0.02, 0.01, 0.005), Greybox.mat(Color(0.2, 0.18, 0.15), 0.0, false))
+	rig = preload("res://scripts/visual/figures.gd").overtime(_body)
 	_eye_light = OmniLight3D.new()
 	_eye_light.position = Vector3(0, 2.1, -0.6)
 	_eye_light.light_color = Color(1.0, 0.3, 0.15)
-	_eye_light.light_energy = 0.08
+	_eye_light.light_energy = 0.22
 	_eye_light.omni_range = 2.2
 	add_child(_eye_light)
 	# Faces -Z like the player; look_at points it at its target.
 	for m in _body.find_children("*", "MeshInstance3D", true, false):
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _pose(bone: String, angles: Vector3) -> void:
+	var i := rig.find_bone(bone)
+	var rest := rig.get_bone_rest(i).basis.get_rotation_quaternion()
+	rig.set_bone_pose_rotation(i, Quaternion.from_euler(angles)*rest)
+
+
+func _process(delta: float) -> void:
+	var time := GameState.play_time
+	var breath := sin(time * (5.4 if hunting else 2.75))
+	_motion = move_toward(_motion,0.,delta*3.)
+	var swing := sin(_stride)*_motion
+	_pose("spine",Vector3(-.105+.05*breath,.12*swing,.04*sin(time*1.6)))
+	_pose("throat",Vector3(.09+.035*breath,-.11*swing+.105*sin(time*2.24),.09*sin(time*1.3)))
+	for side in ["L","R"]:
+		var sign_x := -1. if side == "L" else 1.
+		var step := sign_x*swing
+		var bend := maxf(0.,cos(_stride)*sign_x)*_motion
+		_pose("leg"+side,Vector3(.34*step+.17*bend,0,0))
+		_pose("knee"+side,Vector3(-.49*bend,0,0))
+		_pose("heel"+side,Vector3(-.34*step+.19*bend,0,0))
+		_pose("arm"+side,Vector3(-.39*step,-.1*sign_x,sign_x*(.058+.035*breath)))
+		_pose("elbow"+side,Vector3(.08+.16*maxf(0.,-step),0,0))
+		_pose("wrist"+side,Vector3(-.11+.09*sin(time*3.2+sign_x),.14*step,-sign_x*.15))
+
+
+func stride(step: float) -> void:
+	_stride += step * 3.7
+	_motion = 1.
 
 
 func current_speed() -> float:
@@ -81,6 +85,7 @@ func _physics_process(delta: float) -> void:
 	global_position += to / d * step
 	_face(target.global_position)
 	# A slight lurch as it walks.
+	stride(step)
 	_step_dist += step
 	_body.position.y = absf(sin(_step_dist * 2.4)) * 0.05
 	_body.rotation.z = sin(_step_dist * 2.4) * 0.05
@@ -88,7 +93,7 @@ func _physics_process(delta: float) -> void:
 		_step_dist -= 1.3
 		Sfx.play_3d(&"step", global_position, 6.0, 0.55, 0.05)
 		if randf() < 0.3:
-			Sfx.play_3d(&"ratchet_click", global_position + Vector3.UP * 1.2, -4.0, 0.5, 0.1)
+			Sfx.play_3d(&"chute_swallow", global_position + Vector3.UP * 1.2, -4.0, 0.5, 0.1)
 
 
 func _face(p: Vector3) -> void:

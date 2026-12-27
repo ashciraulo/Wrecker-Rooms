@@ -28,7 +28,7 @@ var entries: Array[Vector3] = []
 var active := false
 var t := 0.0
 var figure: OvertimeFigure
-var fail_text := "The shift ended and you stayed. It was waiting for that."
+var fail_text := "The Gullet caught you. Clock out before the lights go dark."
 
 var _emergency: OmniLight3D
 var _blackout_started := false
@@ -135,7 +135,7 @@ func advance_to(seconds: float) -> void:
 
 func _spawn_figure() -> void:
 	figure = OvertimeFigure.new()
-	figure.name = "Overtime"
+	figure.name = "Gullet"
 	player.get_parent().add_child(figure)
 	var points := _entry_points()
 	var at := points[0] if not points.is_empty() else Vector3(0, 0, -7)
@@ -143,8 +143,9 @@ func _spawn_figure() -> void:
 		if e.distance_to(player.global_position) > at.distance_to(player.global_position):
 			at = e
 	figure.appear(at, player.global_position)
-	Sfx.play_3d(&"door_rattle", at + Vector3.UP * 1.5, 8.0, 0.6, 0.0)
-	Sfx.play_3d(&"thump", at + Vector3.UP, 6.0, 0.5, 0.0)
+	Sfx.focus_sighting()
+	Sfx.sighting(&"door_rattle", at + Vector3.UP * 1.5, 8.0, 0.6, 0.0)
+	Sfx.sighting(&"thump", at + Vector3.UP, 6.0, 0.5, 0.0)
 	figure.caught.connect(_on_caught)
 	figure.start_hunt(player)
 	figure_arrived.emit(figure)

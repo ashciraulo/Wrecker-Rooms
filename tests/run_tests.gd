@@ -17,12 +17,14 @@ func _run() -> void:
 	gs = GameState
 	Prop.muted = true
 	gs.autosave_enabled = false
-	for t in [&"test_car_data", &"test_tools", &"test_economy", &"test_quotas",
+	for t in [&"test_wrecker_backlog", &"test_fleet", &"test_car_data", &"test_tools", &"test_economy", &"test_quotas",
 			&"test_strip_and_deliver", &"test_dual_tool", &"test_blocked_parts", &"test_chute_catches_parts", &"test_carry_rules", &"test_hold_to_scrap", &"test_repeatable_upgrades", &"test_trolley", &"test_gofer_delivers", &"test_old_save_format", &"test_parts_pop_clear", &"test_shift_cycle", &"test_off_the_clock", &"test_powerups", &"test_failure_reload", &"test_car_shells", &"test_easy_pickups", &"test_no_wobble", &"test_save_roundtrip", &"test_catalogue_tabs", &"test_prop_waits_for_catalogue", &"test_prop_area_lines"]:
 		current = t
 		gs.reset()
 		await call(t)
 	print("\n%d checks, %d failed" % [checks, failures])
+	# Let pending audio playback and SceneTree timers finish before teardown.
+	await get_tree().create_timer(2.0, true, false, true).timeout
 	get_tree().quit(1 if failures > 0 else 0)
 
 
@@ -110,12 +112,12 @@ func test_tools() -> void:
 func test_economy() -> void:
 	gs.add_cash(100)
 	check(not gs.buy(&"dual_spanners"), "can't buy dual spanners with $100")
-	gs.add_cash(50)
-	check(gs.buy(&"dual_spanners"), "can buy dual spanners with $150")
-	check(gs.cash == 30, "cash is $30 after buying (got %d)" % gs.cash)
+	gs.add_cash(290)
+	check(gs.buy(&"dual_spanners"), "can buy dual spanners with $390")
+	check(gs.cash == 150, "cash is $150 after buying (got %d)" % gs.cash)
 	check(gs.equipped == &"dual_spanners", "new tool is equipped")
 	check(not gs.buy(&"dual_spanners"), "can't buy the same tool twice")
-	check(gs.get_stat(&"earned") == 150, "earned counts income only")
+	check(gs.get_stat(&"earned") == 390, "earned counts income only")
 
 
 func test_quotas() -> void:
@@ -288,9 +290,9 @@ func test_repeatable_upgrades() -> void:
 	check(gs.level(&"gofer") == 1 and gs.shop_items().map(func(i): return i.id).has(&"gofer_speed"), "motors unlock once you own a Gofer")
 	gs.buy(&"gofer")
 	gs.buy(&"gofer")
-	check(gs.level(&"gofer") == 3 and gs.is_maxed(&"gofer"), "Gofers max out at 3")
+	check(gs.level(&"gofer") == 2 and gs.is_maxed(&"gofer"), "Gofers max out at 2")
 	check(not gs.buy(&"gofer"), "can't buy past the max")
-	check(gs.get_stat(&"owned.gofer") == 3, "owned stat counts levels")
+	check(gs.get_stat(&"owned.gofer") == 2, "owned stat counts levels")
 
 
 func test_trolley() -> void:
@@ -470,9 +472,12 @@ func test_off_the_clock() -> void:
 	check(not ws.shop_terminal.get_prompt(ws.player).begins_with("[E]"), "the catalogue is closed during a shift")
 	check(clock.get_hold_time() > 0.0, "clocking out early needs a hold")
 	gs.tick_shift(gs.shift_length() + 1.0)
+	gs.play_time += gs.shift_length() + 1.0
 	check(clock.get_hold_time() == 0.0 and clock.get_prompt(ws.player) == "[E] Clock out", "once time is up it's a tap")
 	clock.interact(ws.player)
 	check(not gs.shift_active and gs.day == 2, "the time clock ends the shift")
+	clock.interact(ws.player)
+	check(not gs.shift_active, "double tap cannot restart the shift")
 	await _free(ws)
 
 
@@ -660,7 +665,22 @@ func test_catalogue_tabs() -> void:
 	ids = hud.shop_rows().map(func(r): return r.get_meta(&"item"))
 	check(ids.has(&"coffee") and ids.has(&"spanner") == false, "Show owned lists bought items (the free spanner is never sold)")
 	check(hud.shop_tab_buttons[&"skills"].text.contains("("), "tab shows how many things you can afford")
+	check(not hud.quota_label.visible and not hud.cash_label.visible, "no duplicate HUD over menus")
+	hud.show_shop_tab(&"fleet")
+	check(not hud._owned_filter.visible, "no inventory toggle on Fleet")
+	gs.owned[&"gofer"] = 3
+	hud.show_shop_tab(&"fleet")
+	check(hud.shop_list.get_child_count() == 2, "Fleet shows one row per unit without instructions")
+	var unit := hud.shop_list.get_child(0)
+	check(unit.get_child(2).button_pressed and unit.get_child(3).disabled, "assigned role marked and locked role unavailable")
 	hud.close_shop()
+	check(hud.cash_label.visible and hud.quota_label.visible, "gameplay HUD restored")
+	hud.toggle_pause()
+	check(not hud.boosts.visible, "boost icons hidden during pause")
+	hud._show_controls(true)
+	check(hud.controls.visible and not hud.settings.visible, "controls have their own pause page")
+	hud._show_controls(false)
+	hud.toggle_pause()
 	await _free(ws)
 
 
@@ -672,37 +692,94 @@ func test_prop_waits_for_catalogue() -> void:
 	Prop.say("First line.")
 	check(Prop._speaking, "Prop talks")
 	hud.open_shop()
-	check(not Prop._speaking and not hud.subtitle_panel.visible, "Prop stops while the catalogue is open")
-	Prop.say("Second line.")
-	await get_tree().create_timer(0.3).timeout
-	check(not Prop._speaking and Prop.is_speaking(), "lines wait (but count as speaking) while the catalogue is open")
-	var heard: Array[String] = []
-	var on_line := func(t, _d): heard.append(t)
-	Prop.line_started.connect(on_line)
+	check(Prop._speaking and hud.subtitle_panel.visible, "Prop stays visible under catalogue")
+	Prop.event("bought_gofer", false)
+	check(Prop._queue.is_empty(), "purchase chatter cannot form a backlog")
 	hud.close_shop()
-	check(heard == ["First line."] and hud.subtitle_panel.visible, "the cut-off line starts again when it closes: %s" % [heard])
-	Prop.skip()
-	await get_tree().process_frame
-	await get_tree().process_frame
-	check(heard.has("Second line."), "then the held line plays")
-	Prop.line_started.disconnect(on_line)
+	check(Prop._current == "First line." and not Prop.shopping, "no replay on close")
 	Prop.clear()
 	Prop.muted = true
 	await _free(ws)
 
 
-## Lines that say where the next area is match the 8-area order and the Workshop door walls.
 func test_prop_area_lines() -> void:
-	var said := func(ev: String) -> String: return " ".join(Prop.lines.get(ev, []))
-	check(said.call("bl_quota_5_done").contains("Showroom"), "after the Back Lot, Prop points at the Showroom")
-	check(said.call("wash_quota_5_done").contains("Staff Quarters"), "after the Wash Bay, the Staff Quarters")
-	check(said.call("uc_quota_5_done").contains("Pipeworks"), "after the Undercroft, the Pipeworks")
-	check(said.call("quarters_quota_4_done").contains("Undercroft"), "after the Quarters, the Undercroft")
-	check(said.call("pipe_quota_4_done").contains("Assembly"), "after the Pipeworks, the Assembly")
-	check(said.call("show_quota_4_done").contains("Wash Bay"), "after the Showroom, the Wash Bay")
+	for q in gs.quota_sets:
+		check(q.area == "workshop", "each lot belongs to the workshop")
 	var all := JSON.stringify(Prop.lines)
 	for stale in ["south fence", "drain grate", "ramp down under the far lanes", "The Assembly comes next"]:
 		check(not all.contains(stale), "no stale directions: %s" % stale)
 	for u in gs.upgrades:
 		for stale in ["drain grate", "gate in the yard", "near the back. Prop says the building"]:
 			check(not u.description.contains(stale), "%s description isn't stale" % u.id)
+
+
+func test_fleet() -> void:
+	gs.from_dict({"owned":{"gofer":1},"fleet":["Warp"]})
+	check(gs.fleet == ["Courier"] and gs.refit_price(0) == 0,"retired Warp keeps its paid refit")
+	gs.from_dict({"owned":{"gofer":2,"yard_gofer":1,"line_arm":1,"wash_arm":1,"gofer_warp":1}})
+	check(gs.fleet == ["Courier","Courier","Courier","Wreck","Wreck"], "legacy hires and arms converted")
+	gs.from_dict(JSON.parse_string(JSON.stringify(gs.to_dict())))
+	check(gs.fleet.size() == 5 and gs.refit_price(4) == 0 and gs.get_stat(&"sockets") == 5, "conversion survives save")
+	check(gs.active_fleet_size() == 2, "old hires above capacity stay in reserve")
+	gs.quota_index = 4
+	check(gs.active_fleet_size() == 4 and gs.fleet[3] == "Wreck", "unlocks reactivate paid hires")
+	gs.reset()
+	var ws = await _workshop(false)
+	gs.cash = 10000
+	gs.buy(&"gofer")
+	check(gs.fleet_limit() == 2 and not gs.fit(0,"Heavy"), "start locked")
+	gs.quota_index = 9
+	check(gs.can_fit("Wreck") and not gs.can_fit("Warp"), "wreckers available and warp retired")
+	gs.quota_index = 12
+	check(gs.fleet_limit() == 8, "workshop capacity")
+	var price_before: int = gs.cash
+	check(gs.fit(0,"Wreck") and gs.cash == price_before - 1200, "one fitting fee")
+	var bot: Gofer = ws.gofers[0]
+	var car: CarDef = load("res://data/cars/hatchback.tres")
+	var engine := Part.create(car.get_part(&"engine"), Color.GRAY, car.id)
+	ws.add_child(engine)
+	engine.global_position = Vector3(-3,0.4,2)
+	engine.make_loose()
+	check(not bot.can_fetch(engine), "wreckers do not transport engines")
+	check(gs.fit(0,"Heavy") and gs.cash == price_before - 1200 and bot.can_fetch(engine), "free reassignment to Heavy")
+	gs.start_shift()
+	check(not gs.fit(0,"Wreck"), "role locked on shift")
+	bot.set_physics_process(false)
+	bot._find_work()
+	check(bot.target == engine and bot._latest() == &"workshop","heavy collects workshop cargo")
+	for i in 2000:
+		bot._physics_process(0.06)
+		if gs.get_stat(&"gofer_deliveries") > 0:
+			break
+	await get_tree().create_timer(0.6).timeout
+	check(gs.get_stat(&"delivered.engines") == 1, "heavy engine credited once")
+	await _free(ws)
+
+func test_wrecker_backlog() -> void:
+	gs.from_dict({"owned":{"gofer":2,"crowbar":1,"angle_grinder":1},"fleet":["Wreck","Wreck"],"quota_index":10})
+	var ws = await _workshop()
+	ws.get_node("Horror").director.auto_scares = false
+	var shell: Car = ws.cars[0]
+	for i in 34:
+		var engine := Part.create(shell.def.get_part(&"engine"),Color.GRAY,shell.def.id)
+		ws.add_child(engine)
+		engine.global_position = Vector3(i%9-4, .4, 2+i/9)
+		engine.make_loose()
+	check(get_tree().get_node_count_in_group("loose_parts") >= 32,"recreate congested floor")
+	for bot in ws.gofers:
+		bot.set_physics_process(false)
+		bot._find_work()
+		check(bot._car == shell,"claim work with loose engines")
+	for step in 3000:
+		for bot in ws.gofers:
+			bot._physics_process(.1)
+		if shell.is_crushed:
+			break
+	check(shell.is_crushed and shell.parts.is_empty(),"wreckers finish a shared car despite backlog")
+	check(gs.get_stat(&"crushed")==1,"shared shell is only credited once")
+	for step in 120:
+		for bot in ws.gofers:
+			bot._physics_process(.1)
+	for bot in ws.gofers:
+		check(bot._car == ws.cars[1] and is_instance_valid(bot._bolt),"starts stripping the next car")
+	await _free(ws)

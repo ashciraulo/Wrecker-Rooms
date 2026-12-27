@@ -4,11 +4,15 @@ Every third-party asset gets a line here with its licence, checked before releas
 
 ## Engine
 
-- [Godot Engine](https://godotengine.org) 4.8, MIT licence.
+- [Godot Engine](https://godotengine.org) 4.7.2, MIT licence.
 
 ## Assets
 
-None yet. All geometry, textures and sounds in the prototype are generated in code: textures by `tools/make_textures.py` (no source images), sounds by `tools/audio/render_audio.py` (including the radio's hold music).
+The title screen uses the in-game workshop and a control panel drawn in Godot.
+
+“Dead Relay” (title) and “Beyond the Teeth” (ending) are original tracks synthesised in `art_src/score.py`.
+
+The Gullet, workshop anatomy, spanner, ratchet, impact wrench and gloves were built for this version with the Blender scripts in `art_src/sculpt.py` and `art_src/gullet.py`. The game adds animated shaders to the exported meshes. Other procedural textures and sounds use `tools/make_textures.py` and `tools/audio/render_audio.py`.
 
 ## Sourced sounds
 

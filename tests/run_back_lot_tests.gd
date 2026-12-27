@@ -27,6 +27,8 @@ func _run() -> void:
 		gs.reset()
 		failed_reasons.clear()
 		await call(t)
+	# Let the audio thread release the last workshop ambience streams before shutdown.
+	await get_tree().create_timer(3.0, true, false, true).timeout
 	print("\n%d checks, %d failed" % [checks, failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -177,10 +179,10 @@ func test_stretch_targets() -> void:
 	check(gs.task_target(task) == 5000, "earn target starts at 5,000")
 	check(gs.task_label(task) == "Earn $5,000 in the yard", "label shows the target (got %s)" % gs.task_label(task))
 	gs.owned[&"dual_ratchets"] = 1
-	gs.owned[&"yard_gofer"] = 1
+	gs.owned[&"gofer"] = 1
 	gs.bump_stat(&"yard_crushed", 4)
 	gs.bump_stat(&"owned.dual_ratchets")
-	gs.bump_stat(&"owned.yard_gofer")
+	gs.bump_stat(&"owned.gofer",3)
 	gs.bump_stat(&"yard_earned", 5000)
 	check(gs.quota_index == 6, "hitting 5,000 doesn't finish the set: the goalposts move")
 	check(gs.task_target(task) == 6000, "the target moved to 6,000")
@@ -197,7 +199,7 @@ func test_shop_gating() -> void:
 	check(not ids.has(&"dual_ratchets") and not ids.has(&"yard_gofer"), "yard items wait for the key")
 	gs.owned[&"back_lot_key"] = 1
 	ids = gs.shop_items().map(func(i): return i.id)
-	check(ids.has(&"dual_ratchets") and ids.has(&"yard_gofer"), "yard items show once the key is owned")
+	check(ids.has(&"dual_ratchets") and gs.can_fit("Heavy") and gs.fleet_limit()==4, "yard items show once the key is owned")
 	gs.owned[&"sack_trolley"] = 1
 	gs.owned[&"flatbed_cart"] = 1
 	check(gs.carry_slots() == 6, "the flatbed carries six")
@@ -346,10 +348,11 @@ func test_yard_gofer() -> void:
 	var ws = await _workshop()
 	var bl: BackLot = ws.back_lot
 	gs.owned[&"back_lot_key"] = 1
-	gs.owned[&"yard_gofer"] = 1
+	gs.owned[&"gofer"] = 1
 	gs.owned[&"gofer_speed"] = 3
 	ws.sync_gofers()
-	var yard: Array = ws.gofers.filter(func(g): return g.home_area == &"back_lot")
+	ws.player.global_position = bl.to_global(Vector3(10,.1,0))
+	var yard: Array = ws.gofers
 	check(yard.size() == 1 and ws.owns_point(yard[0].home), "one Yard Gofer per level, parked in the Workshop")
 	var def: CarDef = load("res://data/cars/saloon.tres")
 	var near := Part.create(def.get_part(&"rear_bumper"), Color.GRAY, def.id)
@@ -372,11 +375,12 @@ func test_yard_gofer() -> void:
 	check(gs.get_stat(&"gofer_deliveries") == 1, "the Yard Gofer delivered a part (got %d)" % gs.get_stat(&"gofer_deliveries"))
 	check(gs.get_stat(&"yard_earned") == bumper_value, "the yard's part first, credited to the yard (yard earnings %d)" % gs.get_stat(&"yard_earned"))
 	check(is_instance_valid(far) and not far.consumed, "the Workshop's part waited")
-	for i in 2000:
+	ws.player.global_position = Vector3(0,.05,4)
+	for i in 2400:
 		await get_tree().physics_frame
-		if gs.get_stat(&"gofer_deliveries") >= 2:
+		if ws.area_at(yard[0].global_position) == &"back_lot":
 			break
-	check(gs.get_stat(&"gofer_deliveries") == 2, "then it helped out in the Workshop")
+	check(gs.get_stat(&"gofer_deliveries") == 1 and ws.area_at(yard[0].global_position) == &"back_lot", "returns to the latest floor even after the player leaves")
 	gs.shift_active = false
 	# Out of the office door and straight over to the car: no detour past it and back.
 	var from := bl.to_global(BackLot.OFFICE_DOOR_IN + Vector3(2.0, 0, 0))
@@ -504,8 +508,8 @@ func test_yard_scares() -> void:
 	ws.player.rotation.y = deg_to_rad(130.0)
 	ws.player.camera.rotation.x = 0.0
 	await get_tree().process_frame
-	check(h.director.play(&"yard_glimpse"), "the Auditor stands between the far stacks")
-	check(ws.back_lot.get_node_or_null("YardGlimpse") != null, "a figure is out there")
+	check(not h.has_method("_audit"), "no visitor scheduler")
+	check(not h.director.events.has(&"yard_glimpse"), "no competing random auditor")
 	ws.player.global_position = ws.back_lot.to_global(Vector3(BackLot.GATE_X + 10.0, 0.1, BackLot.LANE_Z))
 	await get_tree().physics_frame
 	check(h.director.play(&"lane_footsteps"), "footsteps keep pace in the fence lane")

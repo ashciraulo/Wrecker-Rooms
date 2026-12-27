@@ -11,7 +11,6 @@ extends WreckArea
 ##     the player finds it and turns it.
 ##   - the long way: a corridor off the north wall to a boiler room. Every time you go in
 ##     it is LONG_STEP metres longer than last time (it carries you back on itself), and
-##     Prop says it has always been that length.
 ##   - room numbers on the junctions that don't follow, and change between shifts; a shift
 ##     log by the entrance that rewrites itself.
 
@@ -146,6 +145,8 @@ func _build() -> void:
 
 ## Floor and ceiling in strips along the corridors, so no mesh carries too many lights.
 func _build_floor() -> void:
+	# Fill the threshold through the south wall, from the room slab to the passage.
+	Art.solid(self, Vector3(ENTRY_X, -.1, OUTER + WALL_T/2), Vector3(1.4, .2, WALL_T), _mat("floor"))
 	for x in LINES:
 		Art.solid(self, Vector3(x, -0.1, 0), Vector3(CORR * 2.0, 0.2, OUTER * 2.0), _mat("floor"))
 		Art.box(self, Vector3(x, HEIGHT + 0.1, 0), Vector3(CORR * 2.0, 0.2, OUTER * 2.0), _mat("ceiling"))
@@ -273,7 +274,7 @@ func _build_long_way() -> void:
 	Art.box(self, rc + Vector3(0, HEIGHT + 0.1, 0), Vector3(8.0, 0.2, 8.0), _mat("ceiling"))
 	Art.cylinder(self, rc + Vector3(0, 1.4, -1.6), 1.3, 2.8, _mat("boiler"), 14)
 	_bulb(rc + Vector3(2.0, HEIGHT - 0.3, 2.0))
-	AuditorClue.place(self, "pipeworks", "This corridor was ten steps long the first time. Prop says it always was. Count your steps. Write them down. Prop can't change what you write. R.",
+	RootKnot.place(self, "pipeworks",
 		rc + Vector3(3.95, 1.3, 0.0), -PI / 2)
 
 
@@ -348,12 +349,13 @@ func _physics_process(_delta: float) -> void:
 		return
 	var p := workshop.player
 	var l := to_local(p.global_position)
-	var inside := l.z < LONG_START - 0.5 and absf(l.x - LONG_X) < CORR + 0.5
+	# The entire boiler room belongs to the current visit, including the note alcove.
+	var inside := l.z < LONG_START - 0.5 and absf(l.x - LONG_X) < 4.1
 	if inside and not _in_long:
 		long_visits += 1
 		long_wraps_left = int(LONG_STEP / (LONG_PERIOD * 2.0)) * (long_visits - 1)
 	_in_long = inside
-	if not inside or l.z > LONG_WRAP or long_wraps_left <= 0:
+	if not inside or l.z > LONG_WRAP or l.z < LONG_WRAP - 3.0 or absf(l.x - LONG_X) > CORR or long_wraps_left <= 0:
 		return
 	var moving_north: bool = p.velocity.dot(global_basis * Vector3(0, 0, -1)) > 0.05
 	var facing_north: bool = (-p.global_basis.z).dot(global_basis * Vector3(0, 0, -1)) > 0.0

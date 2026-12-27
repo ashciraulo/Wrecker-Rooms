@@ -5,13 +5,11 @@
 [resource]
 script = ExtResource("1_up")
 id = &"arm_speed"
-display_name = "Arm servos"
+display_name = "Wrecker servos"
 price = 9000
-description = "Faster servos for every wrecker arm. Each level makes them 50% quicker."
+description = "+50% wrecking speed per level."
 max_level = 3
 price_growth = 1.9
-requires = &"wash_arm"
-min_quota = 2
-min_area = "wash_bay"
 shop_tab = &"skills"
-shop_group = "Wrecker arms"
+shop_group = "Gofers"
+min_quota = 7

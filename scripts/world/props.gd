@@ -5,6 +5,7 @@ extends RefCounted
 
 class TimeClock extends Node3D:
 	var face: Label3D
+	var _ready_at := -1.0
 
 	func _ready() -> void:
 		var body := Art.solid(self, Vector3(0, 0, 0.12), Vector3(0.4, 0.55, 0.24), Art.paint(Color(0.62, 0.56, 0.42), "painted_metal", 5.0))
@@ -24,6 +25,10 @@ class TimeClock extends Node3D:
 			face.text = "IN"
 
 	func get_prompt(_player) -> String:
+		if GameState.all_quotas_done():
+			return "Shift complete"
+		if GameState.play_time < _ready_at:
+			return "Stamping card..."
 		if not GameState.shift_active:
 			return "[E] Clock in  (start day %d)" % GameState.day
 		if GameState.is_time_up():
@@ -35,6 +40,9 @@ class TimeClock extends Node3D:
 		return 1.0 if GameState.shift_active and not GameState.is_time_up() else 0.0
 
 	func interact(_player) -> void:
+		if GameState.all_quotas_done() or GameState.play_time < _ready_at:
+			return
+		_ready_at = GameState.play_time + 0.85
 		Sfx.play_3d(&"clock_punch", global_position, -2.0, 1.0, 0.03)
 		if GameState.shift_active:
 			var summary := GameState.clock_out()
@@ -60,8 +68,8 @@ class ShopTerminal extends Node3D:
 
 	func get_prompt(_player) -> String:
 		if GameState.shift_active:
-			return "Catalogue  (open between shifts)"
-		return "[E] Parts & tools catalogue"
+			return "Parts counter  (clock out first)"
+		return "[E] Parts counter"
 
 	func interact(_player) -> void:
 		if GameState.shift_active:
@@ -99,7 +107,7 @@ class QuotaBoard extends Node3D:
 		var lines := PackedStringArray()
 		if q.is_empty():
 			header.text = "TARGET MET"
-			lines = PackedStringArray(["Please wait while the numbers settle.", "", "Keep working."])
+			lines = PackedStringArray(["The middle shutter is open."])
 		else:
 			header.text = q.title
 			for t in q.tasks:

@@ -3,8 +3,7 @@ extends AreaHorror
 ## The Wash Bay's horror, on top of the Workshop's. Adds:
 ##   - the Wash Bay's rule, WashRule: stay out of the wash lanes while the cycle runs
 ##   - the Overtime in the wash hall: it comes in through a lane's roller door
-##   - scares: the Auditor at the far end of a walkway (and, for the first time, walking
-##     away from you down it), a parked gantry's brushes turning by themselves, a lane's
+##   - scares: a parked gantry’s brushes turning by themselves, a lane’s
 ##     lamps flashing with no cycle behind them, something moving in the flooded lane, an
 ##     echo of your own footsteps a beat late
 
@@ -27,10 +26,6 @@ func _setup() -> void:
 		add_entry(Vector3(x, 0, -WashBay.HALL.y + 1.0))
 	if director == null:
 		return
-	for m in get_tree().get_nodes_in_group(&"glimpse_spots"):
-		if wash.is_ancestor_of(m):
-			director.register_spot(&"wash_glimpse", m.global_position)
-	register(&"wash_glimpse", _glimpse, 1.2, 1, 240.0)
 	register(&"brushes_turn", _brushes_turn, 0.9, 1)
 	register(&"false_alarm", _false_alarm, 0.7, 2, 300.0)
 	register(&"pool_ripple", _pool_ripple, 0.9, 1)
@@ -38,56 +33,6 @@ func _setup() -> void:
 
 
 # --- Scares ----------------------------------------------------------------------------------
-
-## The Auditor at the far (north) end of a walkway, at the edge of the fog. Gone when you look
-## straight at it or walk towards it. It never comes closer.
-func _glimpse() -> bool:
-	var p := player()
-	var options: Array = []
-	# Near the player first, at the edge of their view (never in a lane: it stands on the
-	# walkways); the far ends of the walkways only if nowhere's free.
-	var near = ScareSpot.near_view(p, &"wash_bay", 10.0, 22.0, 0.35, 0.9, _rng, func(q: Vector3) -> bool: return wash.lane_at(q) < 0)
-	if near != null:
-		options.append(near)
-	else:
-		for s in director.spots_of(&"wash_glimpse"):
-			var d := view_dot(s + Vector3.UP)
-			var dist: float = s.distance_to(p.global_position)
-			if d > 0.3 and d < 0.92 and dist > 12.0 and dist < 30.0:
-				options.append(s)
-	if options.is_empty():
-		return false
-	var at: Vector3 = options.pick_random()
-	var fig := Node3D.new()
-	fig.name = "WashGlimpse"
-	wash.add_child(fig)
-	fig.global_position = at
-	var flat := Vector3(p.global_position.x, at.y, p.global_position.z)
-	if flat.distance_to(at) > 0.1:
-		fig.look_at(flat, Vector3.UP)
-	var black := Greybox.mat(Color(0.02, 0.03, 0.03), 0.0, false)
-	Art.box(fig, Vector3(0, 1.05, 0), Vector3(0.5, 1.1, 0.25), black)
-	Art.box(fig, Vector3(0, 1.85, 0), Vector3(0.26, 0.32, 0.24), black)
-	for sx in [-0.14, 0.14]:
-		Art.box(fig, Vector3(sx, 0.25, 0), Vector3(0.12, 0.5, 0.12), black)
-		Art.box(fig, Vector3(sx * 2.2, 0.95, 0), Vector3(0.1, 1.0, 0.1), black)
-	var start := p.global_position
-	var watch := Timer.new()
-	watch.wait_time = 0.1
-	watch.autostart = true
-	fig.add_child(watch)
-	var seen := [0.0, 0.0]
-	watch.timeout.connect(func():
-		if not is_instance_valid(p):
-			fig.queue_free()
-			return
-		seen[1] += 0.1
-		if view_dot(fig.global_position + Vector3.UP * 1.4) > 0.97:
-			seen[0] += 0.1
-		if seen[0] >= 0.4 or p.global_position.distance_to(start) > 3.0 or seen[1] > 9.0:
-			fig.queue_free())
-	return true
-
 
 ## A parked gantry's brushes give a slow turn on their own, with a wet slap.
 func _brushes_turn() -> bool:

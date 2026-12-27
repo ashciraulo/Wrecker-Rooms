@@ -1,0 +1,37 @@
+WRECKER ROOMS    /    01 RECEIVING
+Windows x64 prototype
+
+Extract the whole ZIP. Keep WreckerRooms.pck next to WreckerRooms.exe.
+Launch the EXE, then select New shift or Continue shift.
+
+WASD         Walk
+Shift        Run
+Mouse        Look
+Hold LMB     Wind out the nearest bolt and continue on the same part
+RMB          Throw the most recent pickup
+1 / 2 / 3    Equip spanner, dual spanners or ratchet (scroll to cycle)
+E            Collect one nearby part, deposit a load, use the store or open the door
+Q            Drop the last part
+R            Move loose parts to Recovery, left of the hopper
+Tab          Hold to view the manifest
+Esc          Pause, resume or leave the store
+
+Try a wheel in either bay. Pick up three parts, then follow the centre drain
+to the yellow hopper. Spend your first $30 at the tool counter to its right
+or keep the money. Remove the bonnet before the battery and the battery
+before the engine. Take each load to the hopper, including the final part.
+
+Let go mid-turn and come back to the same bolt to resume. The gold ring
+tracks the current turn. The outer segments count completed bolts.
+Dual spanners turn two bolts together. The ratchet works one bolt faster.
+The trolley adds a fourth slot and cancels the weight penalty.
+
+For a throw, stand about three metres from the hopper and aim at its
+cash display. Misses are recoverable. E at the hopper banks all cargo.
+
+After two lots, use the Fleet Service shutter behind the hopper.
+The prototype ends when the shutter opens.
+
+Progress autosaves locally. Continue starts you near the entrance and
+puts uncollected parts in Recovery. New shift replaces the current shift.
+This build is unsigned. Godot licence and credits are in Godot-Notices.txt.

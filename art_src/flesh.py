@@ -10,9 +10,10 @@ import numpy as np
 
 MUSCLE = (0., 0., 0.)
 BONE = (1., 0., 0.)
-FAT = (0., 1., 0.)
+FAT = (0., .78, 0.)
 RAW = (0., 0., 1.)       # veins, clots and the insides of mouths
 GUM = (0., .35, .3)
+DOME = (0., 1., 0.)      # taut, glossy blisters. Only these reach full film.
 FAR = 9.
 
 
@@ -41,6 +42,36 @@ def noise(p, freq, seed=0.):
     c = L[x0, y0, z1] * (1 - fx) + L[x1, y0, z1] * fx
     d = L[x0, y1, z1] * (1 - fx) + L[x1, y1, z1] * fx
     return (a * (1 - fy) + b * fy) * (1 - fz) + (c * (1 - fy) + d * fy) * fz
+
+
+def cells(p, freq, seed=0.):
+    """Distance to the seam between cells, 0 on a seam. Tissue stretches along seams and leaves
+    rounded windows between them."""
+    q = np.asarray(p, np.float32) * freq + np.float32(seed * 3.7 + 100.)
+    i = np.floor(q).astype(np.int32)
+    f = (q - i).reshape(-1, 3)
+    i = i.reshape(-1, 3)
+    one = np.full(len(f), 9., np.float32)
+    two = one.copy()
+    for o in np.ndindex(3, 3, 3):
+        o = np.array(o) - 1
+        c = (i + o) & 31
+        x, y, z = c.T
+        d = 0
+        for a, jitter in enumerate((_lattice[x, y, z], _lattice[y, z, x], _lattice[z, x, y])):
+            d = d + (o[a] + .5 + .42 * jitter - f[:, a]) ** 2
+        two = np.where(d < one, one, np.minimum(two, d))
+        one = np.minimum(one, d)
+    return (np.sqrt(two) - np.sqrt(one)).reshape(np.shape(p)[:-1])
+
+
+def folds(p, centres, wave, reach, seed=0.):
+    """Skin gathered in rings round whatever breaks through it. About -1 to 1."""
+    from scipy.spatial import cKDTree
+    d, _ = cKDTree(np.asarray(centres)).query(p, distance_upper_bound=reach * 3)
+    d = np.where(np.isfinite(d), d, reach * 3).astype(np.float32)
+    ring = np.sin(d * 2 * np.pi / wave + 1.4 * noise(p, .5 / wave, seed))
+    return (1 - 1.6 * np.maximum(-ring, 0) ** .6) * step(reach * 2.2, reach * .3, d)
 
 
 def spline(path, radii, spacing=.12):
@@ -365,6 +396,28 @@ class Soup:
         s = np.linspace(0, 1, len(p))
         colors = [(*color[:2], x, 1) for x in s] if along else color
         self.grid(rings, colors, [(x, 0) for x in s])
+
+    def talon(self, path, w, seed=0., sides=15, spacing=.05, flat=.68):
+        """A horn of bone: broad root, blade edge inside the curve, grooves along its length."""
+        p, r = spline(path, np.linspace(1, 0, len(path)), spacing)
+        s = np.linspace(0, 1, len(p))
+        width = w * np.maximum(1.12 * (1 - s) ** .62 * (1 - .12 * np.sin(s * 9)), .02)
+        t = np.gradient(p, axis=0)
+        t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
+        hinge = np.cross(p[len(p) // 2] - p[0], p[-1] - p[0])
+        hinge = np.array([.3, .1, 1.]) if np.linalg.norm(hinge) < 1e-6 else hinge / np.linalg.norm(hinge)
+        a = np.arange(sides) / sides * 2 * np.pi
+        groove = 1 + .1 * np.cos(5 * a + seed) + .05 * np.cos(3 * a + 2 * seed)
+        rings = []
+        for q, d, k in zip(p, t, width):
+            u = hinge - d * (d @ hinge)
+            u /= np.linalg.norm(u)
+            v = np.cross(d, u)
+            rings.append(q + k * groove[:, None] * (np.cos(a)[:, None] * u * flat + np.sin(a)[:, None] * v))
+        self.grid(rings, (0, 0, 0, 1), [(x, 0) for x in s])
+        # Dark in the grooves and at the root.
+        shade = np.clip((groove - .87) / .24, 0, 1)
+        self.c[-1] = np.array([(0, 0, .22 + .78 * x, .42 + .58 * k * (.45 + .55 * min(1, x * 2.2))) for x in s for k in shade])
 
     def ball(self, c, r, n=24):
         t = np.linspace(-np.pi / 2, np.pi / 2, n // 2 + 1)

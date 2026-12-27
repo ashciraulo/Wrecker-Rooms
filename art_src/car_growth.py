@@ -81,6 +81,18 @@ def build(job):
                 path += [(last_x + a * .1, over, s * (side - .08)), (last_x + a * .4, over, s * side * .5), (last_x + a * .5, over, s * side * .2)]
             f.tube(path, np.linspace(1.5, .35, len(path)) * q, .07, MUSCLE if r.random() < .7 else RAW, .2, r.uniform(0, 9))
 
+    def horn(path, w, seed):
+        path = np.asarray(path, float)
+        a, c = path[0], path[1]
+        f.tube([a, c, c * .7 + path[2] * .3], [w * 2.1, w * 1.7, w * .95], .06, MUSCLE, .15, seed)
+        owner = owners[who[tree.query(a)[1]]]
+        for l in range(level, 4):
+            extras.setdefault((l, owner, 'enamel'), Soup()).talon([a * .3 + c * .7, *path[1:]], w * 1.1, seed, 11, .035)
+
+    near = np.flatnonzero(R.reshape(-1) < .16)
+    web = np.full(len(P), 1., np.float32)
+    web[near] = cells(P[near] + .1 * np.stack([noise(P[near], 3.1, seed + q) for q in (5, 6, 7)], -1), 3.1, seed)
+
     for level in (1, 2, 3):
         cord([.85, 1.1, 1.4][level - 1], [7, 8, 9][level - 1])
         for _ in range([3, 6, 9][level - 1]):
@@ -93,8 +105,13 @@ def build(job):
                     x0 = tail + .3 + i * .28
                     y0 = belt - (.14 if b['style'] == 'ute' else .03)
                     path = [(x0, y0 - .1, s * (side - .05)), (x0 - .05, y0 + .06, s * (side + .01)), (x0 - .16, y0 + .18, s * (side + .04)), (x0 - .32, y0 + .26 - .03 * i, s * (side + .02))]
-                    f.tube(path[:3], [.075, .055, .034], .07, MUSCLE, .15, i)
-                    f.tube(path, [.04, .036, .022, .004], .03, BONE, .1, i + 3)
+                    horn(path, .046, i)
+            # A few more shoulder out of the roof's edge and the front wings.
+            for s in (-1, 1):
+                for i, (x0, y0, z0) in enumerate([(b['rf'] - .12, roof, side - .1), ((b['rf'] + b['rb']) / 2 - .1, roof, side - .08), (nose - .5, belt, side - .06), (nose - .78, belt, side - .04)]):
+                    if r.random() < .75:
+                        k = r.uniform(.7, 1.15)
+                        horn([(x0, y0 - .05, s * z0), (x0 - .01, y0 + .05, s * (z0 + .03)), (x0 - .07 * k, y0 + .13 * k, s * (z0 + .06)), (x0 - .19 * k, y0 + .19 * k, s * (z0 + .05))], .036 * k, i + 7)
         if level == 3:
             # Ribs clasp the pillars, which stay on the car, and close over the roof.
             spans = [(b['cf'] - .04, b['rf']), (b['cr'] + (.05 if b['style'] == 'ute' else -.04), b['rb'])] if b['style'] != 'hatch' else [(b['cf'] - .04, b['rf']), (b['cr'] - .05, b['rb'] + .3)]
@@ -110,13 +127,24 @@ def build(job):
         n = noise(P, 1.5, seed) * .6 + noise(P, 3.7, seed + 1) * .3
         arch = np.exp(-((np.abs(x) - wb) / .55) ** 2)
         mask = step(-.12, .16, n + cover - .42 + .3 * arch) * skin
+        # Flesh crosses the panels in cords and leaves windows of paint, which close as it thickens.
+        shut = [.15, .2, .3][level - 1] + .1 * noise(P, 1.9, seed + 6)
+        mask = mask * step(shut + .09, shut - .03, web)
         fibre = np.sin((x * 1.1 + y * 1.6) * 17 + 2.4 * noise(P, 2.1, seed + 2))
-        thick = (.034 + .012 * level * noise(P, 4.4, seed + 3) + .009 * fibre) * mask - .06 * (1 - mask)
+        thick = (.034 + .012 * level * noise(P, 4.4, seed + 3) + .009 * fibre + .02 * step(.2, .0, web)) * mask - .06 * (1 - mask)
         d = (R.reshape(-1) - thick).astype(np.float32).reshape(f.n)
         before = g.d.copy()
         g.blend(tuple(slice(0, k) for k in f.n), d, .05, MUSCLE)
         film = (np.clip(.45 + .8 * noise(P, 2.2, seed + 4), 0, 1).reshape(f.n) * step(-.02, .02, before - d))[..., None]
         g.m[..., 1:2] = np.clip(g.m[..., 1:2] + film * (1 - g.m[..., 0:1]) * .8, 0, 1)
+        # Blisters swell in the thick of it.
+        for _ in range([0, 7, 16][level - 1]):
+            k = r.integers(len(near))
+            c, q = P[near[k]], r.uniform(.028, .062)
+            if R.reshape(-1)[near[k]] > .03 or mask[near[k]] < .8 or min(np.linalg.norm(c - np.array(p)) for p in car['bolts']) < .15:
+                continue
+            g.bulb(c, q * 1.35, .04, MUSCLE, .1, k)
+            g.bulb(c + (np.sign(c[1] - belt + .1) * np.array((0, .5, 0)) + (0, 0, np.sign(c[2]) * .4)) * q, q, .012, DOME)
         if level >= 2:
             # One headlight has become an eye.
             c = np.array((nose - .06, belt - .1, eye_side * (side - .17)))

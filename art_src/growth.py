@@ -1,4 +1,4 @@
-"""The growths that take over the workshop: python3 art_src/growth.py (about a minute; needs NumPy and meshoptimizer).
+"""The growths that take over the workshop: python3 art_src/growth.py (about a minute; needs NumPy, SciPy and meshoptimizer).
 
 Writes assets/takeover/anatomy.glb. Each of the eight stages is the whole growth so far, fused
 into one skin with the walls, beams and fittings it lies against. The room is cut into blocks and
@@ -22,9 +22,7 @@ FINE = {'jaw': ((-10.1, -.1, -8.1), (10.1, 5.1, -6.1)), 'maw': ((-7.9, -.1, 6.),
 # --- Layout -------------------------------------------------------------------------------
 # (centre z, y) of the eyes on each side wall, and the ribs' feet between them.
 EYES = {-1: [(-6, 3.35), (-2, 2.55), (2, 2.9), (6, 2.35)], 1: [(-6, 2.5), (-2, 2.85), (2, 3.25), (6, 2.6)]}
-RIBS = [-7.05, -6.05, -4.95, -3.95, -2.95, -2.05, -1.2, -.2, .8, 1.75, 2.75, 3.85, 5.05, 6.05, 7.05]
-# Like real false ribs, these turn along the ceiling and join their neighbour. It leaves the lamps clear.
-FALSE_RIBS = {-3.95: -4.95, -2.95: -1.2, -2.05: -1.2, 2.75: 1.75, 3.85: 5.05}
+RIBS = [-7.2, -6.3, -4.75, -4.2, -3.1, -1.95, -1.45, -.3, 1.05, 1.6, 2.7, 4.05, 4.6, 5.7, 7.1]
 MOUTHS = [(-6., 2.42, 1.52, 1.4, 7), (6., 2.38, 1.44, 1.5, 7), (0., 2.4, 2.02, 1.66, 8)]
 SACS = [(-8, 5.2, 2.95, 3), (-3.6, 5.4, 3.35, 3), (7.6, -4.4, 3.3, 4), (3, -.4, 3.4, 4),
         (-3, -1.2, 3.1, 5), (7.9, .4, 3.35, 5), (-7.8, .2, 3.15, 6), (3.2, 5.6, 3.3, 6)]
@@ -74,10 +72,13 @@ def rib_at(z):
     return np.clip(1 - np.abs((z - a) / (b - a) * 2 - 1), 0, 1)
 
 
+SEAMS = {}
+
+
 def sheet(f, R, stage):
     if stage < 4:
         return
-    idx = np.flatnonzero(R < .62)
+    idx = np.flatnonzero(R < .95)
     p = f.points(idx)
     x, y, z = p.T
     near = np.minimum(10 - np.abs(x), 8 - np.abs(z))         # distance from the closest wall
@@ -105,39 +106,71 @@ def sheet(f, R, stage):
     thick = .235 - .09 * valley + .032 * fibre + .05 * noise(p, 1.7, 6) + .022 * noise(p, 4.6, 7)
     floor = step(.5, .05, near) if stage < 8 else step(.75, .1, near)
     thick *= np.where(y < .45, np.maximum(floor, step(.1, .45, y)), 1)
+    # Skin gathers in rings round everything that has pushed through it.
+    thick += .05 * folds(p, PUCKERS, .3, .42, 3) * (1 - .5 * valley)
+    # Older tissue is knotted: cords stretched over sunken pits, at two sizes.
+    key = len(idx)
+    if key not in SEAMS:
+        warp = p + .22 * np.stack([noise(p, 1.3, 40), noise(p, 1.3, 41), noise(p, 1.3, 42)], -1)
+        SEAMS[key] = cells(warp, 1.05, 2)
+    seam = SEAMS[key]
+    pit = step(.16, .5, seam)
+    knots = step(-.25, .3, noise(p, .45, 43))
+    thick += knots * (.075 * step(.22, .02, seam) - .06 * pit)
+    # The leading edge is a web, not a sheet: strands first, with windows of bare wall between.
+    if stage < 7:
+        edge = np.flatnonzero((mask > .02) & (np.maximum(on_side * step(reach - 2.6, reach - .9, z), on_roof * step(roof - 2.6, roof - .9, z)) > .02))
+        if len(edge):
+            strand = seam[edge]
+            wide = np.maximum(on_side[edge] * step(reach - 2.6, reach + .2, z[edge]), on_roof[edge] * step(roof - 2.6, roof + .2, z[edge]))
+            hole = step(.42 - .27 * wide, .5 - .2 * wide, strand) * step(.05, .35, wide)
+            mask[edge] *= 1 - hole
+            thick[edge] += .06 * step(.3, .05, strand) * wide
     # Heavy folds and tendons where it hangs over the parts shelf.
     shelf = step(-8.6, -9.1, x) * step(1.1, .3, np.abs(z + 4) - 1.4) * step(3.6, 2.9, y)
     thick += shelf * (.13 * np.abs(np.sin(z * 2.9 + 1.3 * noise(p, .8, 31))) + .12 * noise(p, 1.1, 32) + .06 * noise(p, 2.4, 33))
     thick = thick * mask - .16 * (1 - mask)
+    hang_down = swell(p) + knots * (.07 * step(.22, .02, seam) - .06 * pit) + .05 * folds(p, PUCKERS, .3, .42, 3)
+    roof_mask = on_roof * step(0, .25, thick + .16)
+    overhead = ceiling - (hang_down * roof_mask - .2 * (1 - roof_mask))
     d = np.full(f.n, FAR, np.float32).reshape(-1)
-    d[idx] = R.reshape(-1)[idx] - thick
+    d[idx] = smin(R.reshape(-1)[idx] - thick, overhead, .15)
     # Membrane where the sheet stretches thin, raw muscle on the bundles.
     before = f.m.reshape(-1, 3)[idx].copy()
     old = f.d.reshape(-1)[idx]
     f.blend(tuple(slice(0, n) for n in f.n), d.reshape(f.n), .12, MUSCLE)
     film = np.clip(.62 * valley + .5 * noise(p, 1.3, 8) - .25 * fibre, 0, 1) * step(-.05, .05, old - d.reshape(-1)[idx])
     m = f.m.reshape(-1, 3)
-    m[idx, 1] = np.clip(m[idx, 1] + film * (1 - m[idx, 0]) * .85, 0, 1)
+    fresh = step(-.05, .05, old - d.reshape(-1)[idx])
+    m[idx, 1] = np.clip(m[idx, 1] + film * (1 - m[idx, 0]) * .85, 0, .8)
+    m[idx, 2] = np.clip(m[idx, 2] + fresh * knots * pit * .8, 0, 1)
 
 
 def rib_paths(side):
-    """Each rib climbs the wall, turns with the eaves and runs in to the keel or its neighbour."""
-    for z in RIBS:
-        shape = [(9.72, .32), (9.62, 1.1), (9.55, 2.1), (9.52, 3.1), (9.36, 4.0), (8.9, 4.55), (8.1, 4.72)]
+    """Each rib climbs the wall at its own lean, skirts the eyes, and curls over the eaves. None
+    match: some stop low, some reach far across the ceiling, and neighbours crowd or part."""
+    r = np.random.default_rng(31 + side)
+    for n, z in enumerate(RIBS):
+        lean, sway, top = r.uniform(-.13, .13), r.uniform(0, tau), r.uniform(-.25, .2)
         path = []
-        for x, y in shape:
+        for x, y in [(9.72, .32), (9.62, 1.1), (9.55, 2.1), (9.52, 3.1), (9.36, 4.0 + top * .5)]:
             shift = 0
             for ez, ey in EYES[side]:
                 gap = z - ez
                 pull = 1.02 * np.exp(-((y - ey) / .95) ** 2) * np.exp(-(gap / .8) ** 2)
                 shift += pull * (1 if gap >= 0 else -1)
-            path.append((side * x, y, z + shift * .85 + .07 * sin(y * 2 + z)))
-        ends = FALSE_RIBS.get(z)
-        if ends is None:
-            path += [(side * 6.6, 4.66, z), (side * 4.6, 4.7, z - .05), (side * 2.4, 4.68, z + .05), (side * .7, 4.62, z)]
-        else:
-            path += [(side * 7.5, 4.72, z + (ends - z) * .35), (side * 7.05, 4.72, z + (ends - z) * .8), (side * 6.75, 4.7, ends)]
-        yield z, ends, path
+            path.append((side * x, y, z + shift * .85 + lean * (y - 2) + .13 * sin(y * 1.7 + sway)))
+        ex, ez = 9.0, path[-1][2]
+        turn, reach = r.uniform(-.7, .7), [1, 4, 2, 0, 3, 1, 2][(n * 3 + (side > 0) * 2) % 7]
+        path.append((side * 8.85, 4.42, ez + .1 * turn))
+        x, q = 8.85, ez + .1 * turn
+        for k in range(reach):
+            turn += r.uniform(-.45, .45)
+            x, q = x - .72 * cos(turn), q + .72 * sin(turn)
+            if min(max(abs(x - abs(lx)) - .2, abs(q - lz) - 1.36) for lx, lz in LAMPS) < .3:
+                break
+            path.append((side * x, 4.46 + .05 * sin(k * 2 + sway), q))
+        yield z, [(px, py, float(np.clip(pz, -7.75, 7.7))) for px, py, pz in path]
 
 
 def rib_stage(z):
@@ -146,60 +179,175 @@ def rib_stage(z):
 
 def ribs(f, stage):
     for side in (-1, 1):
-        for z, ends, path in rib_paths(side):
+        for z, path in rib_paths(side):
             if rib_stage(z) != stage:
                 continue
             n = len(path)
-            r = np.interp(np.linspace(0, 1, n), [0, .12, .45, .75, 1], [.17, .135, .155, .125, .11 if ends is None else .1])
+            r = np.interp(np.linspace(0, 1, n), [0, .12, .45, .75, 1], [.17, .135, .155, .125, .07])
             # A sleeve of gristle first. The bone rises out of it along the crest only.
             f.tube(path, r * 1.12, .22, FAT, .16, z)
             proud = [(x - side * .06 * (y < 4.4), y - .06 * (y > 3.6), q) for x, y, q in path]
             core = r * .92
             # Both ends taper back under the flesh, so no rib ever stops short.
             foot = (path[1][0] + side * .1, .75, path[1][2])
-            tip = path[-1] if ends is None else (path[-1][0], path[-1][1] + .12, path[-1][2])
-            f.tube([foot] + proud[1:-1] + [tip], [.03, core[1] * .75, *core[2:-1], .05 if ends else core[-1]], .07, BONE, .1, z + 3)
+            tip = (path[-1][0], path[-1][1] + .1, path[-1][2])
+            f.tube([foot] + proud[1:-1] + [tip], [.03, core[1] * .75, *core[2:-1], .03], .07, BONE, .1, z + 3)
             # One vessel tucked under the rib's lower edge, as in a real chest wall.
             f.tube([(x - side * .05, y - .02, q + .2) for x, y, q in path[:7]], .05, .08, RAW, .2, z + 5)
 
 
-def spurs(f, stage):
+def spurs(f, stage, extras=None):
     """Bone breaking out of the flesh: spurs on the ribs, talons between the mouths."""
     for side in (-1, 1):
         for n, z in enumerate(RIBS):
             if rib_stage(z) != stage or n % 2:
                 continue
             shift = sum(1.02 * np.exp(-((3.95 - ey) / .95) ** 2) * np.exp(-((z - ez) / .8) ** 2) * (1 if z >= ez else -1) for ez, ey in EYES[side]) * .85
-            talon(f, [(side * 9.42, 3.9, z + shift), (side * 9.0, 3.86, z + shift + .05), (side * 8.72, 3.6, z + shift + .1), (side * 8.62, 3.24, z + shift + .1)], .115, n)
+            talon(f, [(side * 9.42, 3.9, z + shift), (side * 9.0, 3.86, z + shift + .05), (side * 8.72, 3.6, z + shift + .1), (side * 8.62, 3.24, z + shift + .1)], .115, n, extras, stage)
     if stage == 7:
         for x, lean in [(-8.35, .5), (-3.55, -.4), (3.6, .4), (8.3, -.5)]:
             for y, w, up in [(1.0, .17, 1), (4.3, .15, -1)]:
-                talon(f, [(x, y - .25 * up, -7.75), (x + lean * .1, y, -7.2), (x + lean * .4, y + .5 * up, -6.85), (x + lean * .95, y + 1.0 * up, -6.8)], w, x + y)
+                talon(f, [(x, y - .25 * up, -7.75), (x + lean * .1, y, -7.2), (x + lean * .4, y + .5 * up, -6.85), (x + lean * .95, y + 1.0 * up, -6.8)], w, x + y, extras, stage)
     if stage == 8:
         for side in (-1, 1):
             for y, w, up in [(.55, .2, 1), (4.62, .17, -1)]:
-                talon(f, [(side * 2.75, y - .3 * up, -7.8), (side * 2.6, y, -7.0), (side * 2.15, y + .55 * up, -6.6), (side * 1.55, y + .85 * up, -6.55)], w, side + y)
+                talon(f, [(side * 2.75, y - .3 * up, -7.8), (side * 2.6, y, -7.0), (side * 2.15, y + .55 * up, -6.6), (side * 1.55, y + .85 * up, -6.55)], w, side + y, extras, stage)
+    crowns(f, stage, extras)
 
 
-def talon(f, path, w, seed):
-    a, b = np.array(path[0]), np.array(path[1])
-    f.tube([a, a * .45 + b * .55, a * .1 + b * .9], [w * 1.9, w * 1.45, w * .95], .16, MUSCLE, .2, seed)
-    f.tube(path, [w * 1.05, w, w * .62, .012], .05, BONE, .1, seed + 1)
+def talon(f, path, w, seed, extras=None, stage=0):
+    """A horn seated in a swollen collar. The flesh is part of the skin; the horn is cut finer."""
+    a, b = np.array(path[0], float), np.array(path[1], float)
+    f.tube([a, a * .45 + b * .55, a * .2 + b * .8], [w * 2.3, w * 1.75, w * 1.05], .14, MUSCLE, .15, seed)
+    d = (b - a) / np.linalg.norm(b - a)
+    u = np.cross(d, (.31, .9, .29))
+    u /= np.linalg.norm(u)
+    v = np.cross(d, u)
+    c = a * .25 + b * .75
+    f.tube([c + (cos(t) * u + sin(t) * v) * w * 1.12 for t in np.linspace(0, tau, 13)], w * .42, .04, GUM, .12, seed + 2)
+    if extras is not None:
+        extras.setdefault((stage, 'enamel'), Soup()).talon([a * .5 + b * .5, *path[1:]], w * 1.12, seed, spacing=max(.035, w * .4))
+
+
+def crowns(f, stage, extras):
+    """Smaller horns in rows: round the lips of the mouths, along the main trunk and by the walls."""
+    for cx, cy, rx, ry, born in MOUTHS:
+        if born != stage:
+            continue
+        for i in range(13):
+            t = tau * (i + .5 + .32 * sin(i * 5.1 + cx)) / 13
+            if sin(t) < -.93 or sin(t) > .97:
+                continue
+            e = np.array((cos(t), sin(t), 0))
+            at = lambda q, h: np.array((cx + rx * q * e[0], cy + ry * q * e[1], -8 + h))
+            s = 1 + .5 * sin(i * 2.4)
+            talon(f, [at(1.22, .45), at(1.27, .84), at(1.42, 1.02 + .1 * s), at(1.44 + .02 * s, 1.2 + .2 * s)], .075 * s, i + cx, extras, stage)
+    if stage in (5, 6, 7, 8):
+        r = np.random.default_rng(stage)
+        for side in (-1, 1):
+            for i in range(5):
+                z = {5: -6.6, 6: -2.4, 7: .6, 8: 4.6}[stage] + i * .62 + r.uniform(-.1, .1)
+                x = side * r.uniform(9.05, 9.35)
+                c = np.array((x, .3, z))
+                if side < 0 and -6.2 < z < -1.8 or any(np.all(np.abs(c - b) < np.array(h) + .35) for b, h in CLEAR) or 1.2 < z < 4.7:
+                    continue
+                s = r.uniform(.7, 1.25)
+                talon(f, [(x + side * .1, -.05, z), (x, .16, z), (x - side * .06, .16 + .24 * s, z + .03), (x - side * .24 * s, .16 + .46 * s, z + .08)], .085 * s, i + side, extras, stage)
+        # The trunk on the ceiling bristles as it ages.
+        r = np.random.default_rng(stage + 60)
+        for i in range(int(r.integers(2, 4))):
+            t = r.uniform(0, 1)
+            k = r.uniform(.55, 1.5)
+            z = 4.3 - 9 * t
+            x = np.interp(z, [-5, -2.6, -.2, 2.4, 4.7], [-1.5, -2.2, -2.6, -3.0, -4.7])
+            y = 4.42 if min(abs(z - q) for q in (-6, -2, 2, 6)) < .5 else 4.68
+            side, sweep = r.choice([-1, 1]), r.uniform(-.3, .3)
+            talon(f, [(x, y, z), (x + side * .2, y - .17, z), (x + side * (.2 + .1 * k), y - .17 - .16 * k, z + sweep * .4), (x + side * (.2 + .08 * k), y - .17 - .35 * k, z + sweep)], .06 * k ** .5, i + stage, extras, stage)
+
+
+def swell(p):
+    """How far the ceiling's flesh hangs down. It ignores the beams, so no grid shows through."""
+    q = np.asarray(p, np.float32) * (1, 0, 1)
+    return .47 + .2 * noise(q, .42, 44) + .11 * noise(q, 1.05, 45)
+
+
+def under_ceiling(x, z, drop=0.):
+    return 5 - float(swell(np.array([[x, 0, z]]))[0]) - drop
+
+
+def clear_of_lamps(x, z, room=.34):
+    return min(max(abs(x - lx) - .2, abs(z - lz) - 1.36) for lx, lz in LAMPS) > room
 
 
 def keel(f, stage):
+    """A backbone that snakes the length of the ceiling, with ribs of every length swept off it."""
     if stage != 8:
         return
-    for side in (-1, 1):
-        path = []
-        for z in np.linspace(-7.3, 7.3, 24):
-            spread = max(np.exp(-((z + 3) / 1.35) ** 4), np.exp(-((z - 3.5) / 1.35) ** 4))
-            path.append((side * (.13 + .4 * spread), 4.66 + .03 * sin(z * 3), z))
-        f.tube(path, .2, .24, FAT, .15, side)
-        f.tube([(x, y - .06, z) for x, y, z in path], [.15 + .035 * sin(i * 2.1) for i in range(24)], .08, BONE, .12, side + 2)
-        # Overlapping plates run down it like a carapace.
-        for i, (x, y, z) in enumerate(path[1:-1]):
-            f.bulb((x + side * .05, y - .13, z), (.25, .09, .2), .04, BONE, .14, i)
+    r = np.random.default_rng(88)
+    line = lambda z: np.array((1.0 * sin((z - .25) * .483) + .22 * sin(z * 1.35 + 1), under_ceiling(sin((z - .25) * .483), z, .1), z))
+    zs = np.linspace(-7.3, 7.2, 27)
+    f.tube([line(z) + (0, .08, 0) for z in zs], [.24 + .05 * sin(i * 1.7) for i in range(27)], .24, FAT, .15, 1)
+    f.tube([line(z) - (0, .1, 0) for z in zs], [.13 + .03 * sin(i * 2.1) for i in range(27)], .08, BONE, .12, 2)
+    for i, z in enumerate(zs[1:-1]):
+        c = line(z)
+        f.bulb(c - (0, .17, 0), (.23 + .05 * sin(i * 3.3), .1, .17), .04, BONE, .14, i)
+        for side in (-1, 1):
+            if r.random() < .3:
+                continue
+            length, sweep, path, w = r.uniform(.5, 2.3), r.uniform(.15, .95), [c + (side * .1, -.04, 0)], r.uniform(.055, .085)
+            x, q = c[0] + side * .1, z
+            while length > 0:
+                x, q, sweep, length = x + side * .34 * cos(sweep), q + .34 * sin(sweep), sweep + r.uniform(-.1, .28), length - .34
+                if not clear_of_lamps(x, q) or abs(q) > 7.6:
+                    break
+                path.append(np.array((x, under_ceiling(x, q, .02), q)))
+            if len(path) > 2:
+                radii = np.linspace(1, .3, len(path)) * w
+                f.tube([p + (0, .06, 0) for p in path], radii * 1.5, .16, FAT, .15, i)
+                f.tube(path, radii, .05, BONE, .12, i + side)
+
+
+def roots():
+    """Vessels that wander over the ceiling and fork, thinning as they go. Never straight, never
+    evenly spaced: (stage, path, radii)."""
+    r = np.random.default_rng(504)
+    out = []
+
+    def grow(x, z, heading, w, depth):
+        path, radii = [(x, under_ceiling(x, z, w * .8), z)], [w]
+        for k in range(int(r.integers(5, 10)) - depth):
+            for attempt in range(8):
+                turn = heading + r.normal(0, .42 + .25 * attempt)
+                nx, nz = x + .55 * cos(turn), z + .55 * sin(turn)
+                if abs(nx) < 9.6 and abs(nz) < 7.6 and clear_of_lamps(nx, nz):
+                    break
+            else:
+                break
+            x, z, heading = nx, nz, heading * .35 + turn * .65
+            w *= r.uniform(.84, .99)
+            path.append((x, under_ceiling(x, z, w * .85), z))
+            radii.append(w * (1.35 if r.random() < .2 else 1))
+            if depth < 3 and k and r.random() < .42:
+                grow(x, z, heading + r.choice([-1, 1]) * r.uniform(.5, 1.15), w * r.uniform(.55, .8), depth + 1)
+        radii[-1] = .015
+        if len(path) > 2:
+            far = max(p[2] for p in path)
+            out.append((5 if far < -3 else 6 if far < 1.2 else 7 if far < 6 else 8, path, radii))
+    for _ in range(26):
+        edge = r.integers(0, 4)
+        x, z = [(-9.4, r.uniform(-7, 7)), (9.4, r.uniform(-7, 7)), (r.uniform(-9, 9), -7.6), (r.uniform(-9, 9), 7.5)][edge]
+        if clear_of_lamps(x, z):
+            grow(x, z, [0, pi, pi / 2, -pi / 2][edge] + r.uniform(-.5, .5), r.uniform(.15, .3), 0)
+    return out
+
+
+ROOTS = roots()
+
+
+def ceiling(f, stage):
+    for n, (born, path, radii) in enumerate(ROOTS):
+        if born == stage:
+            f.tube(path, radii, .13, [FAT, GUM, MUSCLE][n % 3], .25, n)
 
 
 # --- Trunks, sacs, columns -------------------------------------------------------------------
@@ -323,6 +471,84 @@ def eyes(f, stage, extras):
 
 
 # --- Mouths ----------------------------------------------------------------------------------
+def scatter():
+    """What breaks the bare walls up: blisters and clutches of horns, thickest where nothing else
+    grows. (kind, start of a ray towards the surface, direction out of the surface, size, stage)"""
+    r = np.random.default_rng(77)
+    ribs = {s: np.concatenate([spline(p, .1)[0] for _, p in rib_paths(s)]) for s in (-1, 1)}
+    out = []
+    for n in range(9000):
+        face = r.choice(4, p=[.36, .36, .2, .08])
+        kind = 'horns' if r.random() < .07 else 'blister'
+        q = .11 + .24 * r.random() ** 2.4 if kind == 'blister' else r.uniform(.1, .16)
+        if face < 2:
+            side = (-1, 1)[face]
+            z, y = r.uniform(-7.4, 7.4), r.uniform(.55, 4.0)
+            c, d = np.array((side * 9.9, y, z)), (-side, 0, 0)
+            if min(np.hypot((z - ez) * .8, y - ey) for ez, ey in EYES[side]) < 1.0 + q:
+                continue
+            on_shelf = side < 0 and -5.9 < z < -2.1
+            if not on_shelf and np.min(np.hypot(ribs[side][:, 1] - y, ribs[side][:, 2] - z)) < q * 1.25 + .13:
+                continue
+        elif face == 2:
+            c, d = np.array((r.uniform(-9, 9), 5., r.uniform(-7.4, 7.4))), (0, -1, 0)
+            if not clear_of_lamps(c[0], c[2], q * 1.4 + .15) or min(np.hypot(c[0] - k[0], c[2] - k[1]) for k in SACS) < .7:
+                continue
+            z = c[2]
+        else:
+            c, d = np.array((r.uniform(-9.3, 9.3), r.uniform(.4, 4.3), -8.)), (0, 0, 1)
+            if min(np.hypot((c[0] - m[0]) / m[2], (c[1] - m[1]) / m[3]) for m in MOUTHS) < 1.75:
+                continue
+            z = 9
+        if abs(z + 6.1) < q * 2:        # the seam between the coarse and fine grids
+            continue
+        born = 7 if face == 3 else 4 if z < -5.6 and face < 2 else 5 if z < -2.4 else 6 if z < 1.6 else 7 if z < 5.4 else 8
+        if any(np.all(np.abs(c - b) < np.array(h) + q + .25) for b, h in CLEAR):
+            continue
+        if any(np.linalg.norm(c - o[1]) < (q * 1.4 + o[3] * 1.4) * (1 if kind == 'blister' else 3.4) for o in out):
+            continue
+        out.append((kind, c, np.array(d, float), q, born))
+        if len(out) >= 210:
+            break
+    return out
+
+
+SCATTER = scatter()
+PUCKERS = [o[1] + o[2] * .25 for o in SCATTER if o[3] > .14 or o[0] == 'horns'] + [(s * 9.5, y, z) for s in (-1, 1) for z, y in EYES[s]] + [(s * 9.4, 3.9, z) for s in (-1, 1) for z in RIBS[::2]]
+
+
+def details(f, stage, extras):
+    for i, (kind, c, d, q, born) in enumerate(SCATTER):
+        if born != stage:
+            continue
+        # Walk in from the room until the surface is met.
+        ray = c + d * np.linspace(1.6, 0, 60)[:, None]
+        if np.any(ray.min(0) < f.lo) or np.any(ray.max(0) > f.lo + (f.n - 1) * f.res):
+            continue
+        hit = np.flatnonzero(f.sample(f.d, ray) < 0)
+        if not len(hit) or not hit[0]:
+            continue
+        c = ray[hit[0]]
+        u = np.cross(d, (.31, .9, .29))
+        u /= np.linalg.norm(u)
+        v = np.cross(d, u)
+        around = lambda t, k: (u * cos(t) + v * sin(t)) * k
+        if kind == 'blister':
+            # A thick pucker, then the dome swelling out of it.
+            f.tube([c + d * .02 + around(t, q * 1.3) for t in np.linspace(0, tau, 17)], q * .34 + .02, .05, MUSCLE, .15, i)
+            f.bulb(c + d * q * .1, q * .98, .02, DOME)
+        else:
+            r = np.random.default_rng(i)
+            f.bulb(c, q * 2.4, .2, MUSCLE, .2, i)
+            for k in range(int(r.integers(2, 6))):
+                t = k * 2.4 + r.uniform(-.3, .3)
+                w = q * r.uniform(.5, 1.)
+                base = c + around(t, q * 1.9 * (k > 0)) + d * q * (1.6 if not k else .9)
+                out = d + around(t, .6 * (k > 0))
+                bend = around(t + .6, 1) * .6 + np.array((0, .35, 0))
+                talon(f, [base - out * w * 1.5, base + out * w * .7, base + out * w * 2.6 + bend * w * .7, base + out * w * 4.2 + bend * w * 2.4], w, i + k, extras, stage)
+
+
 def rim(m, a):
     """The lip is never a clean ellipse."""
     return 1 + .045 * np.sin(3 * a + m[0]) + .03 * np.sin(5 * a + 2 * m[0])
@@ -531,11 +757,22 @@ def carpet(glb, name, to_room, normal, U, V, d, rad, skip=3):
     G = np.stack([A, B, np.zeros_like(A)], -1)
     wall = np.minimum(10 - np.abs(A), 8 - np.abs(B))
     spread = np.minimum(wall, 2.6 + np.hypot(A, B - 2.4) * 1.5) + 1.15 * noise(G, .42, 21) + .42 * noise(G, 1.5, 22) + .1 * noise(G, 4.2, 23)
+    # The edge reaches out in points, and behind it the creep is still a net.
+    spread -= .85 * (1 - np.abs(noise(G, .8, 27))) ** 5
+    seam = cells(G, 1.9, 5)
+    dome = np.zeros_like(A)
+    r = np.random.default_rng(9)
+    for _ in range(150):
+        cx, cz, q = r.uniform(-9.6, 9.6), r.uniform(-7.6, 7.6), .07 + .15 * r.random() ** 2.5
+        e = np.hypot(A - cx, B - cz) / q
+        dome = np.maximum(dome, np.maximum(.42 * q * np.sqrt(np.clip(1 - e * e, 0, 1)), .2 * q * np.exp(-((e - 1.35) / .22) ** 2)))
     base = .1 * noise(G, 2.6, 24) + .06 * noise(G, 7., 25)
     flank = np.exp(-np.maximum(d, 0) / .07) * rad * .75
     for stage, front in {5: 1.0, 6: 2.1, 7: 3.7, 8: 6.6}.items():
         q = front - spread
         H = np.where(q > 0, .024 + .13 * base + .026 * np.exp(-((q - .11) / .1) ** 2) + flank, 0) * np.clip(q / .07, 0, 1) - .006
+        window = step(.16, .3, seam) * step(1.5, .5, q) * step(-.2, .1, q) if stage < 8 else 0
+        H = np.where(window > 0, H * (1 - window) - .012 * window, H + (dome + .012 * np.clip(np.sin(seam * 26), 0, 1)) * step(.5, 1.2, q))
         cell = np.maximum(np.maximum(q[:-1, :-1], q[1:, :-1]), np.maximum(q[:-1, 1:], q[1:, 1:])) > 0
         i, j = np.nonzero(cell)
         nv = len(V)
@@ -545,7 +782,8 @@ def carpet(glb, name, to_room, normal, U, V, d, rad, skip=3):
         gu, gv = np.gradient(H, U[1] - U[0])
         nrm = np.column_stack([-gu[a, b], np.ones(len(a)), -gv[a, b]])
         nrm /= np.linalg.norm(nrm, axis=1, keepdims=True)
-        film = np.clip(.35 + .6 * noise(G, 1.7, 26)[a, b], 0, 1)
+        film = np.clip(.35 + .6 * noise(G, 1.7, 26)[a, b], 0, .78)
+        film = np.where((dome[a, b] > .012) & (H[a, b] > .02), 1, film)
         color = np.column_stack([np.zeros(len(a)), film, np.clip(.75 - film, 0, 1) * .6, .5 + .5 * np.clip(H[a, b] / .05, 0, 1)])
         order = np.clip(1 - q[a, b] / (1.6 if stage < 8 else 2.9), 0, 1)
         uv = np.column_stack([1 + order, np.maximum(H[a, b], 0)])
@@ -573,6 +811,7 @@ def region(job):
     f.m[:] = 0
     extras, out = {}, []
     last, seen = None, {}
+    only = os.environ.get('GROWTH_STAGES', '12345678')   # a few stages are enough for a quick look
     for stage in range(1, 9):
         R = room(f, stage)
         clot(f, stage)
@@ -582,14 +821,20 @@ def region(job):
         intake(f, stage, extras)
         mouths(f, R, stage, extras)
         # Sheets and carving depend on the stage, so they go on a copy of the lasting shapes.
+        if str(stage) not in only:
+            continue
         g = f.copy()
         sheet(g, R, stage)
         for s in range(5, stage + 1):
             ribs(g, s)
             keel(g, s)
-            spurs(g, s)
+            spurs(g, s, extras if s == stage else None)
         for s in range(4, stage + 1):
+            ceiling(g, s)
             eyes(g, s, extras if s == stage else {})
+        # Blisters and horns need the finished surface under them.
+        for s in range(4, stage + 1):
+            details(g, s, extras if s == stage else None)
         for c, h in CLEAR:
             g.carve_box(c, h, .18)
         for x, z in LAMPS:

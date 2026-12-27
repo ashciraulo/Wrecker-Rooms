@@ -37,15 +37,18 @@ void fragment() {
 	float raw = clamp(COLOR.b + (broad.g - .5) * .5, 0., 1.);
 
 	// Bundled fibres, dark in the grooves.
-	float strand = mix(mid.g, fine.g, .4);
-	vec3 muscle = mix(vec3(.15, .035, .045), vec3(.44, .15, .165), smoothstep(.22, .78, strand));
+	float strand = mix(mid.g, fine.g, .25);
+	vec3 muscle = mix(vec3(.18, .056, .074), vec3(.43, .175, .205), smoothstep(.05, .9, strand));
 	muscle = mix(muscle, vec3(.33, .1, .118), (1. - detail) * .6);
-	vec3 meat = mix(muscle, mix(vec3(.12, .02, .032), vec3(.34, .08, .1), fine.r), raw);
+	vec3 meat = mix(muscle, mix(vec3(.15, .034, .05), vec3(.33, .095, .12), fine.r), raw);
 	// A dusky pink membrane, thin enough to show the capillaries under it.
 	vec3 skin = mix(vec3(.42, .185, .215), vec3(.66, .37, .39), smoothstep(.3, .75, mid.r));
 	float net = max(mid.b, fine.b * .8) * detail;
 	skin = mix(skin, vec3(.2, .025, .06), net * .75);
 	vec3 col = mix(meat, skin, film * .82);
+	// Blisters are stretched thin: smooth, pale and shiny.
+	float dome = smoothstep(.84, .97, COLOR.g);
+	col = mix(col, mix(vec3(.6, .23, .26), vec3(.78, .43, .44), broad.r) * (1. - .45 * net), dome);
 
 	// Bone: ivory, porous, stained where it leaves the flesh.
 	vec3 ivory = mix(vec3(.66, .54, .38), vec3(.95, .88, .72), smoothstep(.2, .75, broad.r * .4 + fine.r * .6));
@@ -59,7 +62,7 @@ void fragment() {
 	// Blood gathers in creases and round the edge where tissue meets the building.
 	float cavity = COLOR.a * mix(1., .7 + .6 * fine.r, detail);
 	float blood = smoothstep(.62 - .22 * age, .78 - .12 * age, mid.r * .55 + broad.g * .5) * age * (1. - .55 * bone);
-	col = mix(col, vec3(.15, .01, .017), blood * .6);
+	col = mix(col, vec3(.15, .01, .017), blood * .38);
 	col *= mix(.55, 1., smoothstep(0., .1, coat));
 	col *= .3 + .7 * cavity;
 	if (!FRONT_FACING) {
@@ -72,14 +75,17 @@ void fragment() {
 	vec3 r1 = cross(dy, NORMAL), r2 = cross(NORMAL, dx);
 	float det = dot(dx, r1);
 	vec3 grad = sign(det) * (dFdx(height) * r1 + dFdy(height) * r2);
-	NORMAL = normalize(abs(det) * NORMAL - grad * .021 / weave * detail);
+	NORMAL = normalize(abs(det) * NORMAL - grad * .017 / weave * detail * (1. - .8 * dome));
 
 	col *= lift;
 	ALBEDO = col;
 	ROUGHNESS = clamp(mix(mix(.4, .2, film), .52, bone) + .22 * (fine.r - .5) - .16 * blood - .1 * raw, .24, .8);
+	ROUGHNESS = mix(ROUGHNESS, .16, dome);
 	SPECULAR = mix(.55, .35, bone);
+	// Wet edges catch the light, which keeps shapes readable where red lies on red.
+	float sheen = pow(1. - clamp(dot(NORMAL, VIEW), 0., 1.), 3.) * (1. - bone);
 	AO = COLOR.a;
 	AO_LIGHT_AFFECT = .5;
 	// A little light carries through thin membrane, and flares when the building swallows.
-	EMISSION = col * (.05 + .13 * film + .22 * swallow) * (.85 + .15 * sin(TIME * 2.7 + p.x));
+	EMISSION = col * (.05 + .13 * film + .12 * dome + .22 * swallow) * (.85 + .15 * sin(TIME * 2.7 + p.x)) + vec3(.13, .035, .045) * sheen * cavity;
 }

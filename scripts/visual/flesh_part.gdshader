@@ -42,7 +42,7 @@ void fragment() {
 		}
 		col = mix(vec3(.34, .1, .06), vec3(.96, .88, .7), smoothstep(.12, .62, COLOR.b + (n.g - .5) * .5));
 		col = mix(col, vec3(.17, .006, .01), smoothstep(.58, .72, n.r * .6 + n.b * .4 + .12 * age) * age);
-		col *= .75 + .4 * n.g;
+		col *= (.75 + .4 * n.g) * mix(vec3(.62, .45, .32), vec3(1.), COLOR.a) * COLOR.a;
 		rough = .24;
 	} else if (kind == 1) {
 		if (emergence < .55) {

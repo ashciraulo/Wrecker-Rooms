@@ -12,7 +12,7 @@ from flesh import *
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../assets/takeover/gullet.glb')
 sin, cos, pi, tau = np.sin, np.cos, np.pi, 2 * np.pi
-SKIN = (0., .85, 0.)
+SKIN = (0., .78, 0.)
 SINEW = (.12, .55, 0.)
 
 # --- Rig: name, parent, position. Bones carry no rest rotation. ------------------------------
@@ -112,12 +112,17 @@ def limb(f, path, radii, strands, age, seed, twist=.7):
         f.tube(q[::2], (rad * 2.1 / strands * (.6 + .75 * belly))[::2], [.045, .02, .011][age], SINEW if i % 3 == 0 else MUSCLE, .1, i)
 
 
-def spur(f, base, path, r, age, collar=1.6):
+def spur(f, base, path, r, age, horns, collar=1.6):
     """Bone that comes out of the flesh: rooted deep, with a swollen collar round it."""
     path = np.asarray(path, float)
     d = path[0] - np.asarray(base)
     f.tube([base, path[0], path[0] + d * .3], [r * collar * 1.15, r * collar, r * .9], .035, MUSCLE, .12, r * 99)
-    f.tube([base, *path], [r * 1.05, r] + [max(r * (1 - (i + 1) / (len(path) - 1)) ** .8, .003) for i in range(len(path) - 1)], .012, BONE)
+    d /= np.linalg.norm(d)
+    u = np.cross(d, (.3, .2, .93))
+    u /= np.linalg.norm(u)
+    v = np.cross(d, u)
+    f.tube([path[0] - d * r * .1 + (cos(t) * u + sin(t) * v) * r * 1.15 for t in np.linspace(0, tau, 13)], r * .42, .01, GUM, .1, r * 50)
+    horns.talon([path[0] - d * r, *path], r * 1.12, r * 77, 11, .018)
 
 
 def rib_at(phi, y0, side, k, grow):
@@ -169,15 +174,15 @@ def build(age):
         limb(f, [(s * .196, .6, -.08), (s * .213, .4, .0), (s * .235, .11, .02)], [.074, .083, .043], 8, age, 14)
         # Kneecap and elbow.
         f.bulb((s * .198, .585, -.142), (.043, .058, .028), .022, [SKIN, SINEW, BONE][age], .1)
-        spur(f, (s * .487, 1.26, .06), [(s * .5, 1.275, .115), (s * .515, 1.31, .15 + .03 * age), (s * .52, 1.38, .165 + .055 * age)], .017 + .004 * age, age)
+        spur(f, (s * .487, 1.26, .06), [(s * .5, 1.275, .115), (s * .515, 1.31, .15 + .03 * age), (s * .52, 1.38, .165 + .055 * age)], .017 + .004 * age, age, teeth)
         # Barbs down the forearm and thigh.
         for i in range([0, 1, 3][age]):
             y = 1.13 - i * .085
             c = np.array((s * (.485 - i * .012), y, .03 - i * .055))
-            spur(f, c, [c + (s * .02, .0, .05), c + (s * .035, .045, .095 - .01 * i), c + (s * .035, .11, .115 - .015 * i)], .013, age)
+            spur(f, c, [c + (s * .02, .0, .05), c + (s * .035, .045, .095 - .01 * i), c + (s * .035, .11, .115 - .015 * i)], .013, age, teeth)
         for i in range([0, 1, 2][age]):
             c = np.array((s * (.225 - .004 * i), 1.0 - i * .12, .0))
-            spur(f, c, [c + (s * .045, .0, .01), c + (s * .07, .05, .025), c + (s * .076, .12 - .02 * i, .035)], .016, age)
+            spur(f, c, [c + (s * .045, .0, .01), c + (s * .07, .05, .025), c + (s * .076, .12 - .02 * i, .035)], .016, age, teeth)
         # Hands.
         f.bulb((s * .447, .845, -.178), (.042, .078, .075), .03, MUSCLE, .08, 7)
         for i in range(4):
@@ -202,7 +207,7 @@ def build(age):
             d = np.array((s * (.35 + .16 * i % .4), 1., .5 * a + .12))
             d /= np.linalg.norm(d)
             root = b + d * .1
-            spur(f, b, [root, root + d * reach * .5 + (s * .03, 0, .01), root + d * reach + (-s * .03, .02, -.05)], .022 + .006 * age - .002 * i, age)
+            spur(f, b, [root, root + d * reach * .5 + (s * .03, 0, .01), root + d * reach + (-s * .03, .02, -.05)], .022 + .006 * age - .002 * i, age, teeth)
     # Ribs. Under the skin at first, then through it, always held by the sheet between them.
     if age:
         for s in (-1, 1):
@@ -280,7 +285,7 @@ def build(age):
         # The belly has split. Its edges are drawn back over what is inside.
         f.carve((-.1, 1.09, -.24), (.1, 1.4, -.05), lambda X, Y, Z: np.maximum((np.sqrt((X / (.074 + .01 * sin(Y * 60))) ** 2 + ((Y - 1.235) / .135) ** 2) - 1) * .06, Z + .06), .02, RAW)
         loops = [(.042 * sin(i * 1.9) * (1 - .2 * cos(i)), 1.125 + i * .0165, -.082 - .026 * cos(i * 2.7)) for i in range(14)]
-        f.tube(loops, .0235, .008, (0., 1., 0.), .12, 4)
+        f.tube(loops, .0235, .008, (0., 1., 0.), .1, 4)
         for s in (-1, 1):
             f.tube([(s * .012, 1.09, -.14), (s * .064, 1.16, -.142), (s * .078, 1.25, -.142), (s * .055, 1.34, -.15), (s * .012, 1.385, -.158)], [.012, .019, .022, .018, .01], .02, GUM, .2, 6)
         f.tube([(.03, 1.14, -.11), (.045, 1.07, -.17), (.035, .98, -.175), (.05, .9, -.165)], [.018, .021, .017, .004], .012, (0., .7, .2), .15, 7)
@@ -292,13 +297,38 @@ def build(age):
         else:
             slime.tube([p, (p + q) / 2 + (0, -.03, -.01), q], [.005, .0013, .004], 5, .02)
 
+    # Blisters and puckers over the back, flanks and shoulders.
+    r = np.random.default_rng(age + 3)
+    centres = []
+    for _ in range(400):
+        if len(centres) >= [5, 16, 34][age]:
+            break
+        y, t, q = r.uniform(1.0, 2.2), r.uniform(0, tau), r.uniform(.014, .034)
+        d = np.array((cos(t), 0, sin(t)))
+        if d[2] < -.2 and (y > 1.72 or 1.05 < y < 1.42 and abs(d[0]) < .8):
+            continue
+        ray = np.array((0, y, .02)) + d * np.linspace(.62, .05, 120)[:, None]
+        ray = ray[np.all((ray > f.lo) & (ray < f.lo + (f.n - 1) * f.res), 1)]
+        hit = np.flatnonzero(f.sample(f.d, ray) < 0)
+        if not len(hit):
+            continue
+        c = ray[hit[0]]
+        if f.sample(f.m, c[None])[0, 0] > .2 or any(np.linalg.norm(c - o) < q + .055 for o in centres):
+            continue
+        centres.append(c)
+        u, v = np.array((-d[2], 0, d[0])), np.array((0, 1., 0))
+        f.tube([c + (u * cos(a) + v * sin(a)) * q * 1.3 for a in np.linspace(0, tau, 13)], q * .34, .012, MUSCLE, .1, y)
+        f.bulb(c, q, .006, DOME)
+    near = np.nonzero(np.abs(f.d) < .05)
+    P = np.stack([f.axes[a][near[a]] for a in range(3)], -1)
+    f.d[near] -= [.002, .004, .006][age] * folds(P, centres, .034, .05, 2) * (1 - f.m[near][:, 0])
     # Daylight between the legs, so they can part.
     f.carve((-.03, .1, -.35), (.03, .9, .35), lambda X, Y, Z: np.maximum(np.abs(X) - .022, Y - .87), .05)
     # A little grain in the surface, then the skin itself.
     near = np.nonzero(np.abs(f.d) < .03)
     P = np.stack([f.axes[a][near[a]] for a in range(3)], -1)
     f.d[near] += [.0012, .002, .003][age] * noise(P, 34, 3) + [.002, .003, .004][age] * noise(P, 13, 5)
-    f.m[near] += (np.array(SKIN, np.float32) * (1 - f.m[near][:, :1]) - f.m[near] * np.array((0, 1, 0), np.float32)) * (np.clip([.85, .42, .12][age] + .5 * noise(P, 7, 8), 0, 1) * (1 - np.clip(f.m[near][:, 0] + f.m[near][:, 2], 0, 1)))[:, None]
+    f.m[near] += (np.array(SKIN, np.float32) * (1 - f.m[near][:, :1]) - f.m[near] * np.array((0, 1, 0), np.float32)) * (np.clip([.85, .42, .12][age] + .5 * noise(P, 7, 8), 0, 1) * (1 - np.clip(f.m[near][:, 0] + f.m[near][:, 2], 0, 1)) * (f.m[near][:, 1] < .95))[:, None]
     one = np.ones_like(f.d)
     verts, quads = surface(f, f.d)
     verts, quads, normal, color, uv = finish(f, f.d, one, one * FAR, verts, quads)

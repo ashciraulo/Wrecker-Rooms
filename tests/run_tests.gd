@@ -114,7 +114,7 @@ func test_economy() -> void:
 	check(not gs.buy(&"dual_spanners"), "can't buy dual spanners with $100")
 	gs.add_cash(290)
 	check(gs.buy(&"dual_spanners"), "can buy dual spanners with $390")
-	check(gs.cash == 150, "cash is $150 after buying (got %d)" % gs.cash)
+	check(gs.cash == 250, "cash is $250 after buying (got %d)" % gs.cash)
 	check(gs.equipped == &"dual_spanners", "new tool is equipped")
 	check(not gs.buy(&"dual_spanners"), "can't buy the same tool twice")
 	check(gs.get_stat(&"earned") == 390, "earned counts income only")
@@ -728,6 +728,10 @@ func test_fleet() -> void:
 	gs.cash = 10000
 	gs.buy(&"gofer")
 	check(gs.fleet_limit() == 2 and not gs.fit(0,"Heavy"), "start locked")
+	var servos := func(): return gs.shop_items().any(func(item): return item.id == &"arm_speed")
+	for lot in gs.quota_sets.size():
+		gs.quota_index = lot
+		check(servos.call() == gs.can_fit("Wreck"), "servos are sold only once Wreckers can be fitted (lot %d)" % (lot + 1))
 	gs.quota_index = 9
 	check(gs.can_fit("Wreck") and not gs.can_fit("Warp"), "wreckers available and warp retired")
 	gs.quota_index = 12

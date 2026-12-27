@@ -65,6 +65,44 @@ func check_gullet() -> void:
 		host.free()
 
 
+## Working only two bays still brings up every model in the intake, in turn.
+func check_intake(ws: Workshop) -> void:
+	GameState.quota_index = 8
+	var seen: Array[StringName] = []
+	for n in 6:
+		GameState.stats[&"crushed"] = n + 1
+		ws.cars[n % 2].queue_free()
+		seen.append(ws.spawn_car(n % 2, [], null, false).def.id)
+	for n in 5:
+		check(seen[n] != seen[n + 1],"two bays alternate models: %s" % [seen])
+	GameState.reset()
+	for bay in 2:
+		ws.cars[bay].queue_free()
+		ws.spawn_car(bay, [], null, false)
+
+
+## A lot's earnings goal says it is for this lot, and lasts for most of its shells without
+## outlasting them.
+func check_earning_goals(ws: Workshop) -> void:
+	for i in range(1, GameState.quota_sets.size()):
+		var shells := 0
+		var goal := 0
+		for task in GameState.quota_sets[i].tasks:
+			if task.stat == "crushed":
+				shells = task.target - GameState.quota_sets[i - 1].tasks.filter(func(t): return t.stat == "crushed").map(func(t): return t.target).max() if i > 1 else 0
+			elif task.stat == "earned" and task.get("lot", false):
+				goal = task.target
+				check(GameState.task_label(task).ends_with("this lot"),"lot %d says its earnings are per lot" % (i + 1))
+		if goal == 0:
+			continue
+		var worth := 0.0
+		var options: Array = Workshop.INTAKE[mini(i / 2, Workshop.INTAKE.size() - 1)]
+		for id in options:
+			worth += float(ws.car_def(id).total_value()) / options.size()
+		var share := goal / (worth * shells)
+		check(share > .75 and share < .95,"lot %d earnings goal is %d%% of its shells" % [i + 1, share * 100])
+
+
 func run() -> void:
 	check_cars()
 	GameState.reset()
@@ -80,6 +118,8 @@ func run() -> void:
 	for mesh in takeover.get_child(0).get_children():
 		check(not mesh.visible,"no early growth")
 	ws.get_node("Horror").director.auto_scares = false
+	check_intake(ws)
+	check_earning_goals(ws)
 	GameState.start_shift()
 	var previous := -1
 	for n in 195:

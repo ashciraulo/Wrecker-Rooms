@@ -146,10 +146,12 @@ const INTAKE := [
 ]
 
 
-func next_model(bay: int) -> StringName:
+## Alternates the current intake's models by order of arrival. Counting by bay and shells
+## crushed sent the same model every time when the player worked just two bays.
+func next_model() -> StringName:
 	var tier := mini(GameState.quota_index / 2, INTAKE.size() - 1)
 	var options: Array = INTAKE[tier]
-	return options[(GameState.get_stat(&"crushed") + bay) % options.size()]
+	return options[GameState.get_stat(&"arrivals") % options.size()]
 
 
 func spawn_car(bay: int, removed: Array = [], color: Variant = null, rise: bool = true, model: StringName = &"") -> Car:
@@ -159,7 +161,8 @@ func spawn_car(bay: int, removed: Array = [], color: Variant = null, rise: bool 
 	car.position = BAYS[bay]
 	car.rotation.y = PI / 2
 	if model == &"":
-		model = next_model(bay)
+		model = next_model()
+		GameState.stats[&"arrivals"] = GameState.get_stat(&"arrivals") + 1
 	car.build(car_def(model), removed, color if color is Color else CAR_COLORS.pick_random())
 	tag_parts(car, &"workshop")
 	if has_node("Takeover"):

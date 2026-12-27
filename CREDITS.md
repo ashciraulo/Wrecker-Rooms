@@ -12,7 +12,7 @@ The title screen uses the in-game workshop and a control panel drawn in Godot.
 
 “Dead Relay” (title) and “Beyond the Teeth” (ending) are original tracks synthesised in `art_src/score.py`.
 
-The Gullet, workshop anatomy, spanner, ratchet, impact wrench and gloves were built for this version with the Blender scripts in `art_src/sculpt.py` and `art_src/gullet.py`. The game adds animated shaders to the exported meshes. Other procedural textures and sounds use `tools/make_textures.py` and `tools/audio/render_audio.py`.
+The Gullet, workshop and vehicle growths, spanner, ratchet, impact wrench and gloves were built for this version with the scripts in `art_src`. The game adds animated shaders to the exported meshes. Other procedural textures and sounds use `tools/make_textures.py` and `tools/audio/render_audio.py`.
 
 ## Sourced sounds
 

@@ -6,7 +6,15 @@ The three lifts draw from eight batches of vehicles. A new lot changes incoming 
 
 ## Models and build
 
-The five original GLB models in assets/takeover are ready to import. Run `blender -b --python art_src/sculpt.py` from the project root to rebuild them in Blender 4.3.2. The anatomical meshes are grouped by wave and material. The game applies wet tissue, contraction, surface wear and tool finishes in scripts/visual.
+The game's art is made by scripts, so everything in assets/takeover can be rebuilt from the project root:
+
+- `python3 art_src/growth.py`: the room's growths (`anatomy.glb`), about a minute. One fused skin per takeover stage, cut into blocks. Tissue is a smooth-blended distance field (`art_src/flesh.py`), so bone, muscle and membrane flare into each other wherever they meet.
+- `godot --headless res://tools/dump_cars.tscn -- out=/tmp/cars.json`, then `python3 art_src/car_growth.py /tmp/cars.json`: growths on every vehicle, in three thicknesses, cut by the part they grow on.
+- `python3 art_src/gullet.py`: the Gullet at three ages on one rig.
+- `python3 art_src/surfaces.py`: the tissue and grime textures.
+- `blender -b --python art_src/sculpt.py` (Blender 4.3.2): hand tools and gloves.
+
+The Python scripts need NumPy, SciPy, Pillow and meshoptimizer. The look ages with the takeover: `scripts/world/takeover.gd` sets one global shader value, `takeover`, from 0 (clean and simple) to 1 (filthy, detailed, gory), and the surface, glass, tool, flesh and screen shaders all read it. `tests/growth_review.tscn -- out=DIR stages=0,4,8 views=front,left,car` renders any stage from set views.
 
 The original title and ending tracks are in `assets/score`. Rebuild with `python3 art_src/score.py` using NumPy, SciPy and FFmpeg.
 
@@ -38,4 +46,4 @@ Each launch with gameplay or reports creates a dated session under `user://playt
 - `earnings.csv` records cumulative shift income and gross per minute at 30-second intervals, export and shift end. Failed shifts retain gross figures for analysis. Balance reflects spending. Parts and shells are running totals.
 - `events.jsonl` tracks shift boundaries, income, purchases, refits, equipment, deliveries, detached parts, crushed shells, milestones, scares and reports. Sum only income events for revenue. Deposit and crush events describe the source of the same money. Times are unpaused workshop seconds and cumulative seconds on shift.
 
-Rebuild the Gullet alone with `blender -b --python-exit-code 1 --python art_src/sculpt.py -- --gullet-only`. The finishing pass in `art_src/gullet.py` remeshes the skin, paints bone weights and stores bind-space positions in both UV sets. Run `tests/gullet_review.tscn` graphically for four views. Run `tests/playtest_review.tscn` with a disposable user directory to exercise the report UI and archive using simulated earnings. Both review scenes write screenshots to `build/`.
+Run `tests/gullet_review.tscn -- stage=8` graphically for five views of the Gullet at a stage. Run `tests/playtest_review.tscn` with a disposable user directory to exercise the report UI and archive using simulated earnings. Both review scenes write screenshots to `build/`.

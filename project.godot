@@ -40,6 +40,13 @@ window/stretch/aspect="expand"
 common/physics_ticks_per_second=60
 3d/default_gravity=12.0
 
+[shader_globals]
+
+takeover={
+"type": "float",
+"value": 0.35
+}
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"

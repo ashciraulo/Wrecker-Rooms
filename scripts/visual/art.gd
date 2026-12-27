@@ -96,6 +96,9 @@ static func make(tex_name: String, color: Color, d: Dictionary = {}) -> ShaderMa
 	m.set_shader_parameter("metallic", d.get("metal", 0.0))
 	m.set_shader_parameter("specular", d.get("spec", 0.3))
 	m.set_shader_parameter("alpha_cut", d.get("cut", 0.0))
+	# Lamps, screens and printed signs stay legible. Everything else ages with the takeover.
+	m.set_shader_parameter("wear", d.get("wear", 0.0 if d.has("emit") or d.has("cut") else 0.5 if d.get("uv", false) else 1.0))
+	m.set_shader_parameter("grime_tex", preload("res://assets/textures/grime.png"))
 	if d.has("emit"):
 		m.set_shader_parameter("emission", d.emit)
 		m.set_shader_parameter("emission_energy", d.get("emit_energy", 1.0))

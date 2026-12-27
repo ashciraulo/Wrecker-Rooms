@@ -162,6 +162,8 @@ func spawn_car(bay: int, removed: Array = [], color: Variant = null, rise: bool 
 		model = next_model(bay)
 	car.build(car_def(model), removed, color if color is Color else CAR_COLORS.pick_random())
 	tag_parts(car, &"workshop")
+	if has_node("Takeover"):
+		car.infest(get_node("Takeover").stage)
 	car.crushed.connect(_on_car_crushed.bind(bay))
 	cars[bay] = car
 	if rise:

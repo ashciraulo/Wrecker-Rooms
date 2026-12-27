@@ -1,13 +1,16 @@
 extends Node3D
-## Blender exports a separate mesh per material and wave. All waves share the room origin.
-const SURFACES := {
-	"sinew":["ac534c", .29, 1., .09], "bruise":["541d37", .32, 1., .04],
-	"muscle":["812331", .29, 1., .08], "spawn":["e8ad81", .2, 1., .25],
-	"vein":["481839", .25, 1., .04], "lining":["842e39", .38, 1., .05],
-	"pupil":["0c0309", .22, 0., 0.], "amber":["ff812b", .18, 0., 1.2], "slime":["ffcf9a", .19, 0., .28],
-	"bone":["c9a389", .43, 0., .07], "enamel":["f3d3a6", .23, 0., .12],
-	"void":["100711", .61, 0., 0.]
-}
+## The growths, and the change of style that comes with them. art_src/growth.py writes one fused
+## skin per stage, cut into blocks: grow_<stage>_<block> and creep_<stage>_<face> replace the
+## block's older mesh, add_<stage>_<material> stays for good. Everything shares the room origin.
+const PARTS := ["enamel", "eye", "spawn", "slime", "void"]
+const STAGES := 8
+## The room's light at the start, at a third of the way (the everyday look) and at the end.
+const LAMP := [Color(1, .95, .86), Color(1, .88, .62), Color(1.22, 1., .9)]
+const AMBIENT := [Color(.68, .68, .66), Color(.6, .52, .36), Color(1.2, 1., .98)]
+const FOG := [Color(.34, .35, .36), Color(.3, .26, .17), Color(.2, .07, .065)]
+const FOG_DENSITY := [.008, .03, .03]
+## How far the room has gone. Things built outside the room, like the Gullet, read it here.
+static var reached := 0
 var stage := 0
 var gate: AnimatableBody3D
 var passage_open := false
@@ -15,34 +18,21 @@ var entering := false
 var approached := false
 var contraction: Tween
 var finale := EndingScreen.new()
-var grain := NoiseTexture2D.new()
+## 0 to 1. Drives every surface shader through the global `takeover` uniform.
+var style := 0.
 var lamps: Array[OmniLight3D] = []
 
 
 func _ready() -> void:
-	var noise := FastNoiseLite.new()
-	noise.frequency = .032
-	noise.fractal_octaves = 5
-	grain.noise = noise
-	grain.seamless = true
 	var body := preload("res://assets/takeover/anatomy.glb").instantiate()
 	add_child(body)
-	for mesh in body.get_children():
+	for mesh: MeshInstance3D in body.get_children():
 		var fields := String(mesh.name).split("_")
-		var props: Array = SURFACES[fields[1]]
-		var mat := ShaderMaterial.new()
-		mat.shader = preload("res://scripts/visual/workshop_flesh.gdshader")
-		mat.set_shader_parameter("grain", grain)
-		mat.set_shader_parameter("pigment", Color(props[0]))
-		mat.set_shader_parameter("wet", props[1])
-		mat.set_shader_parameter("pulse", props[2])
-		mat.set_shader_parameter("glow", props[3])
-		if fields[1] in ["amber","pupil"]:
-			mat.set_shader_parameter("gaze",1. if fields[1]=="pupil" else .56)
-		mat.set_shader_parameter("throat",fields[1]=="void")
-		mesh.material_override = mat
+		mesh.material_override = flesh_material(fields[2] if fields[2] in PARTS else "flesh")
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mesh.set_meta("wave", int(fields[0].substr(1)))
+		mesh.set_meta("wave", int(fields[1]))
+		# Meshes with the same slot are one place at different ages. Only the newest shows.
+		mesh.set_meta("slot", "" if fields[0] == "add" else fields[0] + fields[2])
 		mesh.hide()
 	for light in get_parent().get_children():
 		if light is OmniLight3D and light.position.y > 4:
@@ -51,8 +41,43 @@ func _ready() -> void:
 	add_child(finale)
 	GameState.quota_set_completed.connect(_advance)
 	GameState.quota_set_completed.connect(_check_gate)
+	reached = 0
+	_set_style(0.)
 	_advance(-1)
 	_check_gate(-1)
+
+
+## The shared skin, or one of the hard details set into it. Cars use it too.
+static func flesh_material(kind: String) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	if kind in PARTS:
+		mat.shader = preload("res://scripts/visual/flesh_part.gdshader")
+		mat.set_shader_parameter("kind", PARTS.find(kind))
+	else:
+		mat.shader = preload("res://scripts/visual/workshop_flesh.gdshader")
+	mat.set_shader_parameter("tissue", preload("res://assets/textures/flesh.png"))
+	return mat
+
+
+static func _ramp(steps: Array, t: float) -> Variant:
+	return lerp(steps[0], steps[1], t / .35) if t < .35 else lerp(steps[1], steps[2], (t - .35) / .65)
+
+
+## Cleaner and simpler than the everyday look at 0, dirtier and bloodier towards 1.
+func _set_style(value: float) -> void:
+	style = value
+	RenderingServer.global_shader_parameter_set(&"takeover", value)
+	for lamp in lamps:
+		lamp.light_color = _ramp(LAMP, value)
+	var env: Environment = get_parent().base_environment()
+	if env:
+		env.ambient_light_color = _ramp(AMBIENT, value)
+		env.fog_light_color = _ramp(FOG, value)
+		env.fog_density = _ramp(FOG_DENSITY, value)
+
+
+func _exit_tree() -> void:
+	RenderingServer.global_shader_parameter_set(&"takeover", .35)
 
 
 func _advance(completed: int) -> void:
@@ -81,18 +106,38 @@ func _advance(completed: int) -> void:
 			cover.tween_interval(4.2)
 			cover.tween_callback(chute.transform_intake)
 	stage = next
-	for mesh in get_child(0).get_children():
-		if mesh.visible or mesh.get_meta("wave") > stage:
-			continue
-		mesh.show()
-		if completed >= 0:
-			var mat: ShaderMaterial = mesh.material_override
-			mat.set_shader_parameter("emergence", 0.)
-			create_tween().tween_property(mat,"shader_parameter/emergence",1.,6.0)
-	for lamp in lamps:
-		lamp.light_color = Color(1,.88,.62).lerp(Color(1,.34,.28), pow(stage/8.,1.6))
+	reached = next
+	_show_stage(completed >= 0)
+	if completed >= 0:
+		create_tween().tween_method(_set_style, style, stage / float(STAGES), 6.)
+	else:
+		_set_style(stage / float(STAGES))
+	for car in get_parent().cars:
+		if is_instance_valid(car):
+			car.infest(stage, completed >= 0)
+	for part in get_tree().get_nodes_in_group(&"loose_parts"):
+		part.infest(stage, completed >= 0)
 	if completed >= 0:
 		Sfx.play_3d(&"chute_swallow", get_parent().chute.global_position, -3., .48)
+
+
+## Shows each place at its newest age. New tissue swells out of what was already there, so a
+## replaced mesh can go at once: its successor starts from the same surface.
+func _show_stage(live: bool) -> void:
+	var newest := {}
+	for mesh in get_child(0).get_children():
+		var slot: String = mesh.get_meta("slot")
+		var wave: int = mesh.get_meta("wave")
+		if slot != "" and wave <= stage:
+			newest[slot] = maxi(newest.get(slot, 0), wave)
+	for mesh in get_child(0).get_children():
+		var slot: String = mesh.get_meta("slot")
+		var wave: int = mesh.get_meta("wave")
+		var show_it: bool = wave <= stage and (slot == "" or newest[slot] == wave)
+		if show_it and not mesh.visible and live:
+			mesh.material_override.set_shader_parameter("emergence", 0.)
+			create_tween().tween_property(mesh.material_override, "shader_parameter/emergence", 1., 6.)
+		mesh.visible = show_it
 
 
 func _backing(at: Vector3, size: Vector3, offset: Vector3, completed: int) -> void:

@@ -24,7 +24,7 @@ var _eye_light: OmniLight3D
 func _ready() -> void:
 	_body = Node3D.new()
 	add_child(_body)
-	rig = preload("res://scripts/visual/figures.gd").overtime(_body)
+	rig = preload("res://scripts/visual/figures.gd").overtime(_body, preload("res://scripts/world/takeover.gd").reached)
 	_eye_light = OmniLight3D.new()
 	_eye_light.position = Vector3(0, 2.1, -0.6)
 	_eye_light.light_color = Color(1.0, 0.3, 0.15)

@@ -95,6 +95,11 @@ func attach_to(owner_car: Car) -> void:
 		bolts.append(bolt)
 
 
+## The part's own share of the car's growth. It stays on when the part comes off.
+func infest(stage: int, live := false) -> void:
+	CarGrowth.dress(self, String(def.id), car_def_id, def.position, stage, live)
+
+
 ## Sets the part up as a loose object (used when restoring a save).
 func make_loose() -> void:
 	attached = false

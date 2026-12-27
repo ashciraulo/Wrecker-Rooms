@@ -4,18 +4,15 @@ extends RefCounted
 ## engine details). Most extras are visual only. The exceptions are door and hatch glass and the
 ## exhaust's muffler: they get collision too, so aiming at them picks the part up.
 
-static var _glass: StandardMaterial3D
+static var _glass: ShaderMaterial
 
 
-## Car glass: dark, see-through, a little greasy.
-static func glass() -> StandardMaterial3D:
+## Car glass: dark, see-through, a little greasy. It fogs and smears as the takeover goes on.
+static func glass() -> ShaderMaterial:
 	if _glass == null:
-		_glass = StandardMaterial3D.new()
-		_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_glass.albedo_color = Color(0.12, 0.17, 0.17, 0.5)
-		_glass.roughness = 0.15
-		_glass.metallic_specular = 0.8
-		_glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_glass = ShaderMaterial.new()
+		_glass.shader = preload("res://shaders/glass.gdshader")
+		_glass.set_shader_parameter("grime_tex", preload("res://assets/textures/grime.png"))
 	return _glass
 
 

@@ -40,6 +40,15 @@ func build(car_def: CarDef, already_removed: Array = [], color: Variant = null) 
 		parts[pd.id] = p
 
 
+## Grows the takeover's tissue over the car. See CarGrowth.
+func infest(stage: int, live := false) -> void:
+	if is_crushed:
+		return
+	CarGrowth.dress(shell, "shell", def.id, Vector3.ZERO, stage, live)
+	for p: Part in parts.values():
+		p.infest(stage, live)
+
+
 func has_part(id: StringName) -> bool:
 	return parts.has(id)
 

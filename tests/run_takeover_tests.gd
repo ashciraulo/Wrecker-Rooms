@@ -15,7 +15,58 @@ func _ready() -> void:
 	run.call_deferred()
 
 
+## Each place shows its newest growth and nothing older, so no two ages overlap.
+func check_growth(takeover: Node) -> void:
+	var newest := {}
+	for mesh in takeover.get_child(0).get_children():
+		var slot: String = mesh.get_meta("slot")
+		if slot != "":
+			newest[slot] = maxi(newest.get(slot,0),mesh.get_meta("wave"))
+	for mesh in takeover.get_child(0).get_children():
+		var slot: String = mesh.get_meta("slot")
+		check(mesh.visible == (slot == "" or newest[slot] == mesh.get_meta("wave")),"one age showing at "+mesh.name)
+
+
+## Every vehicle has growths for each thickness, and each belongs to a part the vehicle has.
+func check_cars() -> void:
+	for file in DirAccess.get_files_at("res://data/cars"):
+		var def: CarDef = load("res://data/cars/"+file.trim_suffix(".remap"))
+		var name: String = CarGrowth.SAME_BODY.get(def.id,String(def.id))
+		var path := "res://assets/takeover/cars/%s.glb" % name
+		check(ResourceLoader.exists(path),"growths for "+name)
+		if not ResourceLoader.exists(path):
+			continue
+		var model: Node = load(path).instantiate()
+		var levels := {}
+		var owners := ["shell"]
+		for part in def.parts:
+			owners.append(String(part.id))
+		for mesh in model.get_children():
+			var fields := String(mesh.name).split("--")
+			levels[fields[0]] = true
+			check(fields[1] in owners,"%s grows on %s" % [name,fields[1]])
+		check(levels.size() == 3,"three thicknesses on "+name)
+		model.free()
+
+
+## The Gullet has three ages on one rig, and shows only the one that fits the stage.
+func check_gullet() -> void:
+	for at in [0,3,8]:
+		var host := Node3D.new()
+		add_child(host)
+		var rig: Skeleton3D = preload("res://scripts/visual/figures.gd").overtime(host,at)
+		check(rig.get_bone_count() == 15,"Gullet rig")
+		var meshes := host.find_children("*","MeshInstance3D",true,false)
+		var ages := {}
+		for mesh in meshes:
+			ages[String(mesh.name).left(1)] = true
+			check(mesh.skin != null,"skinned "+mesh.name)
+		check(ages.size() == 1,"one Gullet at stage %d" % at)
+		host.free()
+
+
 func run() -> void:
+	check_cars()
 	GameState.reset()
 	GameState.autosave_enabled = false
 	Prop.muted = true
@@ -70,8 +121,11 @@ func run() -> void:
 	check(GameState.all_quotas_done(),"all lots achievable")
 	check(GameState.fleet_limit()==8 and GameState.can_fit("Wreck"),"full fleet")
 	check(takeover.stage == 8,"full takeover")
-	for mesh in takeover.get_child(0).get_children():
-		check(mesh.visible,"all waves revealed")
+	check_growth(takeover)
+	check(takeover.style > .8,"the style has aged")
+	for car in ws.cars.filter(func(c): return is_instance_valid(c)):
+		check(not car.shell.find_children("Growth*","MeshInstance3D",false,false).is_empty(),"growth on "+car.def.id)
+	check_gullet()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check(not get_tree().paused and ws.player.input_enabled and takeover.passage_open

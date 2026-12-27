@@ -114,7 +114,9 @@ class QuotaBoard extends Node3D:
 				var mark := "[x]" if GameState.is_task_done(t) else "[  ]"
 				var prog := ""
 				var target := GameState.task_target(t)
-				if target > 1:
+				if target >= 1000:
+					prog = "   %d%%" % floori(100.0 * GameState.task_progress(t) / target)
+				elif target > 1:
 					prog = "   %d/%d" % [GameState.task_progress(t), target]
 				lines.append("%s  %s%s" % [mark, GameState.task_label(t), prog])
 		for i in rows.size():

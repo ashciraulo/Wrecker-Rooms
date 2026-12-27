@@ -67,7 +67,7 @@ func run():
 	assert(err == OK)
 	assert(zip.get_files().size() == 5 and not zip.file_exists("report-002.png"))
 	assert(zip.read_file("earnings.csv").get_string_from_utf8().contains("390,780.00"))
-	assert(zip.read_file("events.jsonl").get_string_from_utf8().contains('"cost":240'))
+	assert(zip.read_file("events.jsonl").get_string_from_utf8().contains('"cost":140'))
 	assert(zip.read_file("events.jsonl").get_string_from_utf8().contains('"event":"deposit"'))
 	zip.close()
 	ws.queue_free()

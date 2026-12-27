@@ -170,8 +170,8 @@
         },
         {
           "stat": "earned",
-          "target": 111000,
-          "label": "Earn ${target}",
+          "target": 200000,
+          "label": "Earn ${target} this lot",
           "lot": true
         }
       ]
@@ -238,8 +238,8 @@
         },
         {
           "stat": "earned",
-          "target": 1017500,
-          "label": "Earn ${target}",
+          "target": 1600000,
+          "label": "Earn ${target} this lot",
           "lot": true
         }
       ]
@@ -289,8 +289,8 @@
         },
         {
           "stat": "earned",
-          "target": 5920000,
-          "label": "Earn ${target}",
+          "target": 7000000,
+          "label": "Earn ${target} this lot",
           "lot": true
         }
       ]

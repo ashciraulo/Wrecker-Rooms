@@ -103,6 +103,94 @@ func check_earning_goals(ws: Workshop) -> void:
 		check(share > .75 and share < .95,"lot %d earnings goal is %d%% of its shells" % [i + 1, share * 100])
 
 
+## Steers the player along the tunnel with real input until `until` holds.
+func walk(find: Callable, back: bool, until: Callable, seconds: float) -> bool:
+	Input.action_press(&"move_forward")
+	var ok := false
+	for i in int(seconds * 60):
+		var ws: Workshop = find.call()
+		if until.call(ws):
+			ok = true
+			break
+		var throat: Throat = ws.get_node("Takeover").throat
+		if throat:
+			var ahead := clampi(roundi(throat.along / throat._step) + (-3 if throat.way_out or back else 3),0,throat._path.size()-1)
+			var to: Vector3 = throat._path[ahead] - ws.player.global_position
+			if throat.along <= 0. or ahead == 0:
+				to = Vector3(0,0,1 if throat.way_out or back else -1)
+			ws.player.rotation.y = atan2(-to.x,-to.z)
+		await get_tree().physics_frame
+	Input.action_release(&"move_forward")
+	return ok
+
+
+## In at the middle mouth, through the tunnel, and out of the same mouth on the first day.
+func check_loop(ws: Workshop) -> void:
+	var find := func() -> Workshop: return get_tree().current_scene
+	# Four times as fast, in the same steps.
+	Engine.time_scale = 4.
+	Engine.physics_ticks_per_second = 240
+	Engine.max_physics_steps_per_frame = 32
+	ws.use_save = true
+	ws.save_path = "user://loop_test.json"
+	GameState.day = 23
+	GameState.cash = 5000
+	GameState.owned[&"crowbar"] = 1
+	var p := ws.player
+	p.global_position = Vector3(0,.04,-5.)
+	p.camera.rotation = Vector3.ZERO
+	p.rotation = Vector3.ZERO
+	await get_tree().physics_frame
+	var takeover := ws.get_node("Takeover")
+	check(takeover.throat != null and not ws.middle_door.visible,"tunnel behind the mouth")
+	check(await walk(find,false,func(w): return w.get_node("Takeover").throat.along > 9.,8.),"walk into the mouth")
+	check(ws.hud.in_tunnel and not ws.hud.cash_label.visible and takeover.score != null,"credits replace the counters")
+	check(await walk(find,true,func(w): return w.player.global_position.z > -6.,8.),"walk back out before the turn")
+	check(get_tree().current_scene == ws and GameState.day == 23 and not ws.hud.in_tunnel,"turning back changes nothing")
+	p.global_position = Vector3(0,.04,-5.)
+	var last := [Vector3.ZERO,0.]
+	var old := ws.get_instance_id()
+	check(await walk(find,false,func(w):
+		if w.get_instance_id() == old:
+			last[0] = w.player.global_position
+			last[1] = w.player.velocity.length()
+		return w.get_instance_id() != old,40.),"reach the turn")
+	var next: Workshop = get_tree().current_scene
+	check(next.get_instance_id() != old and get_tree().get_nodes_in_group(&"world").size() == 1,"one workshop")
+	takeover = next.get_node("Takeover")
+	p = next.player
+	check(p.global_position.distance_to(last[0]) < .4 and p.velocity.length() > last[1]*.8,"no break in the stride")
+	check(GameState.day == 1 and GameState.cash == 0 and GameState.quota_index == 0 and GameState.fleet.is_empty()
+			and GameState.owned == {&"spanner":1} and GameState.flags.loop == 1,"everything starts over")
+	check(takeover.stage == 0 and takeover.style == 0. and next.cars[1] == null,"clean workshop")
+	for mesh in takeover.get_child(0).get_children():
+		check(not mesh.visible,"no growth left")
+	check(FileAccess.file_exists("user://loop_test.json"),"the new run is saved")
+	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://loop_test.json"))
+	check(saved.day == 1.0 and next.owns_point(Vector3(saved.world.player.pos[0],0,saved.world.player.pos[2])),"saved in the room")
+	# Turning round past the middle only leads back here.
+	var middle: Vector3 = takeover.throat.middle.origin
+	p.global_position = middle - takeover.throat.middle.basis.z*.3 + Vector3.UP*.05
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(get_tree().current_scene == next and takeover.throat.along <= takeover.throat._turn,"the far side leads back")
+	check(await walk(find,true,func(w): return w.get_node("Takeover").throat == null,40.),"out of the same mouth")
+	check(absf(p.global_position.x) < 1.5 and p.global_position.z > -4.7 and p.input_enabled,"standing in the room")
+	check(not next.hud.in_tunnel and is_zero_approx(p.wading),"back to normal")
+	for i in 60*8:
+		await get_tree().physics_frame
+	check(next.middle_door.visible and next.cars[1] != null and takeover.find_child("Throat*",false,false) == null,"the mouth has gone")
+	GameState.start_shift()
+	check(GameState.shift_active and GameState.day == 1,"clock in again")
+	GameState.clock_out()
+	check(get_tree().root.find_child("TunnelScore",false,false) == null,"the music has ended")
+	Engine.time_scale = 1.
+	Engine.physics_ticks_per_second = 60
+	Engine.max_physics_steps_per_frame = 8
+	next.use_save = false
+	GameState.delete_save("user://loop_test.json")
+
+
 func run() -> void:
 	check_cars()
 	GameState.reset()
@@ -169,7 +257,7 @@ func run() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check(not get_tree().paused and ws.player.input_enabled and takeover.passage_open
-			and not GameState.shift_active and not takeover.finale.visible, "last lot opens the passage")
+			and not GameState.shift_active and takeover.throat.along == 0., "last lot opens the passage")
 	check(ws.chute.swallowed,"living intake")
 	var state := ws.get_save_state()
 	var model: StringName = ws.cars[0].def.id
@@ -195,28 +283,7 @@ func run() -> void:
 		p.camera.look_at(pair[1])
 		p._update_target()
 		check(p.get_target() == pair[2],"accessible after takeover " + str(pair[2]))
-	p.global_position = Vector3(0,.04,-5.5)
-	p.camera.rotation = Vector3.ZERO
-	p.rotation = Vector3.ZERO
-	await get_tree().physics_frame
-	Input.action_press(&"move_forward")
-	for i in 50:
-		await get_tree().physics_frame
-		if get_tree().paused:
-			break
-	Input.action_release(&"move_forward")
-	takeover = ws.get_node("Takeover")
-	check(get_tree().paused and takeover.entering and takeover.finale.visible,"walk into the mouth")
-	if takeover.entering:
-		var screen: EndingScreen = takeover.finale
-		screen._next_beat()
-		screen._start_credits()
-		screen._credits.position.y = -10000
-		screen._process(.016)
-		await get_tree().process_frame
-		await get_tree().process_frame
-		check(not get_tree().paused and get_tree().current_scene != null
-				and get_tree().current_scene.scene_file_path == "res://scenes/title.tscn","credits to title")
+	await check_loop(ws)
 	if get_tree().current_scene != null:
 		get_tree().current_scene.queue_free()
 	await get_tree().create_timer(3.).timeout

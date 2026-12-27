@@ -2,6 +2,7 @@ shader_type spatial;
 // One skin for every growth on the building and the cars.
 render_mode cull_disabled;
 #include "res://shaders/flesh_motion.gdshaderinc"
+#define FLESH_CUT parted(p, from_middle(p))
 #include "res://shaders/flesh_skin.gdshaderinc"
 uniform float moves = 1.;
 

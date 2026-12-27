@@ -47,6 +47,8 @@ var _hold_target: Object
 ## The part a chaining tool (rattle gun) is working through.
 var _chain_part: Part
 var _hold_t := 0.0
+## 0 to 1: how far into the flesh the player is. Tools go down, feet drag.
+var wading := 0.0
 var _hold_sound: AudioStreamPlayer3D
 
 
@@ -179,7 +181,7 @@ func _step_up(motion: Vector3) -> void:
 
 
 func carry_speed_factor() -> float:
-	var f := 1.0
+	var f := 1.0 - 0.25 * wading
 	for p in held:
 		match p.def.weight:
 			PartDef.Weight.HEAVY: f = minf(f, 0.45)
@@ -196,7 +198,9 @@ func _update_camera_feel(delta: float) -> void:
 		_step_accum += delta * hspeed
 		if _step_accum > 1.7:
 			_step_accum = 0.0
-			Sfx.play_3d(&"step", global_position, -14.0, 1.0, 0.15)
+			Sfx.play_3d(&"step", global_position, -14.0 - 6.0 * wading, 1.0 - 0.4 * wading, 0.15)
+			if wading > 0.5:
+				Sfx.play_3d(&"chute_swallow", global_position, -21.0, 1.9, 0.25)
 	else:
 		_bob = lerpf(_bob, roundf(_bob / PI) * PI, delta * 6.0)
 	_shake = maxf(_shake - delta * 2.5, 0.0)
@@ -214,7 +218,8 @@ func _update_camera_feel(delta: float) -> void:
 		else:
 			_work_anim = lerpf(_work_anim, 0.0, delta * 8.0)
 		var swing := sin(_work_anim) * amp if not _working.is_empty() else 0.0
-		tool_view.visible = held.is_empty()
+		tool_view.visible = held.is_empty() and wading < 0.95
+		tool_view.position.y = -0.7 * wading * wading
 		if _tool_right:
 			_tool_right.rotation.z = swing
 			_tool_right.position.y = -0.32 + sin(_bob * 2.0) * 0.01

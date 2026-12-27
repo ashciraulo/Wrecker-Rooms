@@ -3,6 +3,16 @@ uniform float swallow;
 uniform float gape;
 uniform float emergence = 1.;
 
+// The middle mouth opens on a tunnel: true where its throat has parted. q is how far out from
+// the middle a point rests, 1 on the lip.
+bool parted(vec3 p, float q) {
+	return abs(p.x) < 3. && p.z < -5.9 && q < .62 * smoothstep(.12, .8, gape);
+}
+
+float from_middle(vec3 p) {
+	return length((p.xy - vec2(0., 2.4)) / vec2(2.02, 1.66));
+}
+
 vec3 flesh_motion(vec3 p, vec3 n, float pulse) {
 	vec3 v = p;
 	float beat = sin(TIME * 2.4 + p.x * .7 + p.y) * .65 + sin(TIME * 4.8 + p.x * 1.4 + p.y * 2.) * .35;

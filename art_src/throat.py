@@ -41,8 +41,7 @@ def depth(v):
 FINE = .02
 _v = np.arange(-2, TURN + SIGHT + 1, FINE)
 _h = heading(_v)
-_x = np.cumsum(-np.sin(_h)) * FINE
-_z = np.cumsum(-np.cos(_h)) * FINE
+_x, _z = (np.concatenate([[0], np.cumsum((g[1:] + g[:-1]) / 2) * FINE]) for g in (-np.sin(_h), -np.cos(_h)))
 _zero = np.searchsorted(_v, 0)
 _x, _z = _x - _x[_zero], _z - _z[_zero] - 8
 
@@ -80,7 +79,8 @@ def bore(v):
         g = np.exp(-((v - at) / .5) ** 2) * k
         wide, tall = wide - .42 * g, tall - .55 * g
     start = np.exp(-(np.maximum(v, 0) / 1.3) ** 2)
-    return wide * (1 - start) + 1.98 * start, tall * (1 - start) + 3.55 * start
+    lip = .4 * step(.35, -.4, v)                   # flares up against the back of the lips
+    return wide * (1 - start) + 1.98 * start + lip, tall * (1 - start) + 3.6 * start + lip
 
 
 def wall(a, v, inset=0.):
@@ -173,12 +173,12 @@ def arches(f):
         if min(abs(v - at) for at, _ in VALVES) > 1.3:
             side = 1 if r.random() < .5 else -1
             reach = r.choice([.95, 1.25, 1.7, 2.35, 2.75])
-            lean, w = r.uniform(-.55, .55), r.uniform(.085, .14)
+            lean, w = r.uniform(-.55, .55), r.uniform(.1, .165)
             aa = np.linspace(-.3, reach, 11)
             path = [wall(a if side > 0 else pi - a, v + lean * (a - .6) + .1 * sin(a * 2.3 + n), 0) for a in aa]
             taper = np.interp(np.linspace(0, 1, 11), [0, .15, .5, .85, 1], [.55, 1, 1.1, .7, .2]) * w
             f.tube(path, taper * 1.5, .22, MUSCLE, .16, n)
-            proud = [wall(a if side > 0 else pi - a, v + lean * (a - .6) + .1 * sin(a * 2.3 + n), .075 * sin(pi * i / 10) ** .5) for i, a in enumerate(aa)]
+            proud = [wall(a if side > 0 else pi - a, v + lean * (a - .6) + .1 * sin(a * 2.3 + n), .115 * sin(pi * i / 10) ** .5) for i, a in enumerate(aa)]
             f.tube(proud[1:-1], taper[1:-1] * .95, .06, BONE, .12, n + 3)
         v += r.choice([.5, .75, 1.3, 1.9, 2.8]) * r.uniform(.85, 1.2)
         n += 1
@@ -271,7 +271,7 @@ def scatter(f, sets):
                 curl = around(t + .6, .5) + (0, .3, 0)
                 path = [b - way * s * 1.5, b + way * s * .7, b + way * s * 2.2 + curl * s * .7, b + way * s * 3.3 + curl * s * 2.2]
                 f.tube([path[0], path[1]], [s * 2, s * 1.1], .12, MUSCLE, .15, i + k)
-                sets['enamel'].talon(path[1:] if False else [path[0] * .4 + path[1] * .6, *path[1:]], s * 1.1, i + k, spacing=.04)
+                sets['enamel'].talon([path[0] * .4 + path[1] * .6, *path[1:]], s * 1.1, i + k, spacing=.04)
         else:
             f.bulb(c, (q * 1.5,) * 3, .16, MUSCLE, .2, i)
             f.carve_ball(c + d * q * 1.35, q, .07, RAW)
@@ -308,9 +308,8 @@ def symmetric(f, grid):
     w = step(-1.2, 1.2, np.arange(n + 1) * f.res)  # .5 at the turn, 1 on the near side
     w = w.reshape(1, 1, -1, *[1] * (grid.ndim - 3))
     a = near * w + far * (1 - w)
-    b = (near * (1 - w) + far * w)[::-1, :, ::-1]
     grid[:, :, k:k + n + 1] = a
-    grid[:, :, k - n:k + 1] = b
+    grid[:, :, k - n:k + 1] = a[::-1, :, ::-1]
 
 
 class Tube(Glb):
@@ -419,6 +418,9 @@ def lips(glb):
         at = lambda q, h: np.array((2.02 * q * cos(t), 2.4 + 1.66 * q * sin(t), -8 + h))
         s = 1 + .5 * sin(i * 2.4)
         growth.talon(f, [at(1.16, .3), at(1.21, .6), at(1.36, .84 + .1 * s), at(1.38 + .02 * s, 1.02 + .2 * s)], .075 * s, i, extras, 8)
+    # The dark behind the lips, wide enough to meet them as they close.
+    extras[8, 'void'] = Soup()
+    extras[8, 'void'].ball((0, 2.4, -7.85), (2.02 * .58, 1.66 * .58, .03), 40)
     F = smin(f.d, R, .1)
     verts, quads = surface(f, F)
     verts, quads, normal, color, uv = finish(f, F, R, R, verts, quads)

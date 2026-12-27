@@ -16,6 +16,8 @@ uniform vec3 shadow_tone = vec3(0.92, 1.0, 0.86);
 uniform vec3 highlight_tone = vec3(1.08, 1.0, 0.8);
 uniform float fringe = 1.0;   // edge colour fringing, in render pixels
 uniform float grain = 0.045;
+// How deep the player is in the tunnel, which looks its worst whatever the workshop does.
+uniform float depth = 0.0;
 
 float bayer4(vec2 p) {
 	ivec2 i = ivec2(mod(p, 4.0));
@@ -31,8 +33,8 @@ float hash(vec2 p) {
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	// Clean and simple at 0, the house look by .35, then harsher.
-	float settled = smoothstep(0.0, 0.35, takeover);
-	float worse = smoothstep(0.35, 1.0, takeover);
+	float settled = smoothstep(0.0, 0.35, max(takeover, depth));
+	float worse = smoothstep(0.35, 1.0, max(takeover, depth));
 	float levels = mix(72.0, color_levels, settled);
 	vec3 low_tone = mix(mix(vec3(0.97, 0.99, 1.0), shadow_tone, settled), vec3(0.98, 0.84, 0.83), worse);
 	vec3 high_tone = mix(mix(vec3(1.02, 1.0, 0.95), highlight_tone, settled), vec3(1.1, 0.95, 0.85), worse);

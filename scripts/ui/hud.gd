@@ -277,10 +277,16 @@ func _refresh_quota() -> void:
 const PanelKit = preload("res://scripts/ui/workshop_panel.gd")
 var _owned_filter: CheckButton
 var _hud_hidden := false
+## Nothing on screen but the view while the player is inside the mouth.
+var in_tunnel := false:
+	set(on):
+		if on != in_tunnel:
+			in_tunnel = on
+			_menu_visibility()
 
 
 func _menu_visibility() -> void:
-	var playing := not shop.visible and not pause.visible
+	var playing := not shop.visible and not pause.visible and not in_tunnel
 	for element in [cash_label, hands_label, shift_label, boosts, prompt, ring]:
 		element.visible = playing
 	quota_label.visible = playing and not _hud_hidden

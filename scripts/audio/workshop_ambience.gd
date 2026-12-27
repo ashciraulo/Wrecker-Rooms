@@ -1,7 +1,7 @@
 class_name WorkshopAmbience
 extends Node3D
 ## The Workshop's soundscape: room tone, a buzz at every fluorescent fixture, wind on the
-## locked roller doors, the radio, distant noises from outside the room, and a tension
+## locked roller doors, the radio, the growths, distant noises from outside the room, and a tension
 ## drone that stays silent until Sfx.tension rises.
 ##
 ## Add it as a child of the Workshop after the room is built; it finds the ceiling lights
@@ -17,6 +17,7 @@ const ROOF := [Vector3(-5, 5.3, -2), Vector3(4, 5.3, 3), Vector3(0, 5.3, -6), Ve
 const EVENT_GAP := Vector2(16.0, 42.0)
 
 var radio: WorkshopRadio
+var growths: GrowthSounds
 var drone: AudioStreamPlayer
 var room_tone: AudioStreamPlayer
 var _next_event := 10.0
@@ -47,6 +48,9 @@ func _ready() -> void:
 	radio.name = "Radio"
 	add_child(radio)
 	radio.global_position = RADIO_POS
+
+	growths = GrowthSounds.new(radio)
+	add_child(growths)
 
 	drone = Sfx.make_loop_2d(&"amb_tension_drone", -80.0)
 	add_child(drone)

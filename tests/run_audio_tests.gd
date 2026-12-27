@@ -16,7 +16,7 @@ func _run() -> void:
 	Prop.muted = true
 	for t in [&"test_manifest_loads", &"test_code_uses_real_ids", &"test_buses", &"test_variants_rotate",
 			&"test_instance_cap", &"test_volume_settings", &"test_mix", &"test_valve_range", &"test_babble", &"test_quota_and_speech",
-			&"test_workshop_ambience", &"test_recorded_line_lookup"]:
+			&"test_workshop_ambience", &"test_growths_under_the_radio", &"test_footsteps_follow_the_growths", &"test_recorded_line_lookup"]:
 		current = t
 		GameState.reset()
 		await call(t)
@@ -192,6 +192,110 @@ func test_workshop_ambience() -> void:
 		p.remove_from_group(&"loose_parts")
 	ws.queue_free()
 	await get_tree().process_frame
+
+
+func _workshop_at(stage: int) -> Workshop:
+	GameState.quota_index = mini(stage * 2, 16)
+	var ws: Workshop = load("res://scenes/main.tscn").instantiate()
+	ws.use_save = false
+	get_tree().root.add_child(ws)
+	get_tree().current_scene = ws
+	GameState.quota_index = mini(stage * 2, 16) # a new game starts from the first lot
+	var takeover := ws.get_node("Takeover")
+	takeover._advance(-1)
+	ws.get_node("Horror").director.auto_scares = false
+	ws.player.set_physics_process(false)
+	var map: GrowthMap
+	for i in 600:
+		await get_tree().process_frame
+		map = ws.get_node("Ambience").growths.map
+		if map and map.is_ready():
+			break
+	check(map != null and map.is_ready() and map.stage == stage, "the growth map catches up with stage %d" % stage)
+	return ws
+
+
+func _close(ws: Workshop) -> void:
+	for p in get_tree().get_nodes_in_group(&"loose_parts"):
+		p.remove_from_group(&"loose_parts")
+	ws.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	GameState.reset()
+
+
+func test_growths_under_the_radio() -> void:
+	for i in 8:
+		check(GrowthSounds.EXPOSED_DB[i + 1] >= GrowthSounds.EXPOSED_DB[i], "silence gives away more at stage %d" % (i + 1))
+		check(GrowthSounds.COVERED_DB[i + 1] > GrowthSounds.COVERED_DB[i], "more gets past the music at stage %d" % (i + 1))
+	for i in 9:
+		check(GrowthSounds.COVERED_DB[i] < GrowthSounds.EXPOSED_DB[i], "the music hides something at stage %d" % i)
+	var bus := AudioServer.get_bus_index(&"Growths")
+	check(AudioServer.get_bus_send(bus) == &"Ambience", "growths follow the Ambience slider")
+	for stage in [0, 8]:
+		var ws := await _workshop_at(stage)
+		var amb: WorkshopAmbience = ws.get_node("Ambience")
+		var growths := amb.growths
+		check(amb.radio.music.attenuation_model == AudioStreamPlayer3D.ATTENUATION_DISABLED and amb.radio.music.max_distance == 0.0,
+			"the music is as loud in every corner")
+		check(growths.wet.playing and growths.gut.playing, "the growths are always making noise")
+		check(is_equal_approx(growths.level, stage), "a loaded game starts at its own stage's loudness")
+		for i in 5:
+			growths._process(1.0)
+		var covered := AudioServer.get_bus_volume_db(bus)
+		check(is_equal_approx(covered, GrowthSounds.COVERED_DB[stage]), "held down while the radio plays")
+		amb.radio.power_off()
+		for i in 5:
+			growths._process(1.0)
+		check(is_equal_approx(AudioServer.get_bus_volume_db(bus), GrowthSounds.EXPOSED_DB[stage]), "they come up when it stops")
+		amb.radio.power_on()
+		for i in 5:
+			growths._process(1.0)
+		check(is_equal_approx(AudioServer.get_bus_volume_db(bus), covered), "and the music covers them again")
+		check(growths.map.spots.is_empty() == (stage == 0), "squelches come from the tissue once there is some")
+		await _close(ws)
+
+
+## Counts which step sounds a footstep adds.
+func _step_ids(pos: Vector3) -> Array:
+	var ids := [&"step", &"step_tacky", &"step_flesh"]
+	var before := ids.map(func(id): return Sfx._live.get(id, 0))
+	Sfx.footstep(pos, -14.0)
+	var out := []
+	for i in 3:
+		if Sfx._live.get(ids[i], 0) > before[i]:
+			out.append(ids[i])
+	return out
+
+
+func test_footsteps_follow_the_growths() -> void:
+	check(GrowthMap.wetness(Vector3.ZERO) == 0.0, "no workshop, no growths")
+	var share := []
+	for stage in [0, 3, 5, 8]:
+		var ws := await _workshop_at(stage)
+		var total := 0.0
+		var wettest := Vector3.ZERO
+		var driest := Vector3.ZERO
+		for x in range(-9, 10):
+			for z in range(-7, 8):
+				var p := Vector3(x, 0, z)
+				total += GrowthMap.wetness(p) / (19 * 15)
+				if GrowthMap.wetness(p) > GrowthMap.wetness(wettest):
+					wettest = p
+				if GrowthMap.wetness(p) < GrowthMap.wetness(driest):
+					driest = p
+		share.append(total)
+		if stage < 8:
+			check(_step_ids(driest) == [&"step"], "bare concrete sounds like concrete at stage %d" % stage)
+		if stage == 3:
+			check(&"step_tacky" in _step_ids(wettest), "the first veins are tacky")
+		elif stage > 3:
+			check(&"step_flesh" in _step_ids(wettest), "the foot sinks in at stage %d" % stage)
+		await get_tree().create_timer(0.9).timeout
+		await _close(ws)
+	print("floor under growths at stages 0, 3, 5, 8: ", share)
+	check(share[0] == 0.0 and share[1] > 0.0 and share[2] > share[1] and share[3] > share[2] and share[3] > 0.6,
+		"growths cover more of the floor as they take over")
 
 
 func test_recorded_line_lookup() -> void:

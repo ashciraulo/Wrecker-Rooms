@@ -290,7 +290,7 @@ func _footsteps_behind() -> bool:
 			var pos: Vector3 = p.global_position + back.normalized() * (3.5 - i * 0.4)
 			# They stop when you turn round.
 			if _view_dot(pos) < 0.3:
-				Sfx.play_3d(&"step", pos, -2.0, 0.8, 0.06))
+				Sfx.footstep(pos, -2.0, 0.8, 0.06))
 	return true
 
 

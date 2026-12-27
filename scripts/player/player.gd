@@ -196,7 +196,7 @@ func _update_camera_feel(delta: float) -> void:
 		_step_accum += delta * hspeed
 		if _step_accum > 1.7:
 			_step_accum = 0.0
-			Sfx.play_3d(&"step", global_position, -14.0, 1.0, 0.15)
+			Sfx.footstep(global_position, -14.0, 1.0, 0.15)
 	else:
 		_bob = lerpf(_bob, roundf(_bob / PI) * PI, delta * 6.0)
 	_shake = maxf(_shake - delta * 2.5, 0.0)

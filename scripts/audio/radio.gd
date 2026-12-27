@@ -1,10 +1,15 @@
 class_name WorkshopRadio
 extends Node3D
 ## The bench radio. Prop's station plays hold music all day, with a little static between
-## tracks and the odd skip. `warp` (0..1) slows and detunes it for later scares.
+## tracks and the odd skip. The music carries to every corner of the workshop at one level,
+## because covering the sound of the growths (GrowthSounds) is what it is for. `warp` (0..1) slows and detunes it for later scares.
 
 const TRACKS: Array[StringName] = [&"hold_music_1", &"hold_music_2", &"hold_music_3"]
 const VOLUME_DB := -9.0
+## The music's level, the same wherever the player stands.
+const MUSIC_DB := -8.0
+## Seconds of static between tracks: long enough to hear what the music was hiding.
+const TRACK_GAP := Vector2(3.0, 6.0)
 ## Average seconds between random skips while a track plays.
 const SKIP_EVERY := 240.0
 
@@ -24,11 +29,12 @@ func _ready() -> void:
 	_rng.randomize()
 	music = AudioStreamPlayer3D.new()
 	music.bus = &"Music"
-	music.volume_db = VOLUME_DB
-	music.unit_size = 2.5
-	music.max_distance = 26.0
-	music.attenuation_filter_db = -14.0
-	music.attenuation_filter_cutoff_hz = 3000.0
+	music.volume_db = MUSIC_DB
+	music.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+	music.max_distance = 0.0
+	music.attenuation_filter_cutoff_hz = 20500.0
+	# Still a little to the side the radio is on.
+	music.panning_strength = 0.35
 	add_child(music)
 	music.finished.connect(_between_tracks)
 	static_noise = Sfx.make_loop_3d(&"amb_radio_static", VOLUME_DB - 6.0, 2.0, 18.0, &"Music")
@@ -44,6 +50,11 @@ func _process(delta: float) -> void:
 	_skip_dip = move_toward(_skip_dip, 0.0, delta * 2.0)
 	var wobble := sin(Time.get_ticks_msec() * 0.0011) * 0.02 * warp
 	music.pitch_scale = maxf(1.0 - 0.18 * warp + wobble - 0.25 * _skip_dip, 0.3)
+
+
+## True while a song is playing, which is when the growths are hard to hear.
+func is_covering() -> bool:
+	return is_on and music.playing
 
 
 ## A quick dropout: a burst of static and the tape-like pitch sag. Ambient scare, tier 1.
@@ -92,4 +103,4 @@ func _between_tracks() -> void:
 		return
 	if static_noise.stream:
 		static_noise.play(_rng.randf_range(0.0, 3.0))
-	get_tree().create_timer(_rng.randf_range(1.2, 2.8)).timeout.connect(_next_track)
+	get_tree().create_timer(_rng.randf_range(TRACK_GAP.x, TRACK_GAP.y)).timeout.connect(_next_track)

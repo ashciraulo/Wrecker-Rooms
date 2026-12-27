@@ -20,6 +20,12 @@ The original title and ending tracks are in `assets/score`. Rebuild with `python
 
 Run `./package.sh` with Godot 4.7.2 Windows templates, zip and unzip installed. Set GODOT to the engine executable if needed. This branch runs the core, single-room progression, workshop horror and audio suites. The other area-specific scenes and tests belong to the original campaign and are inactive in this version. Run tests/workshop_review.tscn in a graphical session to capture four workshop stages in build/.
 
+## Sound and the takeover
+
+The radio's music plays at one level everywhere in the workshop, because it covers the noise of the growths. `scripts/audio/growth_sounds.gd` holds two loudness tables, one with music and one without, for takeover stages 0 to 8. Early growths are only heard when the music stops. From stage 5 they start to come through it. `scripts/world/growth_map.gd` reads the visible growth meshes to find which floor is covered, and `Sfx.footstep` mixes concrete with tacky or fleshy steps to match.
+
+To check the mix, run `godot --headless --audio-driver Dummy res://tests/growth_mix.tscn -- only=LAYER` for `growths`, `music`, `room` and `steps` (about 90 seconds each, and they can run together), then `python3 tools/audio/check_growth_mix.py`.
+
 ### Controls
 
 | Action | Keyboard and mouse | Controller |

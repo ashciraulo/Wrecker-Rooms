@@ -9,6 +9,7 @@ extends Node
 ##   SFX       world sounds, with a little room reverb
 ##   Ambience  room tone, lights, wind, distant noises, the tension drone
 ##   Music     the radio: band-limited and a bit crunchy, like a cheap speaker
+##   Growths   the takeover's wet noises, sent through Ambience. GrowthSounds sets its level
 ##   Voice     Prop's PA: telephone band, overdrive and a big hall
 ##   UI        menus and HUD
 ## Sightings bypass routine work and PA ducking but follow the Effects slider.
@@ -17,7 +18,7 @@ signal volumes_changed
 
 const MANIFEST_PATH := "res://assets/audio/manifest.json"
 const SETTINGS_PATH := "user://audio.cfg"
-const BUSES: Array[StringName] = [&"SFX", &"Ambience", &"Music", &"Voice", &"UI", &"Sightings"]
+const BUSES: Array[StringName] = [&"SFX", &"Ambience", &"Music", &"Voice", &"UI", &"Sightings", &"Growths"]
 ## Most copies of one sound that can play at once; extra requests are dropped.
 const MAX_INSTANCES := 6
 ## Older call sites use these names.
@@ -172,6 +173,17 @@ func play_3d(id: StringName, pos: Vector3, volume_db: float = 0.0, pitch: float 
 	_track(key, p)
 	p.play()
 	return p
+
+
+## A footstep that sounds like what is underfoot: concrete, growth, or some of each. The first
+## veins are tacky. Later the whole foot sinks in and the concrete can hardly be heard.
+func footstep(pos: Vector3, volume_db: float, pitch := 1.0, pitch_jitter := 0.08) -> void:
+	var wet := GrowthMap.wetness(pos)
+	var depth := GrowthMap.depth()
+	play_3d(&"step", pos, volume_db - lerpf(5.0, 16.0, depth) * wet, pitch * (1.0 - 0.12 * wet), pitch_jitter)
+	if wet > 0.08:
+		play_3d(&"step_tacky" if depth < 0.35 else &"step_flesh", pos,
+			volume_db + lerpf(-10.0, 0.0, wet) + lerpf(0.0, 4.0, depth), pitch * lerpf(1.08, 0.88, depth), pitch_jitter)
 
 
 func play_2d(id: StringName, volume_db: float = 0.0, pitch: float = 1.0, bus: StringName = &"") -> AudioStreamPlayer:
@@ -333,7 +345,7 @@ func _setup_buses() -> void:
 		AudioServer.add_bus()
 		var idx := AudioServer.bus_count - 1
 		AudioServer.set_bus_name(idx, bus)
-		AudioServer.set_bus_send(idx, &"Master")
+		AudioServer.set_bus_send(idx, &"Ambience" if bus == &"Growths" else &"Master")
 	# The Workshop is a big, hard room: concrete, steel, a high roof.
 	var room := AudioEffectReverb.new()
 	room.room_size = 0.55
@@ -346,6 +358,8 @@ func _setup_buses() -> void:
 	var amb_room := room.duplicate()
 	amb_room.wet = 0.1
 	_add_effect(&"Ambience", amb_room)
+	# Growths start out muffled. GrowthSounds opens this up.
+	_add_effect(&"Growths", AudioEffectLowPassFilter.new())
 	# The radio: a small cone speaker in a plastic box.
 	var r_hp := AudioEffectHighPassFilter.new()
 	r_hp.cutoff_hz = 220.0

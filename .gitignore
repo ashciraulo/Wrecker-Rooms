@@ -7,3 +7,4 @@ build/
 *.p12
 export_credentials.cfg
 __pycache__/
+tools/audio/.source_cache/

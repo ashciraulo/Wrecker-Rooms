@@ -85,6 +85,14 @@ FS = {
     816019: ("qubodup", "FPS Footsteps Loop", "816/816019_71257"),
     835133: ("Autobot8299", "Hydraulics Moving (shorter)", "835/835133_18079032"),
     871231: ("qubodup", "Short Machine Sound 7 (CC0 mix 3)", "871/871231_71257"),
+    # The growths
+    218094: ("danieldouch", "Stomach squelch", "218/218094_1622836"),
+    435896: ("1urker", "squishy_flesh_thingy_seamless.wav", "435/435896_4961063"),
+    487546: ("thepodcastdoctor", "Squishy guts 01.wav", "487/487546_9945386"),
+    523824: ("Garuda1982", "digestion belly stomach sounds", "523/523824_2061858"),
+    593990: ("mincedbeats", "Gel Squelches.wav", "593/593990_723858"),
+    680447: ("rubberduck9999", "slime - squishing sounds", "680/680447_14687392"),
+    834075: ("Federicoy", "Wet-Slimy-Squishy-Goo-Limo-Organs-Blood_footsteps", "834/834075_17362024"),
     879805: ("Qvantor", "Announcement Chime", "879/879805_19512113"),
 }
 
@@ -258,16 +266,17 @@ def level(x, target_db, ceiling_db=-1.0):
 
 # Loudness (active-part RMS, dBFS) of each rendered sound, measured from the synthetic set.
 LEVELS = {
-    "amb_fluoro": -10.9, "amb_radio_static": -22.8, "amb_room_tone": -16.1,
+    "amb_fluoro": -10.9, "amb_growth_gut": -17.0, "amb_growth_wet": -18.0,
+    "amb_radio_static": -22.8, "amb_room_tone": -16.1,
     "amb_tension_drone": -13.4, "amb_wind_doors": -19.2, "bolt_clink": -16.5,
     "bolt_pop": -16.7, "building_creak": -13.5, "car_rise": -14.7, "cash": -14.0,
     "cash_tick": -13.2, "chute_swallow": -11.9, "clang": -15.5, "clock_punch": -16.0,
     "clunk": -14.3, "crush": -10.1, "deny": -8.0, "distant_knock": -13.0,
-    "door_rattle": -15.2, "far_clang": -12.8, "hold_music_1": -13.1, "hold_music_2": -13.0,
+    "door_rattle": -15.2, "far_clang": -12.8, "growth_squelch": -14.0, "hold_music_1": -13.1, "hold_music_2": -13.0,
     "hold_music_3": -12.5, "landing": -13.7, "pa_chime": -12.8, "pa_off": -16.4,
     "pa_on": -16.1, "part_detach": -14.5, "pickup": -14.0, "pipe_tick": -14.8,
     "purchase": -14.5, "quota_jingle": -14.1, "radio_skip": -12.0, "ratchet_click": -14.1,
-    "scrap_charge": -9.3, "spanner_turn": -14.5, "step": -14.0, "terminal_beep": -8.0,
+    "scrap_charge": -9.3, "spanner_turn": -14.5, "step": -14.0, "step_flesh": -14.0, "step_tacky": -16.0, "terminal_beep": -8.0,
     "throw": -12.7, "thump": -13.0, "ui_click": -14.3,
 }
 
@@ -314,6 +323,15 @@ SPEC = {
     "throw": ("sfx", False, False, files("rpg", ["swing.wav", "swing2.wav", "swing3.wav"])),
     "step": ("sfx", False, False, hits("fs:816019", [0, 1, 2, 3, 4, 5, 6, 7], 0.24, gap=0.2)),
     "landing": ("sfx", False, False, [dict(src="fs:172960")]),
+    # On the growths: a sticky sole on the first veins, then the whole foot sinking in.
+    "step_tacky": ("sfx", False, False, [dict(src="fs:834075", start=t, end=t + 0.42, hp=150, lp=7000)
+                                         for t in (1.38, 4.12, 5.07, 7.68, 10.45, 11.31)]),
+    "step_flesh": ("sfx", False, False, [dict(src="fs:834075", start=t, end=t + 0.45, hp=100, lp=5500, pitch=0.75,
+                                              mix=[dict(src="fs:680447", start=s, end=s + n, hp=90, lp=3500,
+                                                        offset=0.03, gain=0)])
+                                         for t, s, n in ((0.51, 104.69, 0.24), (3.32, 111.14, 0.3),
+                                                         (6.85, 127.11, 0.3), (8.56, 131.77, 0.34),
+                                                         (12.23, 137.84, 0.24), (13.15, 54.50, 0.38))]),
     # The Chute, the crusher and the bays
     "chute_swallow": ("sfx", False, False, [dict(src="fs:378670", start=0.1, end=1.6),
                                             dict(src="fs:378670", start=1.5, end=3.0),
@@ -366,6 +384,15 @@ SPEC = {
     "amb_fluoro": ("amb", True, True, [dict(src="fs:119910", start=2.0, end=14.0)]),
     "amb_wind_doors": ("amb", True, True, [dict(src="fs:397091", start=2.0, end=32.0, lp=3000)]),
     "amb_tension_drone": ("amb", True, True, [dict(src="fs:467026", start=4.0, end=46.0)]),
+    # The growths themselves
+    "amb_growth_wet": ("amb", True, True, [dict(src="fs:435896", start=0.0, end=30.8, hp=80)]),
+    "amb_growth_gut": ("amb", True, True, [dict(src="fs:523824", start=0.2, end=20.4, hp=60, pitch=0.85)]),
+    "growth_squelch": ("amb", False, False, [
+        dict(src="fs:680447", start=117.65, end=118.3, hp=80), dict(src="fs:680447", start=62.65, end=63.2, hp=80),
+        dict(src="fs:680447", start=69.97, end=70.7, hp=80), dict(src="fs:680447", start=59.65, end=60.9, hp=80, pitch=0.9),
+        dict(src="fs:218094", start=0.9, end=1.6, hp=80), dict(src="fs:218094", start=16.92, end=17.85, hp=60),
+        dict(src="fs:593990", start=7.73, end=8.2, pitch=0.6), dict(src="fs:593990", start=17.96, end=18.4, pitch=0.6),
+        dict(src="fs:487546", start=1.2, end=1.8, hp=80, pitch=0.8), dict(src="fs:487546", start=2.87, end=4.3, hp=80, pitch=0.8)]),
     "amb_radio_static": ("amb", True, True, [dict(src="fs:17804", start=1.0, end=8.5)]),
     # The radio's hold music
     "hold_music_1": ("music", True, False, [dict(src="elevator1")]),

@@ -3,7 +3,8 @@ extends AreaRule
 ## The Workshop's rule: KEEP THE RADIO ON.
 ##
 ## From day 2 the radio cuts out once or twice a shift: a last burst of static, then the
-## room goes quiet apart from footsteps that come closer each time. The player has WINDOW
+## room goes quiet apart from the growths the music was covering, and footsteps that come
+## closer each time. The player has WINDOW
 ## seconds to walk to the bench and switch it back on. If they don't, the lights die and
 ## something is standing right in front of them.
 
@@ -81,8 +82,9 @@ func _process(delta: float) -> void:
 	var urgency := 1.0 - time_left / window
 	Sfx.tension = maxf(Sfx.tension, clampf(urgency * 1.1, 0.0, 1.0))
 	# A swell that is heard anywhere in the room and keeps rising until the radio is back on.
+	# It starts late, so the first thing heard in the silence is the growths.
 	if _swell:
-		_swell.volume_db = lerpf(-26.0, 1.0, pow(urgency, 1.3))
+		_swell.volume_db = lerpf(-45.0, 1.0, pow(urgency, 0.9))
 		_swell.pitch_scale = lerpf(0.85, 1.3, urgency)
 	# Footsteps from somewhere out of sight, closing in, faster near the end.
 	_step_timer -= delta
@@ -102,7 +104,7 @@ func _footstep(urgency: float) -> void:
 		back.y = 0.0
 		behind += back.normalized() * 2.0
 	var pos := _step_from.lerp(behind, clampf(urgency * 1.15, 0.0, 1.0))
-	Sfx.play_3d(&"step", pos, lerpf(2.0, 8.0, urgency), 0.6, 0.05)
+	Sfx.footstep(pos, lerpf(2.0, 8.0, urgency), 0.6, 0.05)
 
 
 ## The outage has to be noticed from anywhere in the room: a loud 2D crackle and a thud
@@ -116,7 +118,7 @@ func _announce_outage() -> void:
 	if director and director.failure_screen:
 		director.failure_screen.caption("The radio has gone quiet.", 4.0)
 	_stop_swell()
-	_swell = HorrorSounds.play_loop_2d(&"dread_swell", -26.0)
+	_swell = HorrorSounds.play_loop_2d(&"dread_swell", -45.0)
 	add_child(_swell)
 
 

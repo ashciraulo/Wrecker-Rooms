@@ -17,7 +17,7 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../assets/takeov
 BLOCK = 4.
 CHUTE = -6.5
 # Fine grids for the places the player studies. The coarse grid leaves these boxes out.
-FINE = {'jaw': ((-10.1, -.1, -8.1), (10.1, 5.1, -6.1)), 'maw': ((-7.9, -.1, 6.), (-5.1, 3.6, 8.1))}
+FINE = {'radio': ((8.7, .7, .9), (10.1, 1.75, 2.35)), 'desk': ((5.8, .7, 6.5), (7.2, 1.85, 8.1)), 'jaw': ((-10.1, -.1, -8.1), (10.1, 5.1, -6.1)), 'maw': ((-7.9, -.1, 6.), (-5.1, 3.6, 8.1))}
 
 # --- Layout -------------------------------------------------------------------------------
 # (centre z, y) of the eyes on each side wall, and the ribs' feet between them.
@@ -27,10 +27,13 @@ MOUTHS = [(-6., 2.42, 1.52, 1.4, 7), (6., 2.38, 1.44, 1.5, 7), (0., 2.4, 2.02, 1
 SACS = [(-8, 5.2, 2.95, 3), (-3.6, 5.4, 3.35, 3), (7.6, -4.4, 3.3, 4), (3, -.4, 3.4, 4),
         (-3, -1.2, 3.1, 5), (7.9, .4, 3.35, 5), (-7.8, .2, 3.15, 6), (3.2, 5.6, 3.3, 6)]
 COLUMNS = [(-8.85, 1.3), (-4.05, 1.5), (.3, .62), (3.95, 1.6), (8.85, 1.4)]
-# Fittings the player has to read or reach on the front wall, the radio bench and the lamps.
-CLEAR = [((-1.5, 2.3, 7.95), (1.38, .98, .5)), ((2.05, 1.4, 7.9), (.62, .66, .5)),
-         ((6.5, 1.25, 7.3), (1.36, .66, .95)), ((9.6, 1.15, 2.5), (1.1, .62, 1.75)),
-         ((6.5, .4, 7.3), (1.36, .6, .95)), ((9.6, .4, 2.5), (1.1, .6, 1.75))]
+# What the player still has to read or press: goals board, time clock, catalogue and radio. Tissue
+# closes right up to each one and leaves a hole that opens towards the room. (centre, half size,
+# direction out of the hole)
+FITTINGS = [((-1.5, 2.3, 7.9), (1.24, .84, .16), (0, 0, -1)), ((1.8, 1.48, 7.85), (.23, .32, .2), (0, 0, -1)),
+            ((6.5, 1.15, 7.32), (.27, .27, .42), (0, .35, -1)), ((9.44, 1.03, 1.6), (.19, .12, .25), (-1, .45, 0))]
+# Workbenches are swallowed whole: (centre, half size, the stage it starts)
+BENCHES = [((9.5, .45, 2.5), (.47, .47, 1.62), 6), ((6.5, .45, 7.5), (1.32, .47, .47), 7), ((-9.5, .45, 3), (.47, .47, 1.52), 6)]
 LAMPS = [(x, z) for x in (-6, 0, 6) for z in (-3, 3.5)]
 
 
@@ -72,6 +75,18 @@ def rib_at(z):
     return np.clip(1 - np.abs((z - a) / (b - a) * 2 - 1), 0, 1)
 
 
+def opening(p, n):
+    """Distance outside the hole round a fitting. It frays, and flares away from the wall."""
+    c, h, out = FITTINGS[n]
+    q = p - np.array(c, np.float32)
+    away = np.maximum(q @ np.array(out, np.float32), 0)
+    size = np.array(h) + np.where(np.array(out) != 0, 1.2 * np.abs(out), 0)
+    middle = np.array(out) * 1.2
+    flat = np.array(out) == 0
+    e = np.abs(q - middle) - size - .3 * away[..., None] * flat
+    return np.sqrt((np.maximum(e, 0) ** 2).sum(-1)) + np.minimum(e.max(-1), 0) - .02 - .045 * noise(p, 3.4, 50 + n) - .02 * noise(p, 8, 60 + n)
+
+
 SEAMS = {}
 
 
@@ -91,10 +106,17 @@ def sheet(f, R, stage):
     roof = {4: -6.3, 5: -2.6, 6: 1.6, 7: 6.4, 8: 12}[stage]
     on_roof = step(.7, -.4, z + wob - roof) * step(1.2, .5, ceiling)
     on_back = {4: 0, 5: 0, 6: 0, 7: step(1.2, 2.4, np.abs(x) + .5 * wob), 8: 1}[stage] * step(1.3, .6, back)
-    hang = {4: 9, 5: 4.35, 6: 3.95, 7: 3.6, 8: 3.42}[stage]
-    arch = hang + .42 * np.abs(np.sin(x * 1.05 + .8 * noise(p, .5, 3))) + .25 * wob
+    hang = {4: 9, 5: 4.35, 6: 3.75, 7: 1.75, 8: -2}[stage]
+    arch = hang + (.42 if stage < 7 else .8) * np.abs(np.sin(x * 1.05 + .8 * noise(p, .5, 3))) + .25 * wob
     on_front = step(-.12, .3, y - arch) * step(1.2, .5, front)
     mask = np.maximum(np.maximum(on_side, on_roof), np.maximum(on_back, on_front))
+    # The benches go under too, from the wall side out.
+    for c, h, start in BENCHES:
+        if stage >= start:
+            close = step(.5, .22, box(x, y, z, c, h))
+            grown = step(.55, -.35, z + wob - reach) if abs(c[0]) > 9 else (step(-.25, .2, wob) if stage == start else 1)
+            mask = np.maximum(mask, close * grown)
+            near = np.where(close > 0, np.minimum(near, np.maximum(box(x, y, z, c, h), 0)), near)
     # Bundles slant between ribs like the muscle of a chest wall, and the sheet sags between them.
     along = np.where(ceiling < side, 10 - np.abs(x), y)
     fibre = np.sin((z * 1.0 + along * 1.35) * 8.2 + 2.6 * noise(p, .9, 4))
@@ -126,6 +148,10 @@ def sheet(f, R, stage):
             hole = step(.42 - .27 * wide, .5 - .2 * wide, strand) * step(.05, .35, wide)
             mask[edge] *= 1 - hole
             thick[edge] += .06 * step(.3, .05, strand) * wide
+    # It gathers in a thick, puckered lip where it closes on something it cannot take.
+    for n in range(len(FITTINGS)):
+        gap = opening(p, n)
+        thick += (.075 + .03 * np.sin(gap * 46)) * step(.42, .1, gap) * step(-.1, .02, gap)
     # Heavy folds and tendons where it hangs over the parts shelf.
     shelf = step(-8.6, -9.1, x) * step(1.1, .3, np.abs(z + 4) - 1.4) * step(3.6, 2.9, y)
     thick += shelf * (.13 * np.abs(np.sin(z * 2.9 + 1.3 * noise(p, .8, 31))) + .12 * noise(p, 1.1, 32) + .06 * noise(p, 2.4, 33))
@@ -154,7 +180,7 @@ def rib_paths(side):
         lean, sway, top = r.uniform(-.13, .13), r.uniform(0, tau), r.uniform(-.25, .2)
         path = []
         for x, y in [(9.72, .32), (9.62, 1.1), (9.55, 2.1), (9.52, 3.1), (9.36, 4.0 + top * .5)]:
-            shift = 0
+            shift = 1.02 * np.exp(-((y - .9) / .85) ** 2) * np.exp(-((z - 1.6) / .5) ** 2) if side > 0 else 0     # round the radio
             for ez, ey in EYES[side]:
                 gap = z - ez
                 pull = 1.02 * np.exp(-((y - ey) / .95) ** 2) * np.exp(-(gap / .8) ** 2)
@@ -249,7 +275,7 @@ def crowns(f, stage, extras):
                 z = {5: -6.6, 6: -2.4, 7: .6, 8: 4.6}[stage] + i * .62 + r.uniform(-.1, .1)
                 x = side * r.uniform(9.05, 9.35)
                 c = np.array((x, .3, z))
-                if side < 0 and -6.2 < z < -1.8 or any(np.all(np.abs(c - b) < np.array(h) + .35) for b, h in CLEAR) or 1.2 < z < 4.7:
+                if side < 0 and -6.2 < z < -1.8 or any(opening(c[None], i)[0] < .3 for i in range(len(FITTINGS))) or 1.2 < z < 4.7:
                     continue
                 s = r.uniform(.7, 1.25)
                 talon(f, [(x + side * .1, -.05, z), (x, .16, z), (x - side * .06, .16 + .24 * s, z + .03), (x - side * .24 * s, .16 + .46 * s, z + .08)], .085 * s, i + side, extras, stage)
@@ -442,10 +468,30 @@ def columns(f, stage):
             for t in (-1, 1):
                 x0 = path[1][0]
                 f.tube([(x0, .28, 7.72), (x0 + t * .12, .09, 7.4), (x0 + t * r.uniform(.2, .42), .015, r.uniform(6.75, 7.1))], [w * .9, w * .62, .02], .13, MUSCLE, .2, k + t)
+        if stage == 8:
+            # Once the sheet has closed, the oldest cords stand proud of it like roots, one of them ossified.
+            for k in range(3):
+                x = cx + (k - 1) * width * .3
+                sway = [r.uniform(-.16, .16) for _ in range(4)]
+                path = [(x * 1. + (x - cx) * .9, .03, 7.2), (x + sway[0], .7, 7.6), (x + sway[1], 1.7, 7.64), (x + sway[2], 2.8, 7.62), (x + sway[3], 3.8, 7.52), (x + (x - cx), 4.75, 7.15)]
+                path = [(np.clip(q[0], -9.8, 9.8), q[1], q[2]) for q in path]
+                f.tube(path, [.13, .1, .075, .08, .1, .17], .13, FAT if k == 1 else MUSCLE, .25, k + n * 7)
+                if k == 1:
+                    f.tube([path[1]] + [(a, b, c - .07) for a, b, c in path[2:4]] + [path[4]], [.02, .075, .08, .02], .06, BONE, .12, n)
         if stage == 7:
             for i in range(9):
                 q = r.uniform(.05, .13)
                 f.bulb((cx + r.uniform(-.45, .45) * width, r.uniform(.6, 3.2), 7.7), (q, q * 1.2, q * .8), .1, FAT if i % 2 else RAW, .2, i)
+
+
+def grip(f):
+    """Cords lie over the corners of the radio, but keep off its face. The kettle and mugs are lumps now."""
+    f.bulb((9.5, 1.08, 3.1), (.17, .2, .19), .12, MUSCLE, .2, 3)
+    for i in range(3):
+        f.bulb((9.6, 1.0, 2.4 + i * .15), (.09, .13, .085), .06, FAT if i == 1 else MUSCLE, .15, i)
+    for path, w in [([(9.72, .98, 2.02), (9.63, 1.12, 1.93), (9.5, 1.17, 1.8), (9.36, 1.13, 1.79), (9.3, .98, 1.86), (9.2, .9, 1.96)], .042),
+                    ([(9.75, 1.0, 1.22), (9.64, 1.13, 1.32), (9.55, 1.165, 1.42), (9.6, 1.16, 1.6), (9.74, 1.1, 1.7)], .036)]:
+        f.tube(path, [w * 1.7, w * 1.2, w, w * .9, w * 1.1, w * 1.8][:len(path)], .05, MUSCLE, .15, w * 99)
 
 
 def eyes(f, stage, extras):
@@ -477,10 +523,14 @@ def scatter():
     r = np.random.default_rng(77)
     ribs = {s: np.concatenate([spline(p, .1)[0] for _, p in rib_paths(s)]) for s in (-1, 1)}
     out = []
-    for n in range(9000):
-        face = r.choice(4, p=[.36, .36, .2, .08])
+    for n in range(13000):
+        # The walls first, then the front wall and the benches, which close up last.
+        late = n >= 9000 or len(out) >= 210
+        face = r.choice([1, 4], p=[.2, .8]) if late else r.choice(4, p=[.36, .36, .2, .08])
         kind = 'horns' if r.random() < .07 else 'blister'
         q = .11 + .24 * r.random() ** 2.4 if kind == 'blister' else r.uniform(.1, .16)
+        if late and len(out) >= 265:
+            break
         if face < 2:
             side = (-1, 1)[face]
             z, y = r.uniform(-7.4, 7.4), r.uniform(.55, 4.0)
@@ -495,6 +545,11 @@ def scatter():
             if not clear_of_lamps(c[0], c[2], q * 1.4 + .15) or min(np.hypot(c[0] - k[0], c[2] - k[1]) for k in SACS) < .7:
                 continue
             z = c[2]
+        elif face == 4:
+            c, d = np.array((r.uniform(-4.8, 9.3), r.uniform(.4, 4.0), 8.)), (0, 0, -1)
+            z = 9
+            if any(abs(c[0] - cx) < w * .5 + q for cx, w in COLUMNS):
+                continue
         else:
             c, d = np.array((r.uniform(-9.3, 9.3), r.uniform(.4, 4.3), -8.)), (0, 0, 1)
             if min(np.hypot((c[0] - m[0]) / m[2], (c[1] - m[1]) / m[3]) for m in MOUTHS) < 1.75:
@@ -502,14 +557,15 @@ def scatter():
             z = 9
         if abs(z + 6.1) < q * 2:        # the seam between the coarse and fine grids
             continue
-        born = 7 if face == 3 else 4 if z < -5.6 and face < 2 else 5 if z < -2.4 else 6 if z < 1.6 else 7 if z < 5.4 else 8
-        if any(np.all(np.abs(c - b) < np.array(h) + q + .25) for b, h in CLEAR):
+        born = 8 if face == 4 or late and z < 4.4 else 7 if face == 3 else 4 if z < -5.6 and face < 2 else 5 if z < -2.4 else 6 if z < 1.6 else 7 if z < 5.4 else 8
+        if any(opening(np.array([c + np.array(d) * k]), i)[0] < q * 1.5 + .06 for i in range(len(FITTINGS)) for k in (.1, .5)):
+            continue
+        tight = [FINE[k] for k in ('radio', 'desk')]
+        if any(np.all(c > np.array(a) - q * 1.6 - .1) and np.all(c < np.array(b) + q * 1.6 + .1) for a, b in tight):
             continue
         if any(np.linalg.norm(c - o[1]) < (q * 1.4 + o[3] * 1.4) * (1 if kind == 'blister' else 3.4) for o in out):
             continue
         out.append((kind, c, np.array(d, float), q, born))
-        if len(out) >= 210:
-            break
     return out
 
 
@@ -768,7 +824,7 @@ def carpet(glb, name, to_room, normal, U, V, d, rad, skip=3):
         dome = np.maximum(dome, np.maximum(.42 * q * np.sqrt(np.clip(1 - e * e, 0, 1)), .2 * q * np.exp(-((e - 1.35) / .22) ** 2)))
     base = .1 * noise(G, 2.6, 24) + .06 * noise(G, 7., 25)
     flank = np.exp(-np.maximum(d, 0) / .07) * rad * .75
-    for stage, front in {5: 1.0, 6: 2.1, 7: 3.7, 8: 6.6}.items():
+    for stage, front in {5: 1.0, 6: 2.1, 7: 3.7, 8: 9.}.items():
         q = front - spread
         H = np.where(q > 0, .024 + .13 * base + .026 * np.exp(-((q - .11) / .1) ** 2) + flank, 0) * np.clip(q / .07, 0, 1) - .006
         window = step(.16, .3, seam) * step(1.5, .5, q) * step(-.2, .1, q) if stage < 8 else 0
@@ -835,8 +891,11 @@ def region(job):
         # Blisters and horns need the finished surface under them.
         for s in range(4, stage + 1):
             details(g, s, extras if s == stage else None)
-        for c, h in CLEAR:
-            g.carve_box(c, h, .18)
+        for n, (c, h, way) in enumerate(FITTINGS):
+            c, h, way = np.array(c), np.array(h) + .75, np.array(way)
+            g.carve(c - h + np.minimum(way, 0), c + h + np.maximum(way, 0), lambda X, Y, Z: opening(np.stack(np.broadcast_arrays(X, Y, Z), -1), n), .07)
+        if stage >= 7:
+            grip(g)
         for x, z in LAMPS:
             g.carve_box((x, 4.4, z), (.2, .42, 1.36), .16)
         F = smin(g.d, R, .17)

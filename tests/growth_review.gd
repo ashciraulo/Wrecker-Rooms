@@ -8,6 +8,9 @@ const VIEWS := {
 	"chute": [Vector3(-6.2, 1.68, 4.3), Vector3(-6.5, 1.7, 8)], "mouth": [Vector3(-1, 1.68, -4.6), Vector3(-4.2, 2.3, -8)],
 	"centre": [Vector3(0, 1.68, -3.6), Vector3(0, 2.2, -8)], "sac": [Vector3(-5, 1.6, 3.4), Vector3(-8, 3.2, 5.2)],
 	"floor": [Vector3(4.5, 1.68, 6), Vector3(0, 0, 0)], "car": [Vector3(-3.2, 1.6, .9), Vector3(-6, .7, -2.9)],
+	"radio": [Vector3(7.7, 1.6, 2.1), Vector3(9.6, 1.1, 1.75)], "bench": [Vector3(5.6, 1.68, 2.6), Vector3(9.6, 1.2, 2.5)],
+	"board": [Vector3(.6, 1.68, 4.4), Vector3(.2, 1.7, 8)], "shop": [Vector3(6.1, 1.68, 5.2), Vector3(6.5, 1.1, 7.6)],
+	"clock": [Vector3(1.7, 1.6, 6.5), Vector3(1.85, 1.45, 8)],
 	"carside": [Vector3(-3.3, 1.5, -3), Vector3(-6, .7, -3)], "bonnet": [Vector3(-6, 1.8, -7), Vector3(-6, .6, -3)],
 }
 

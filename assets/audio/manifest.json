@@ -104,6 +104,11 @@
 		"res://assets/audio/amb/growth_squelch_9.wav",
 		"res://assets/audio/amb/growth_squelch_10.wav"
 	],
+	"gullet_bite": [
+		"res://assets/audio/sfx/gullet_bite_1.wav",
+		"res://assets/audio/sfx/gullet_bite_2.wav",
+		"res://assets/audio/sfx/gullet_bite_3.wav"
+	],
 	"hold_music_1": [
 		"res://assets/audio/music/hold_music_1.ogg"
 	],

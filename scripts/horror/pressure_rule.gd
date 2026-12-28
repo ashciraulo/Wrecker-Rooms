@@ -244,7 +244,7 @@ func _burst() -> void:
 	v.stop()
 	Sfx.tension = 0.0
 	Sfx.play_3d(&"far_clang", v.global_position, 8.0, 0.5, 0.0)
-	HorrorSounds.play_2d(&"stinger", -2.0)
+	Sfx.play_2d(&"gullet_bite", -2.0, 1.0, &"SFX")
 	var steam := ColorRect.new()
 	steam.color = Color(0.95, 0.95, 0.93, 0.0)
 	steam.set_anchors_preset(Control.PRESET_FULL_RECT)

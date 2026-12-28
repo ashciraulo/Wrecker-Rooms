@@ -456,7 +456,7 @@ func _charge(delta: float) -> void:
 	_lurch(step, 1.6, -0.25)
 
 
-## Right on top of you, then nothing: a stinger, a red flash, a jolt. No harm done.
+## Right on top of you, then nothing: a bite, a red flash, a jolt. No harm done.
 func _charge_hit() -> void:
 	var flash := OmniLight3D.new()
 	flash.light_color = Color(1.0, 0.25, 0.12)
@@ -464,7 +464,7 @@ func _charge_hit() -> void:
 	flash.omni_range = 4.0
 	add_child(flash)
 	flash.global_position = figure.global_position + Vector3(0, 2.0, 0) + (_cam_pos() - figure.global_position).normalized() * 0.6
-	HorrorSounds.play_2d(&"stinger", 1.0)
+	Sfx.play_2d(&"gullet_bite", 1.0, 1.0, &"SFX")
 	if player.has_method(&"add_shake"):
 		player.add_shake(0.8)
 	figure.visible = false

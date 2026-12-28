@@ -18,7 +18,7 @@ func _run() -> void:
 	Prop.muted = true
 	gs.autosave_enabled = false
 	for t in [&"test_wrecker_backlog", &"test_fleet", &"test_car_data", &"test_tools", &"test_economy", &"test_quotas",
-			&"test_strip_and_deliver", &"test_dual_tool", &"test_blocked_parts", &"test_chute_catches_parts", &"test_carry_rules", &"test_hold_to_scrap", &"test_repeatable_upgrades", &"test_trolley", &"test_gofer_delivers", &"test_old_save_format", &"test_parts_pop_clear", &"test_shift_cycle", &"test_off_the_clock", &"test_powerups", &"test_failure_reload", &"test_car_shells", &"test_easy_pickups", &"test_no_wobble", &"test_save_roundtrip", &"test_catalogue_tabs", &"test_prop_waits_for_catalogue", &"test_prop_area_lines"]:
+			&"test_strip_and_deliver", &"test_dual_tool", &"test_blocked_parts", &"test_chute_catches_parts", &"test_carry_rules", &"test_hold_to_scrap", &"test_repeatable_upgrades", &"test_trolley", &"test_gofer_delivers", &"test_old_save_format", &"test_parts_pop_clear", &"test_shift_cycle", &"test_off_the_clock", &"test_powerups", &"test_failure_reload", &"test_car_shells", &"test_easy_pickups", &"test_no_wobble", &"test_save_roundtrip", &"test_catalogue_tabs", &"test_summary", &"test_prop_waits_for_catalogue", &"test_prop_area_lines"]:
 		current = t
 		gs.reset()
 		await call(t)
@@ -711,6 +711,37 @@ func test_prop_area_lines() -> void:
 	for u in gs.upgrades:
 		for stale in ["drain grate", "gate in the yard", "near the back. Prop says the building"]:
 			check(not u.description.contains(stale), "%s description isn't stale" % u.id)
+
+
+## The end-of-shift summary stays up until it's closed, and holds the player meanwhile.
+func test_summary() -> void:
+	var ws = await _workshop(true)
+	var hud: Hud = ws.hud
+	gs.quota_index = 3
+	gs.add_cash(1234)
+	gs.clock_out()
+	check(hud.summary_panel.visible and not ws.player.input_enabled and Prop.shopping, "clocking out opens the summary")
+	for i in 12:
+		hud._process(1.0)
+	check(hud.summary_panel.visible, "the summary doesn't time out")
+	var text := func(): return " ".join(hud.summary_rows.find_children("*", "Label", true, false).map(func(l): return l.text))
+	check("$1,234" in text.call() and "Buy the crowbar" in text.call(), "it shows the pay and the goals: %s" % text.call())
+	for action in [&"interact", &"pause"]:
+		var press := InputEventAction.new()
+		press.action = action
+		press.pressed = true
+		hud._unhandled_input(press)
+		check(not hud.summary_panel.visible and ws.player.input_enabled and not Prop.shopping, "%s closes the summary" % action)
+		check(not get_tree().paused, "closing it doesn't pause")
+		gs.start_shift()
+		gs.clock_out()
+		check(hud.summary_panel.visible, "it opens after the next shift")
+	hud.summary_panel.find_children("*", "Button", true, false)[0].pressed.emit()
+	check(not hud.summary_panel.visible, "the button closes it")
+	check(gs.is_wanted(&"crowbar") and not gs.is_wanted(&"ratchet"), "the shop marks what the board asks for")
+	gs.buy(&"crowbar")
+	check(not gs.is_wanted(&"crowbar"), "and stops once it's bought")
+	await _free(ws)
 
 
 func test_fleet() -> void:

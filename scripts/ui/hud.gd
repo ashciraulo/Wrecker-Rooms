@@ -29,8 +29,9 @@ var boosts: Control
 var controls: VBoxContainer
 var settings: VBoxContainer
 var summary_panel: PanelContainer
-var summary_label: Label
-var _summary_time := 0.0
+var summary_day: Label
+var summary_rows: VBoxContainer
+var _summary := {}
 var _blink := 0.0
 
 var _shown_cash := 0.0
@@ -76,17 +77,10 @@ func _ready() -> void:
 	boosts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(boosts)
 	_place(boosts, Vector2(0,1), Rect2(12,-49,80,36))
-	summary_panel = PanelContainer.new()
-	_place(summary_panel, Vector2(0.5, 0.5), Rect2(-160, -120, 320, 100))
-	summary_panel.visible = false
-	summary_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(summary_panel)
-	summary_label = _label(summary_panel, "", 13, PAPER)
-	summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	GameState.clocked_out.connect(_on_clocked_out)
-	GameState.shift_started.connect(func(_d): summary_panel.visible = false)
-	GameState.shift_failed.connect(_on_shift_failed)
+	GameState.shift_started.connect(func(_d): close_summary())
 
+	_build_summary(root)
 	_build_shop(root)
 	_build_pause(root)
 	GameState.cash_changed.connect(func(_c, d): if d > 0: Sfx.play_2d(&"cash_tick", -16.0))
@@ -99,7 +93,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	if shop != null and shop.visible:
+	if (shop != null and shop.visible) or (summary_panel != null and summary_panel.visible):
 		Prop.shopping = false
 
 
@@ -177,30 +171,80 @@ func _update_shift(delta: float) -> void:
 		shift_label.text = "DAY %d   OFF THE CLOCK" % GameState.day
 		shift_label.modulate = Color(0.8, 0.8, 0.75)
 	boosts.queue_redraw()
-	if summary_panel.visible:
-		_summary_time -= delta
-		if _summary_time <= 0.0:
-			summary_panel.visible = false
 
 
-func _on_clocked_out(day: int, summary: Dictionary) -> void:
+# --- End-of-shift summary ---------------------------------------------------------
+
+func _build_summary(root: Control) -> void:
+	summary_panel = PanelContainer.new()
+	PanelKit.mount(summary_panel, preload("res://assets/ui/summary.png"))
+	_place(summary_panel, Vector2(0.5, 0.5), Rect2(-180, -165, 360, 270))
+	summary_panel.visible = false
+	root.add_child(summary_panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	summary_panel.add_child(v)
+	summary_day = PanelKit.plate(v, "SHIFT REPORT")
+	summary_rows = VBoxContainer.new()
+	summary_rows.add_theme_constant_override("separation", 3)
+	summary_rows.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(summary_rows)
+	var close := Button.new()
+	close.text = "Close  [E]"
+	close.custom_minimum_size.x = 112
+	close.size_flags_horizontal = Control.SIZE_SHRINK_END
+	close.pressed.connect(close_summary)
+	v.add_child(close)
+
+
+func _summary_row(text: String, value: String, color := PAPER) -> void:
+	var row := HBoxContainer.new()
+	summary_rows.add_child(row)
+	_label(row, text, 13, color).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(row, value, 13, AMBER)
+
+
+## What the shift made, then what the current lot still wants.
+func _fill_summary() -> void:
+	for row in summary_rows.get_children():
+		summary_rows.remove_child(row)
+		row.queue_free()
+	summary_day.text = "DAY %d" % _summary.day
+	_summary_row("Earned", "$" + GameState._thousands(_summary.earned))
+	_summary_row("Parts in the Chute", str(_summary.delivered))
+	_summary_row("Shells crushed", str(_summary.crushed))
+	if _summary.overtime > 0.5:
+		var o := int(_summary.overtime)
+		_summary_row("Overtime  (unpaid)", "%d:%02d" % [o / 60, o % 60])
+	var q := GameState.current_quota()
+	if q.is_empty():
+		return
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 4
+	summary_rows.add_child(gap)
+	_label(summary_rows, q.title, 11, AMBER)
+	var rule := ColorRect.new()
+	rule.color = Color("63746a")
+	rule.custom_minimum_size.y = 1
+	summary_rows.add_child(rule)
+	for t in q.tasks:
+		_summary_row(GameState.task_label(t), _goal_progress(t), Color("b0bfb5"))
+
+
+func close_summary() -> void:
+	if not summary_panel.visible:
+		return
+	summary_panel.visible = false
+	_leave_panel()
+
+
+func _on_clocked_out(_day: int, summary: Dictionary) -> void:
 	if GameState.all_quotas_done():
 		return
-	var lines := PackedStringArray(["DAY %d DONE" % day,
-		"Earned $%d   Parts in the Chute: %d" % [summary.earned, summary.delivered]])
-	if summary.overtime > 0.5:
-		var o := int(summary.overtime)
-		lines.append("Overtime %d:%02d (unpaid)" % [o / 60, o % 60])
-	lines.append("The catalogue is open. Clock in when you're ready.")
-	summary_label.text = "\n".join(lines)
+	_summary = summary
+	_fill_summary()
 	summary_panel.visible = true
-	_summary_time = 8.0
-
-
-func _on_shift_failed(day: int, reason: String) -> void:
-	summary_label.text = "DAY %d LOST\n%s" % [day, reason]
-	summary_panel.visible = true
-	_summary_time = 999.0
+	_enter_panel()
 
 
 func _process(delta: float) -> void:
@@ -225,16 +269,21 @@ func _unhandled_input(event: InputEvent) -> void:
 			_show_controls(false)
 		elif shop.visible:
 			close_shop()
+		elif summary_panel.visible:
+			close_summary()
 		else:
 			toggle_pause()
 		get_viewport().set_input_as_handled()
 	elif shop.visible and event.is_action_pressed(&"interact"):
 		close_shop()
 		get_viewport().set_input_as_handled()
+	elif summary_panel.visible and event.is_action_pressed(&"interact"):
+		close_summary()
+		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_H:
 		_hud_hidden = not _hud_hidden
 		_menu_visibility()
-	elif event is InputEventMouseButton and event.pressed and not shop.visible and not pause.visible:
+	elif event is InputEventMouseButton and event.pressed and not shop.visible and not summary_panel.visible and not pause.visible:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -260,16 +309,20 @@ func _refresh_quota() -> void:
 		return
 	var lines := PackedStringArray([q.title])
 	for t in q.tasks:
-		var prog := ""
-		var target := GameState.task_target(t)
-		if GameState.is_task_done(t):
-			prog = "   DONE"
-		elif target >= 1000:
-			prog = "   %d%%" % floori(100.0 * GameState.task_progress(t) / target)
-		elif target > 1:
-			prog = "   %d/%d" % [GameState.task_progress(t), target]
-		lines.append(GameState.task_label(t) + prog)
+		var prog := _goal_progress(t)
+		lines.append(GameState.task_label(t) + ("   " + prog if prog else ""))
 	quota_label.text = "\n".join(lines)
+	if summary_panel.visible:  # Gofers can still be finishing their deliveries
+		_fill_summary()
+
+
+func _goal_progress(task: Dictionary) -> String:
+	var target := GameState.task_target(task)
+	if GameState.is_task_done(task):
+		return "DONE"
+	if target >= 1000:
+		return "%d%%" % floori(100.0 * GameState.task_progress(task) / target)
+	return "%d/%d" % [GameState.task_progress(task), target] if target > 1 else ""
 
 
 # --- Shop -----------------------------------------------------------------------
@@ -286,7 +339,7 @@ var in_tunnel := false:
 
 
 func _menu_visibility() -> void:
-	var playing := not shop.visible and not pause.visible and not in_tunnel
+	var playing := not shop.visible and not summary_panel.visible and not pause.visible and not in_tunnel
 	for element in [cash_label, hands_label, shift_label, boosts, prompt, ring]:
 		element.visible = playing
 	quota_label.visible = playing and not _hud_hidden
@@ -432,7 +485,12 @@ func _shop_row(item: Resource) -> HBoxContainer:
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(info)
-	var title := _label(info, item.display_name, 13, PAPER)
+	var name_line := HBoxContainer.new()
+	name_line.add_theme_constant_override("separation", 10)
+	info.add_child(name_line)
+	var title := _label(name_line, item.display_name, 13, PAPER)
+	if GameState.is_wanted(item.id):
+		_label(name_line, "ON THE BOARD", 11, AMBER).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title.set_meta(&"base", item.display_name)
 	var d := _label(info, item.description, 11, Color("b0bfb5"))
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -471,7 +529,7 @@ func _refresh_shop_buttons() -> void:
 	for row in shop_rows():
 		var b: Button = row.get_child(1)
 		var id: StringName = b.get_meta(&"item")
-		var title: Label = row.get_child(0).get_child(0)
+		var title: Label = row.get_child(0).get_child(0).get_child(0)
 		var max_lv := GameState.max_level(id)
 		if max_lv > 1:
 			title.text = "%s  (%d/%d)" % [title.get_meta(&"base"), GameState.active_fleet_size() if id == &"gofer" else GameState.level(id), max_lv]
@@ -485,20 +543,30 @@ func _refresh_shop_buttons() -> void:
 
 
 func open_shop() -> void:
-	shop.visible = true
 	summary_panel.visible = false
+	shop.visible = true
+	_rebuild_shop()
+	_enter_panel()
+
+
+func close_shop() -> void:
+	shop.visible = false
+	_leave_panel()
+	shop_closed.emit()
+
+
+## Hands the mouse and Prop's captions over to a panel, and stops the player.
+func _enter_panel() -> void:
 	subtitle_panel.offset_top = -88
 	subtitle_panel.offset_bottom = -12
 	Prop.shopping = true
-	_rebuild_shop()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_menu_visibility()
 	if player:
 		player.input_enabled = false
 
 
-func close_shop() -> void:
-	shop.visible = false
+func _leave_panel() -> void:
 	subtitle_panel.offset_top = -121
 	subtitle_panel.offset_bottom = -41
 	_menu_visibility()
@@ -506,7 +574,6 @@ func close_shop() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if player:
 		player.input_enabled = true
-	shop_closed.emit()
 
 
 # --- Pause --------------------------------------------------------------------------

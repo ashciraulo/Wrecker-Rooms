@@ -6,7 +6,7 @@
 script = ExtResource("1_up")
 id = &"crowbar"
 display_name = "Crowbar"
-price = 1000
+price = 400
 description = "Pries loose glued trim."
 max_level = 1
 price_growth = 1.0

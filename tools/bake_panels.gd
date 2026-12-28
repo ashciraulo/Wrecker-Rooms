@@ -11,6 +11,7 @@ func _initialize() -> void:
 	grime.fractal_octaves = 5
 	bake("counter",560,373)
 	bake("pause",320,362)
+	bake("summary",360,270)
 	quit()
 
 

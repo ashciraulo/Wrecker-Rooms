@@ -75,6 +75,27 @@ func check_gullet() -> void:
 		host.free()
 
 
+## The growths close in round what the player uses, but never over it or in front of it.
+func check_fittings(ws: Workshop) -> void:
+	await get_tree().physics_frame
+	var space := ws.get_world_3d().direct_space_state
+	# [name, a point on its face, an eye in front of it]
+	for f in [["QuotaBoard",Vector3(-1.5,2.3,7.9),Vector3(-1.4,1.65,6.4)],["TimeClock",Vector3(1.8,1.5,7.72),Vector3(1.9,1.65,6.4)],
+			["ShopTerminal",Vector3(6.5,1.15,7.2),Vector3(6.4,1.65,5.9)],["Radio",Vector3(9.37,1.03,1.6),Vector3(8.1,1.65,1.7)]]:
+		var way: Vector3 = (f[1]-f[2]).normalized()
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(f[2],f[1]+way*.1,Greybox.LAYER_WORLD))
+		check(not hit.is_empty() and hit.collider.has_meta(&"interact_target"),"%s can be reached (hit %s)" % [f[0],hit.get("collider")])
+		var covered := 0
+		for mesh: MeshInstance3D in ws.get_node("Takeover").get_child(0).get_children():
+			if not mesh.visible or not mesh.get_aabb().grow(.1).intersects_segment(f[2],f[1]):
+				continue
+			var tris := mesh.mesh.get_faces()
+			for i in range(0,tris.size(),3):
+				if Geometry3D.segment_intersects_triangle(f[2],f[1]-way*.03,tris[i],tris[i+1],tris[i+2]) != null:
+					covered += 1
+		check(covered == 0,"%s is not grown over" % f[0])
+
+
 ## Working only two bays still brings up every model in the intake, in turn.
 func check_intake(ws: Workshop) -> void:
 	GameState.quota_index = 8
@@ -281,6 +302,7 @@ func run() -> void:
 		car.queue_free()
 	ws._restore_world(state)
 	check(ws.cars[0].def.id == model and ws.get_node("Takeover").stage == 8,"restores cars and takeover")
+	await check_fittings(ws)
 	await get_tree().physics_frame
 	var p := ws.player
 	var radio: RadioRule = ws.get_node("Horror").radio_rule

@@ -101,9 +101,14 @@ func _advance(completed: int) -> void:
 			var z := -6.0 + (wave-4)*4.0
 			for side in [-1,1]:
 				if wave == 6 and side == 1:
-					# Keep the bench radio and its switch exposed.
+					# Only as high as the bench, so the radio and its switch stay in reach.
+					_backing(Vector3(10,.45,z), Vector3(2.3,.9,3.9), Vector3.RIGHT*1.2, completed)
 					continue
 				_backing(Vector3(10*side,1.8,z), Vector3(2.3,3.6,3.9), Vector3.RIGHT*side*1.2, completed)
+		if wave == 8:
+			# The front wall, between the things the player still uses.
+			for span in [[-5.3,-2.95],[.0,1.35],[2.75,5.1],[7.95,9.9]]:
+				_backing(Vector3((span[0]+span[1])*.5,2.,8), Vector3(span[1]-span[0],4.,.7), Vector3.BACK*.4, completed)
 		if wave == 7 or wave == 8:
 			for x in ([-6,6] if wave == 7 else [0]):
 				_backing(Vector3(x,2.5,-8), Vector3(5.85,5,3.0), Vector3.FORWARD*1.55, completed)

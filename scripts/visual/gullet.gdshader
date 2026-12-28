@@ -6,6 +6,8 @@ render_mode cull_disabled;
 // How far the person has turned into the Gullet, and what each point of them is: 0 flesh,
 // 1 skin, 2 cloth, 3 hair and leather.
 uniform float change = 1.;
+// The light that clings to its outline as the change goes on.
+uniform vec3 glow : source_color = vec3(0.);
 varying float kind;
 #define WORN
 #include "res://shaders/flesh_skin.gdshaderinc"

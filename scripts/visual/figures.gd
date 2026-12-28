@@ -18,6 +18,7 @@ static func overtime(host: Node3D, stage := 0) -> Skeleton3D:
 			mat.set_shader_parameter("weave", 3.4)
 			mat.set_shader_parameter("lift", 1.1 + .32 * change)
 			mat.set_shader_parameter("change", change)
+			mat.set_shader_parameter("glow", OvertimeFigure.GLOW)
 		else:
 			mat.set_shader_parameter("skinned", true)
 			mat.set_shader_parameter("moves", 0.)

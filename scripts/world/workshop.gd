@@ -763,11 +763,7 @@ func _build_props() -> void:
 	shop_terminal.rotation.y = PI
 	# Right wall bench: radio, kettle, mugs, calendar.
 	_bench(Vector3(W - 0.5, 0.45, 2.5), Vector3(0.9, 0.9, 3.2))
-	var bakelite := Art.paint(Color(0.32, 0.2, 0.12), "painted_metal", 6.0)
-	Art.box(self, Vector3(W - 0.5, 1.02, 1.6), Vector3(0.25, 0.22, 0.45), bakelite)  # radio
-	Art.box(self, Vector3(W - 0.37, 1.04, 1.5), Vector3(0.02, 0.12, 0.2), Greybox.mat(Color(0.8, 0.7, 0.45), 0.7, false))
-	Art.cylinder(self, Vector3(W - 0.37, 1.02, 1.74), 0.04, 0.02, Art.surface("plastic_dark"), 8, Vector3(0, 0, PI / 2))
-	Art.cylinder(self, Vector3(W - 0.5, 1.25, 1.6), 0.006, 0.35, Art.surface("steel"), 4, Vector3(0.5, 0, 0))  # aerial
+	_radio(Vector3(W - 0.5, 1.02, 1.6))
 	Art.cylinder(self, Vector3(W - 0.5, 1.03, 3.1), 0.09, 0.24, Greybox.mat(Color(0.88, 0.88, 0.85)), 8, Vector3.ZERO, 0.07)  # kettle
 	Art.box(self, Vector3(W - 0.5, 1.17, 3.1), Vector3(0.06, 0.03, 0.14), Art.surface("plastic_dark"))
 	for i in 3:
@@ -828,6 +824,27 @@ func _build_props() -> void:
 		Art.cylinder(drum, Vector3(0, y, 0), 0.315, 0.04, drum_paint, 12)
 	# A rolling tool chest against the right wall.
 	_tool_chest(Vector3(W - 0.4, 0, -2.6))
+
+
+## The blue radio. Its paint never dirties and always glows a little: once the growths have taken
+## the bench it is the only thing left to find there.
+func _radio(at: Vector3) -> void:
+	var blue := Art.make("painted_metal", Color(0.05, 0.3, 0.95), {"scale": 6.0, "wear": 0.0, "rough": 0.45, "emit": Color(0.01, 0.12, 0.6), "emit_energy": 0.55})
+	var trim := Greybox.mat(Color(0.78, 0.82, 0.86))
+	var dark := Greybox.mat(Color(0.02, 0.04, 0.1))
+	Art.box(self, at, Vector3(0.25, 0.22, 0.45), blue)
+	Art.box(self, at + Vector3(0, 0.115, 0), Vector3(0.2, 0.015, 0.4), blue)
+	for y in [-0.105, 0.1]:
+		Art.box(self, at + Vector3(-0.122, y, 0), Vector3(0.012, 0.012, 0.45), trim)
+	# Speaker cloth behind bars, the lit dial and two knobs.
+	Art.box(self, at + Vector3(-0.126, -0.005, 0.1), Vector3(0.006, 0.16, 0.2), dark)
+	for i in 6:
+		Art.box(self, at + Vector3(-0.131, -0.07 + i * 0.026, 0.1), Vector3(0.008, 0.008, 0.2), blue)
+	Art.box(self, at + Vector3(-0.128, 0.035, -0.11), Vector3(0.01, 0.08, 0.17), Greybox.mat(Color(0.55, 0.85, 1.0), 1.3, false))
+	Art.box(self, at + Vector3(-0.135, 0.035, -0.09), Vector3(0.004, 0.08, 0.006), Greybox.mat(Color(0.8, 0.1, 0.05), 0.6, false))
+	for z in [-0.16, -0.06]:
+		Art.cylinder(self, at + Vector3(-0.135, -0.05, z), 0.025, 0.03, trim, 10, Vector3(0, 0, PI / 2))
+	Art.cylinder(self, at + Vector3(0.05, 0.23, 0), 0.006, 0.35, Art.surface("steel"), 4, Vector3(0.5, 0, 0))  # aerial
 
 
 ## A workbench: wooden top over a steel frame with a lower shelf. Collision is the same box as before.

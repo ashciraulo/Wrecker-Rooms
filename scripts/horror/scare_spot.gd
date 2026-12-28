@@ -66,7 +66,7 @@ static func draw_attention(host: Node3D, eye: Vector3, point: Vector3) -> void:
 	var lamp := OmniLight3D.new()
 	host.add_child(lamp)
 	lamp.global_position = point + away.normalized() * 1.1 + Vector3.UP * 1.65
-	lamp.light_color = Color("b5d6cb")
+	lamp.light_color = OvertimeFigure.glow()
 	lamp.omni_range = 4.0
 	lamp.light_energy = 0
 	Sfx.focus_sighting()

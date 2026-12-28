@@ -177,7 +177,7 @@ func jumpscare(player: Node3D, figure: OvertimeFigure = null) -> void:
 	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
 	figure.appear(player.global_position + fwd * 1.1, player.global_position)
 	var flash := OmniLight3D.new()
-	flash.light_color = Color(1.0, 0.25, 0.12)
+	flash.light_color = OvertimeFigure.GLOW
 	flash.light_energy = 3.0
 	flash.omni_range = 4.0
 	figure.add_child(flash)

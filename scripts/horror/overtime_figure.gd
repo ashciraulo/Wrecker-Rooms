@@ -11,6 +11,8 @@ signal arrived
 const HEIGHT := 2.45
 ## The takeover stage from which it charges: by now nobody would take it for a person.
 const CHARGE_STAGE := 4
+## Its light: a colour from nowhere on earth. Everything that lights the Gullet uses this.
+const GLOW := Color(0.86, 0.05, 1.0)
 const WALK_SPEED := 1.15
 ## Seconds it will stand and wait, in all, for a player blocking its way.
 const PATIENCE := 4.0
@@ -43,9 +45,9 @@ func _ready() -> void:
 	rig = preload("res://scripts/visual/figures.gd").overtime(_body, stage)
 	_eye_light = OmniLight3D.new()
 	_eye_light.position = Vector3(0, 2.25, -0.6)
-	_eye_light.light_color = Color(1.0, 0.3, 0.15)
-	_eye_light.light_energy = 0.22 * change()
-	_eye_light.omni_range = 2.2
+	_eye_light.light_color = GLOW
+	_eye_light.light_energy = 0.6 * change()
+	_eye_light.omni_range = 2.6
 	add_child(_eye_light)
 	# Faces -Z like the player; look_at points it at its target.
 	for m in _body.find_children("*", "MeshInstance3D", true, false):
@@ -59,6 +61,11 @@ func charges() -> bool:
 
 static func charging_begun() -> bool:
 	return Takeover.reached >= CHARGE_STAGE
+
+
+## The light that gives it away. Dull and ordinary round the person, magenta as the change shows.
+static func glow() -> Color:
+	return Color(0.9, 0.8, 0.66).lerp(GLOW, minf(Takeover.reached / float(CHARGE_STAGE), 1.0))
 
 
 ## 0 for the person, 1 for the Gullet.

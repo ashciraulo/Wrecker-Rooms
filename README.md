@@ -10,7 +10,7 @@ The tunnel (`scripts/world/throat.gd`) runs 54 m to a turn. There the player is 
 
 The game's art is made by scripts, so everything in assets/takeover can be rebuilt from the project root:
 
-- `python3 art_src/growth.py`: the room's growths (`anatomy.glb`), about a minute. One fused skin per takeover stage, cut into blocks. Tissue is a smooth-blended distance field (`art_src/flesh.py`), so bone, muscle and membrane flare into each other wherever they meet.
+- `python3 art_src/growth.py`: the room's growths (`anatomy.glb`), about three minutes. `FITTINGS` in it lists what the player still has to reach, and the growths close in round each one. `GROWTH_CACHE` saves the volumes, so delete that file after changing a shape. One fused skin per takeover stage, cut into blocks. Tissue is a smooth-blended distance field (`art_src/flesh.py`), so bone, muscle and membrane flare into each other wherever they meet.
 - `godot --headless res://tools/dump_cars.tscn -- out=/tmp/cars.json`, then `python3 art_src/car_growth.py /tmp/cars.json`: growths on every vehicle, in three thicknesses, cut by the part they grow on.
 - `python3 art_src/throat.py`: the tunnel and the mouth that stands alone on the way out (`throat.glb`), and the path between them (`data/throat.json`). `python3 art_src/throat.py sight` checks how far past the turn a player can see.
 - `python3 art_src/gullet.py`: the tall employee and their change into the Gullet, one model for each takeover stage (pass stage numbers to rebuild only those). They start charging at `OvertimeFigure.CHARGE_STAGE`.

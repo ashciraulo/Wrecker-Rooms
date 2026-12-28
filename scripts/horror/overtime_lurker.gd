@@ -459,7 +459,7 @@ func _charge(delta: float) -> void:
 ## Right on top of you, then nothing: a bite, a red flash, a jolt. No harm done.
 func _charge_hit() -> void:
 	var flash := OmniLight3D.new()
-	flash.light_color = Color(1.0, 0.25, 0.12)
+	flash.light_color = OvertimeFigure.GLOW
 	flash.light_energy = 3.0
 	flash.omni_range = 4.0
 	add_child(flash)

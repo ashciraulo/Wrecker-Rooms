@@ -151,4 +151,7 @@ void fragment() {
 	AO_LIGHT_AFFECT = .5;
 	// A little light carries through thin membrane, and flares when the building swallows.
 	EMISSION = col * (.05 + .13 * film + .12 * dome + .22 * swallow) * (.85 + .15 * sin(TIME * 2.7 + PHASE)) + vec3(.13, .035, .045) * sheen * cavity;
+#ifdef WORN
+	EMISSION += glow * pow(1. - clamp(dot(NORMAL, VIEW), 0., 1.), 2.2) * smoothstep(.2, 1., change) * (.55 + .2 * sin(TIME * 1.9 + p.y * 3.)) * (1. - .7 * worn);
+#endif
 }

@@ -321,7 +321,7 @@ func test_overtime_catches_player() -> void:
 
 
 func test_generated_sounds() -> void:
-	for id in [&"car_horn", &"stinger", &"overtime_bell", &"dread_swell"]:
+	for id in [&"car_horn", &"overtime_bell", &"dread_swell"]:
 		var s := HorrorSounds.stream(id)
 		check(s != null and s.get_length() > 0.5, "%s is generated" % id)
 

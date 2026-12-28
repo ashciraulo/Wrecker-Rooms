@@ -176,14 +176,14 @@ func play_3d(id: StringName, pos: Vector3, volume_db: float = 0.0, pitch: float 
 
 
 ## A footstep that sounds like what is underfoot: concrete, growth, or some of each. The first
-## veins are tacky. Later the whole foot sinks in and the concrete can hardly be heard.
+## veins are tacky. Later the whole foot sinks in. Never louder than a step on concrete: it is heard all day.
 func footstep(pos: Vector3, volume_db: float, pitch := 1.0, pitch_jitter := 0.08) -> void:
 	var wet := GrowthMap.wetness(pos)
 	var depth := GrowthMap.depth(pos)
-	play_3d(&"step", pos, volume_db - lerpf(5.0, 16.0, depth) * wet, pitch * (1.0 - 0.12 * wet), pitch_jitter)
+	play_3d(&"step", pos, volume_db - lerpf(4.0, 9.0, depth) * wet, pitch * (1.0 - 0.12 * wet), pitch_jitter)
 	if wet > 0.08:
 		play_3d(&"step_tacky" if depth < 0.35 else &"step_flesh", pos,
-			volume_db + lerpf(-10.0, 0.0, wet) + lerpf(0.0, 4.0, depth), pitch * lerpf(1.08, 0.88, depth), pitch_jitter)
+			volume_db + lerpf(-14.0, -6.0, wet) + lerpf(0.0, 1.5, depth), pitch * lerpf(1.08, 0.88, depth), pitch_jitter)
 
 
 func play_2d(id: StringName, volume_db: float = 0.0, pitch: float = 1.0, bus: StringName = &"") -> AudioStreamPlayer:

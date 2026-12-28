@@ -127,7 +127,7 @@ func _missed() -> void:
 		l.visible = false
 	if player and player.has_method(&"add_shake"):
 		player.add_shake(0.6)
-	HorrorSounds.play_2d(&"stinger", -2.0)
+	Sfx.play_2d(&"gullet_bite", -2.0, 1.0, &"SFX")
 	get_tree().create_timer(1.2).timeout.connect(func():
 		for l in showroom.area_lights():
 			l.visible = true

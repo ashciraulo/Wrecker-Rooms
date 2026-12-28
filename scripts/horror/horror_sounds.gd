@@ -60,7 +60,6 @@ static func stream(id: StringName) -> AudioStream:
 	var data: PackedFloat32Array
 	match id:
 		&"car_horn": data = _horn()
-		&"stinger": data = _stinger()
 		&"overtime_bell": data = _bell()
 		&"dread_swell": data = _swell()
 		&"dial_tone":
@@ -90,27 +89,6 @@ static func _horn() -> PackedFloat32Array:
 		var env := minf(t / 0.02, 1.0) * clampf((1.1 - t) / 0.15, 0.0, 1.0)
 		var a := tanh(4.0 * sin(TAU * 392.0 * t)) + tanh(4.0 * sin(TAU * 494.0 * t))
 		out[i] = a * 0.22 * env
-	return out
-
-
-# A hit for the jumpscare: noise burst, a falling low tone and a screech of detuned partials.
-static func _stinger() -> PackedFloat32Array:
-	var n := int(RATE * 1.6)
-	var out := PackedFloat32Array()
-	out.resize(n)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 13
-	var lp := 0.0
-	for i in n:
-		var t := float(i) / RATE
-		var hit := exp(-t * 7.0)
-		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.25)
-		var low := sin(TAU * (70.0 - 30.0 * t) * t) * exp(-t * 1.6)
-		var screech := 0.0
-		for k in [1.0, 1.059, 1.414, 1.498]:
-			screech += sin(TAU * 880.0 * k * t + sin(t * 37.0 * k) * 2.0)
-		screech *= 0.12 * exp(-t * 2.2)
-		out[i] = clampf(lp * hit * 0.9 + low * 0.7 + screech, -1.0, 1.0) * 0.8
 	return out
 
 

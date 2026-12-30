@@ -182,7 +182,7 @@ func jumpscare(player: Node3D, figure: OvertimeFigure = null) -> void:
 	flash.omni_range = 4.0
 	figure.add_child(flash)
 	flash.position = Vector3(0, 2.0, -0.8)
-	HorrorSounds.play_2d(&"stinger", 3.0)
+	Sfx.play_2d(&"gullet_bite", 3.0, 1.0, &"SFX")
 	if player.has_method(&"add_shake"):
 		player.add_shake(1.0)
 	var tw := flash.create_tween()

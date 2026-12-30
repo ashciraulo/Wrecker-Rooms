@@ -42,6 +42,8 @@ Built by `tools/audio/source_audio.py`: each recording was trimmed or sliced, co
 - "fm flip.wav" by cognito perceptu, <https://freesound.org/people/cognito%20perceptu/sounds/33685/>, CC0 1.0. Used for: radio_skip.
 - "HeavyObjectsFalling.wav" by wilhellboy, <https://freesound.org/people/wilhellboy/sounds/351374/>, CC0 1.0. Used for: thump.
 - "Rattling door" by alegemaate, <https://freesound.org/people/alegemaate/sounds/364682/>, CC0 1.0. Used for: door_rattle.
+- "heavy_swallow.wav" by Mikes-MultiMedia, <https://freesound.org/people/Mikes-MultiMedia/sounds/368711/>, CC0 1.0. Used for: gullet_bite.
+- "Pug Dog Grunts, Breaths, Snarls" by EpicWizard, <https://freesound.org/people/EpicWizard/sounds/377001/>, CC0 1.0. Used for: gullet_bite.
 - "Falling scrap metal" by 13FPanská_Tolar_David, <https://freesound.org/people/13FPansk%C3%A1_Tolar_David/sounds/378670/>, CC0 1.0. Used for: chute_swallow.
 - "Soft Tonal Wind_01" by janbezouska, <https://freesound.org/people/janbezouska/sounds/397091/>, CC0 1.0. Used for: amb_wind_doors.
 - "squishy_flesh_thingy_seamless.wav" by 1urker, <https://freesound.org/people/1urker/sounds/435896/>, CC0 1.0. Used for: amb_growth_wet.
@@ -62,7 +64,7 @@ Built by `tools/audio/source_audio.py`: each recording was trimmed or sliced, co
 - "Bolt-Russel4.wav" by kendel, <https://freesound.org/people/kendel/sounds/624287/>, CC0 1.0. Used for: bolt_clink.
 - "Bolt-Russel3.wav" by kendel, <https://freesound.org/people/kendel/sounds/624288/>, CC0 1.0. Used for: bolt_clink.
 - "Heavy Metal Thud on Ground" by 7of9Designs, <https://freesound.org/people/7of9Designs/sounds/640204/>, CC0 1.0. Used for: thump.
-- "slime - squishing sounds" by rubberduck9999, <https://freesound.org/people/rubberduck9999/sounds/680447/>, CC0 1.0. Used for: growth_squelch, step_flesh.
+- "slime - squishing sounds" by rubberduck9999, <https://freesound.org/people/rubberduck9999/sounds/680447/>, CC0 1.0. Used for: growth_squelch, gullet_bite, step_flesh.
 - "double boiler_ticking loop.wav" by BeroundSound, <https://freesound.org/people/BeroundSound/sounds/693974/>, CC0 1.0. Used for: pipe_tick.
 - "metalClunk.wav" by spukkin, <https://freesound.org/people/spukkin/sounds/70887/>, CC0 1.0. Used for: clunk.
 - "Creaking-Structure" by kletton97, <https://freesound.org/people/kletton97/sounds/710043/>, CC0 1.0. Used for: building_creak.
@@ -70,6 +72,7 @@ Built by `tools/audio/source_audio.py`: each recording was trimmed or sliced, co
 - "Small Metal or Stone Item" by qubodup, <https://freesound.org/people/qubodup/sounds/743260/>, CC0 1.0. Used for: pickup.
 - "Jingle 4" by ElevatorFan2020, <https://freesound.org/people/ElevatorFan2020/sounds/749215/>, CC0 1.0. Used for: quota_jingle.
 - "FPS Footsteps Loop" by qubodup, <https://freesound.org/people/qubodup/sounds/816019/>, CC0 1.0. Used for: step.
+- "Jaw or teeth bite at air" by Wigglesworth, <https://freesound.org/people/Wigglesworth/sounds/830093/>, CC0 1.0. Used for: gullet_bite.
 - "Wet-Slimy-Squishy-Goo-Limo-Organs-Blood_footsteps" by Federicoy, <https://freesound.org/people/Federicoy/sounds/834075/>, CC0 1.0. Used for: step_flesh, step_tacky.
 - "Hydraulics Moving (shorter)" by Autobot8299, <https://freesound.org/people/Autobot8299/sounds/835133/>, CC0 1.0. Used for: car_rise.
 - "Short Machine Sound 7 (CC0 mix 3)" by qubodup, <https://freesound.org/people/qubodup/sounds/871231/>, CC0 1.0. Used for: scrap_charge.
@@ -102,3 +105,5 @@ Built by `tools/audio/source_audio.py`: each recording was trimmed or sliced, co
 - `swing3.wav` from "RPG Sound Pack" by artisticdude, <https://opengameart.org/content/rpg-sound-pack>, CC0 1.0. Used for: throw.
 
 Still rendered by `tools/audio/render_audio.py`: prop_syllable, sighting_knock, valve_knock.
+
+Made from the hold songs above by `tools/audio/age_music.py`: hold_music_1_age1, hold_music_1_age2, hold_music_1_age3, hold_music_1_age4, hold_music_2_age1, hold_music_2_age2, hold_music_2_age3, hold_music_2_age4, hold_music_3_age1, hold_music_3_age2, hold_music_3_age3, hold_music_3_age4.

@@ -87,6 +87,9 @@ FS = {
     871231: ("qubodup", "Short Machine Sound 7 (CC0 mix 3)", "871/871231_71257"),
     # The growths
     218094: ("danieldouch", "Stomach squelch", "218/218094_1622836"),
+    368711: ("Mikes-MultiMedia", "heavy_swallow.wav", "368/368711_5632532"),
+    377001: ("EpicWizard", "Pug Dog Grunts, Breaths, Snarls", "377/377001_2291325"),
+    830093: ("Wigglesworth", "Jaw or teeth bite at air", "830/830093_6775466"),
     435896: ("1urker", "squishy_flesh_thingy_seamless.wav", "435/435896_4961063"),
     487546: ("thepodcastdoctor", "Squishy guts 01.wav", "487/487546_9945386"),
     523824: ("Garuda1982", "digestion belly stomach sounds", "523/523824_2061858"),
@@ -272,7 +275,7 @@ LEVELS = {
     "bolt_pop": -16.7, "building_creak": -13.5, "car_rise": -14.7, "cash": -14.0,
     "cash_tick": -13.2, "chute_swallow": -11.9, "clang": -15.5, "clock_punch": -16.0,
     "clunk": -14.3, "crush": -10.1, "deny": -8.0, "distant_knock": -13.0,
-    "door_rattle": -15.2, "far_clang": -12.8, "growth_squelch": -14.0, "hold_music_1": -13.1, "hold_music_2": -13.0,
+    "door_rattle": -15.2, "far_clang": -12.8, "gullet_bite": -11.0, "growth_squelch": -14.0, "hold_music_1": -13.1, "hold_music_2": -13.0,
     "hold_music_3": -12.5, "landing": -13.7, "pa_chime": -12.8, "pa_off": -16.4,
     "pa_on": -16.1, "part_detach": -14.5, "pickup": -14.0, "pipe_tick": -14.8,
     "purchase": -14.5, "quota_jingle": -14.1, "radio_skip": -12.0, "ratchet_click": -14.1,
@@ -387,6 +390,13 @@ SPEC = {
     # The growths themselves
     "amb_growth_wet": ("amb", True, True, [dict(src="fs:435896", start=0.0, end=30.8, hp=80)]),
     "amb_growth_gut": ("amb", True, True, [dict(src="fs:523824", start=0.2, end=20.4, hp=60, pitch=0.85)]),
+    # The Gullet reaching you: jaws shut, a snarl right at the ear, and a swallow after it.
+    "gullet_bite": ("sfx", False, False, [
+        dict(src="fs:377001", start=s, end=s + n, hp=60, lp=4000, pitch=p,
+             mix=[dict(src="fs:830093", at=b, len=0.3, gap=0.3, pitch=0.7, gain=0),
+                  dict(src="fs:680447", start=q, end=q + 0.5, hp=60, lp=3500, pitch=0.7, offset=0.02, gain=-3),
+                  dict(src="fs:368711", start=0.2, end=0.7, hp=50, pitch=0.5, offset=n / p - 0.2, gain=-3)])
+        for s, n, p, b, q in ((7.54, 0.75, 0.6, 1, 117.65), (15.33, 0.48, 0.5, 3, 131.77), (11.98, 0.67, 0.55, 5, 70.0))]),
     "growth_squelch": ("amb", False, False, [
         dict(src="fs:680447", start=117.65, end=118.3, hp=80), dict(src="fs:680447", start=62.65, end=63.2, hp=80),
         dict(src="fs:680447", start=69.97, end=70.7, hp=80), dict(src="fs:680447", start=59.65, end=60.9, hp=80, pitch=0.9),
@@ -467,12 +477,14 @@ def write_credits():
     if head in text:
         text = text[: text.index(head)].rstrip() + "\n"
     used_ids = sorted({i for ids in USED.values() for i in ids})
-    synth = sorted(set(manifest) - set(used_ids))
+    aged = sorted(i for i in manifest if "_age" in i)
+    synth = sorted(set(manifest) - set(used_ids) - set(aged))
     text += (f"\n{head}\n\nBuilt by `tools/audio/source_audio.py`: each recording was trimmed or sliced, "
              "converted to 32 kHz mono and levelled. Every source is CC0 (public domain), so credit "
              "is a courtesy, not a requirement.\n\n"
              + "\n".join(credit_lines())
-             + "\n\nStill rendered by `tools/audio/render_audio.py`: " + ", ".join(synth) + ".\n")
+             + "\n\nStill rendered by `tools/audio/render_audio.py`: " + ", ".join(synth) + ".\n"
+             + "\nMade from the hold songs above by `tools/audio/age_music.py`: " + ", ".join(aged) + ".\n")
     open(path, "w").write(text)
 
 

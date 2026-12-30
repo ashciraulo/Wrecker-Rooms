@@ -16,7 +16,7 @@ func _run() -> void:
 	Prop.muted = true
 	for t in [&"test_manifest_loads", &"test_code_uses_real_ids", &"test_buses", &"test_variants_rotate",
 			&"test_instance_cap", &"test_volume_settings", &"test_mix", &"test_valve_range", &"test_babble", &"test_quota_and_speech",
-			&"test_workshop_ambience", &"test_growths_under_the_radio", &"test_footsteps_follow_the_growths", &"test_the_tunnel_takes_over", &"test_recorded_line_lookup"]:
+			&"test_workshop_ambience", &"test_growths_under_the_radio", &"test_footsteps_follow_the_growths", &"test_the_tunnel_takes_over", &"test_the_songs_turn", &"test_recorded_line_lookup"]:
 		current = t
 		GameState.reset()
 		await call(t)
@@ -57,6 +57,8 @@ func test_code_uses_real_ids() -> void:
 	check(found > 20, "found the game's sound calls (%d)" % found)
 	for id in WorkshopRadio.TRACKS:
 		check(Sfx.has_sound(id), "radio track %s exists" % id)
+		for age in range(1, 5):
+			check(Sfx.has_sound(StringName("%s_age%d" % [id, age])), "%s has version %d" % [id, age])
 
 
 func _scripts(dir: String) -> Array[String]:
@@ -266,6 +268,30 @@ func _step_ids(pos: Vector3) -> Array:
 		if Sfx._live.get(ids[i], 0) > before[i]:
 			out.append(ids[i])
 	return out
+
+
+func test_the_songs_turn() -> void:
+	for i in 8:
+		var now: int = WorkshopRadio.AGE[i]
+		var next: int = WorkshopRadio.AGE[i + 1]
+		check(next > now or (next == now and WorkshopRadio.DRAG[i + 1] > WorkshopRadio.DRAG[i]), "stage %d sounds worse than the one before" % (i + 1))
+	var ws := await _workshop_at(6)
+	var radio: WorkshopRadio = ws.get_node("Ambience").radio
+	check(radio.stage == 6 and radio.music.stream == Sfx.stream(StringName("%s_age3" % radio.current_track)), "a loaded game plays its own stage's version")
+	radio.set_stage(0)
+	check(radio.music.stream == Sfx.stream(radio.current_track) and radio.warp == 0.0, "a clean workshop gets the original back")
+	var song := radio.current_track
+	radio.music.play(radio.music.stream.get_length() * 0.5)
+	await get_tree().process_frame
+	radio.set_stage(8, true)
+	check(radio.current_track == song and radio.music.playing and radio.is_covering(), "the same song carries on when a stage arrives")
+	check(radio.music.stream == Sfx.stream(StringName("%s_age4" % song)), "as the last version of itself")
+	radio.power_off()
+	radio.set_stage(4, true)
+	check(not radio.music.playing, "a new stage never switches a dead radio on")
+	radio.power_on()
+	check(radio.music.stream == Sfx.stream(StringName("%s_age2" % radio.current_track)), "and it comes back at the new stage")
+	await _close(ws)
 
 
 func test_the_tunnel_takes_over() -> void:

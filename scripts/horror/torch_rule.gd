@@ -156,7 +156,7 @@ func _taken() -> void:
 		return
 	if "input_enabled" in player:
 		player.input_enabled = false
-	HorrorSounds.play_2d(&"stinger", 3.0)
+	Sfx.play_2d(&"gullet_bite", 3.0, 1.0, &"SFX")
 	if player.has_method(&"add_shake"):
 		player.add_shake(1.0)
 	if not active:

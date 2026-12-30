@@ -104,14 +104,55 @@
 		"res://assets/audio/amb/growth_squelch_9.wav",
 		"res://assets/audio/amb/growth_squelch_10.wav"
 	],
+	"gullet_bite": [
+		"res://assets/audio/sfx/gullet_bite_1.wav",
+		"res://assets/audio/sfx/gullet_bite_2.wav",
+		"res://assets/audio/sfx/gullet_bite_3.wav"
+	],
 	"hold_music_1": [
 		"res://assets/audio/music/hold_music_1.ogg"
+	],
+	"hold_music_1_age1": [
+		"res://assets/audio/music/hold_music_1_age1.ogg"
+	],
+	"hold_music_1_age2": [
+		"res://assets/audio/music/hold_music_1_age2.ogg"
+	],
+	"hold_music_1_age3": [
+		"res://assets/audio/music/hold_music_1_age3.ogg"
+	],
+	"hold_music_1_age4": [
+		"res://assets/audio/music/hold_music_1_age4.ogg"
 	],
 	"hold_music_2": [
 		"res://assets/audio/music/hold_music_2.ogg"
 	],
+	"hold_music_2_age1": [
+		"res://assets/audio/music/hold_music_2_age1.ogg"
+	],
+	"hold_music_2_age2": [
+		"res://assets/audio/music/hold_music_2_age2.ogg"
+	],
+	"hold_music_2_age3": [
+		"res://assets/audio/music/hold_music_2_age3.ogg"
+	],
+	"hold_music_2_age4": [
+		"res://assets/audio/music/hold_music_2_age4.ogg"
+	],
 	"hold_music_3": [
 		"res://assets/audio/music/hold_music_3.ogg"
+	],
+	"hold_music_3_age1": [
+		"res://assets/audio/music/hold_music_3_age1.ogg"
+	],
+	"hold_music_3_age2": [
+		"res://assets/audio/music/hold_music_3_age2.ogg"
+	],
+	"hold_music_3_age3": [
+		"res://assets/audio/music/hold_music_3_age3.ogg"
+	],
+	"hold_music_3_age4": [
+		"res://assets/audio/music/hold_music_3_age4.ogg"
 	],
 	"landing": [
 		"res://assets/audio/sfx/landing.wav"

@@ -138,7 +138,7 @@ func _caption(text: String, seconds: float) -> void:
 
 func _missing() -> void:
 	_finish()
-	HorrorSounds.play_2d(&"stinger", -2.0)
+	Sfx.play_2d(&"gullet_bite", -2.0, 1.0, &"SFX")
 	if player and player.has_method(&"add_shake"):
 		player.add_shake(0.6)
 	break_rule()

@@ -502,6 +502,11 @@ func is_task_done(task: Dictionary) -> bool:
 	return task_progress(task) >= task_target(task)
 
 
+## True while the current lot is waiting for the player to buy this item.
+func is_wanted(id: StringName) -> bool:
+	return current_quota().get("tasks", []).any(func(t): return t.stat == "owned." + id and not is_task_done(t))
+
+
 func _stretch_key(task: Dictionary) -> String:
 	return "stretched.%s.%s" % [task.stat, int(task.target)]
 

@@ -105,3 +105,5 @@ Built by `tools/audio/source_audio.py`: each recording was trimmed or sliced, co
 - `swing3.wav` from "RPG Sound Pack" by artisticdude, <https://opengameart.org/content/rpg-sound-pack>, CC0 1.0. Used for: throw.
 
 Still rendered by `tools/audio/render_audio.py`: prop_syllable, sighting_knock, valve_knock.
+
+Made from the hold songs above by `tools/audio/age_music.py`: hold_music_1_age1, hold_music_1_age2, hold_music_1_age3, hold_music_1_age4, hold_music_2_age1, hold_music_2_age2, hold_music_2_age3, hold_music_2_age4, hold_music_3_age1, hold_music_3_age2, hold_music_3_age3, hold_music_3_age4.

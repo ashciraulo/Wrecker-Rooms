@@ -57,6 +57,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var stage := _stage()
+	if radio:
+		radio.set_stage(stage, level >= 0.0 and stage > level)
 	if level < 0.0 or stage < level:
 		level = stage
 	elif stage > level:

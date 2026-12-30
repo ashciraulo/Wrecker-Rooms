@@ -27,6 +27,8 @@ Run `./package.sh` with Godot 4.7.2 Windows templates, zip and unzip installed. 
 
 The radio's music plays at one level everywhere in the workshop, because it covers the noise of the growths. `scripts/audio/growth_sounds.gd` holds two loudness tables, one with music and one without, for takeover stages 0 to 8. Early growths are only heard when the music stops. From stage 5 they start to come through it. `scripts/world/growth_map.gd` reads the visible growth meshes to find which floor is covered, and `Sfx.footstep` mixes concrete with tacky or fleshy steps to match. In the tunnel the radio fades out and everything counts as flesh.
 
+The songs change too. `tools/audio/age_music.py` renders four older versions of each hold song (worn, minor key, sticking, mostly humming), and `scripts/audio/radio.gd` picks one from the takeover stage. Run it again after changing a song.
+
 To check the mix, run `godot --headless --audio-driver Dummy res://tests/growth_mix.tscn -- only=LAYER` for `growths`, `music`, `room` and `steps` (about 90 seconds each, and they can run together), then `python3 tools/audio/check_growth_mix.py`.
 
 ### Controls

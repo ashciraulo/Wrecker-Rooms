@@ -1,4 +1,4 @@
-ELDRITCH ENGINE CO.    /    0.8.4    /    WINDOWS x64
+ELDRITCH ENGINE CO.    /    0.8.5    /    WINDOWS x64
 Extract the whole folder. Keep EldritchEngineCo.exe and EldritchEngineCo.pck together.
 Choose New Game or Continue. Clock in at the Workshop before starting work.
 

@@ -477,12 +477,14 @@ def write_credits():
     if head in text:
         text = text[: text.index(head)].rstrip() + "\n"
     used_ids = sorted({i for ids in USED.values() for i in ids})
-    synth = sorted(set(manifest) - set(used_ids))
+    aged = sorted(i for i in manifest if "_age" in i)
+    synth = sorted(set(manifest) - set(used_ids) - set(aged))
     text += (f"\n{head}\n\nBuilt by `tools/audio/source_audio.py`: each recording was trimmed or sliced, "
              "converted to 32 kHz mono and levelled. Every source is CC0 (public domain), so credit "
              "is a courtesy, not a requirement.\n\n"
              + "\n".join(credit_lines())
-             + "\n\nStill rendered by `tools/audio/render_audio.py`: " + ", ".join(synth) + ".\n")
+             + "\n\nStill rendered by `tools/audio/render_audio.py`: " + ", ".join(synth) + ".\n"
+             + "\nMade from the hold songs above by `tools/audio/age_music.py`: " + ", ".join(aged) + ".\n")
     open(path, "w").write(text)
 
 
